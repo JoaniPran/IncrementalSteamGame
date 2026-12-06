@@ -1,0 +1,53 @@
+# =============================================================================
+# Godot 4.4+ Project .gitignore (IncrementalSteamGame)
+# Explicitly tracks: .specify/, specs/, .agents/, project.godot, *.gd, *.tscn,
+# *.tres, and all *.uid files (required by Constitution v1.0.0).
+# =============================================================================
+
+# Godot 4+ auto-generated cache and import database
+.godot/
+
+# Godot-specific ignores
+*.translation
+export_presets.cfg.bak
+
+# Exported game builds
+builds/
+build/
+
+# Mono / C# artifacts (not used, kept as safety net)
+.mono/
+data_*/
+mono_crash.*.json
+
+# Temporary, backup, crash, and local save/test artifacts
+*.tmp
+*.bak
+*.corrupt
+*.log
+*.swp
+*.swo
+*~
+
+# OS metadata
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+Desktop.ini
+
+# Python / linter caches (gdtoolkit)
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Explicitly tracked project, Godot 4.4+ UID, and Spec Kit paths
+!.specify/
+!specs/
+!.agents/
+!project.godot
+!*.gd
+!*.tscn
+!*.tres
+!*.uid
+!.gitkeep
