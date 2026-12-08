@@ -59,9 +59,7 @@ func apply_incursion_liquidation(incursion: IncursionSession, now_utc: int) -> G
 	if incursion != null:
 		next.biomass = next.biomass.add(incursion.pending_biomass)
 		next.scrap = next.scrap.add(incursion.pending_scrap)
-		next.irreversible_scrap_floor = BigNumber.max_val(
-			next.irreversible_scrap_floor, next.scrap
-		)
+		next.irreversible_scrap_floor = BigNumber.max_val(next.irreversible_scrap_floor, next.scrap)
 	next.last_saved_utc = maxi(now_utc, 0)
 	return next
 
@@ -76,21 +74,23 @@ func apply_upgrade_purchase(
 		return null
 
 	var next: GameState = duplicate_state()
+	var can_afford: bool = false
 	match definition.branch:
 		UpgradeDefinition.Branch.BIOLOGICAL:
-			if next.biomass.lt(cost):
-				return null
-			next.biomass = next.biomass.sub_clamped(cost)
+			if not next.biomass.lt(cost):
+				next.biomass = next.biomass.sub_clamped(cost)
+				can_afford = true
 		UpgradeDefinition.Branch.ENGINEERING:
-			if next.scrap.lt(cost):
-				return null
-			next.scrap = next.scrap.sub_clamped(cost)
+			if not next.scrap.lt(cost):
+				next.scrap = next.scrap.sub_clamped(cost)
+				can_afford = true
 		UpgradeDefinition.Branch.GENETIC:
-			if next.mutant_chromosomes.lt(cost):
-				return null
-			next.mutant_chromosomes = next.mutant_chromosomes.sub_clamped(cost)
-		_:
-			return null
+			if not next.mutant_chromosomes.lt(cost):
+				next.mutant_chromosomes = next.mutant_chromosomes.sub_clamped(cost)
+				can_afford = true
+
+	if not can_afford:
+		return null
 
 	next.upgrade_levels[definition.id] = current_level + 1
 	next.last_saved_utc = maxi(now_utc, 0)
@@ -101,9 +101,7 @@ func apply_prestige_reset(
 	awarded_chromosomes: BigNumber, catalog: Dictionary, now_utc: int
 ) -> GameState:
 	var next: GameState = GameState.create_new_game(now_utc)
-	var bonus: BigNumber = (
-		awarded_chromosomes if awarded_chromosomes != null else BigNumber.zero()
-	)
+	var bonus: BigNumber = awarded_chromosomes if awarded_chromosomes != null else BigNumber.zero()
 	next.mutant_chromosomes = mutant_chromosomes.add(bonus)
 
 	for key: StringName in upgrade_levels:

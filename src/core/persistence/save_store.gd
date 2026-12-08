@@ -72,7 +72,9 @@ func initialize_on_boot() -> Dictionary:
 			var recovered_state: GameState = backup_result["state"]
 			var tmp_err: Error = _write_temp_envelope(recovered_state)
 			if tmp_err == OK:
-				var _commit_err: Error = DirAccess.rename_absolute(get_temp_path(), save_path)
+				var commit_err: Error = DirAccess.rename_absolute(get_temp_path(), save_path)
+				if commit_err != OK:
+					_remove_if_exists(get_temp_path())
 			else:
 				_remove_if_exists(get_temp_path())
 			return {
@@ -114,41 +116,41 @@ func _preserve_corrupt_file(source_path: String) -> void:
 	var corrupt_path: String = get_corrupt_path()
 	_remove_if_exists(corrupt_path)
 	if FileAccess.file_exists(source_path):
-		var _rename_err: Error = DirAccess.rename_absolute(source_path, corrupt_path)
+		var rename_err: Error = DirAccess.rename_absolute(source_path, corrupt_path)
+		if rename_err != OK:
+			return
 
 
 func write_cycle_update(state: GameState) -> Error:
-	var dir_err: Error = _ensure_save_dir()
-	if dir_err != OK:
-		return dir_err
+	var err: Error = _ensure_save_dir()
+	if err != OK:
+		return err
 
-	var tmp_err: Error = _write_temp_envelope(state)
-	if tmp_err != OK:
+	err = _write_temp_envelope(state)
+	if err != OK:
 		_remove_if_exists(get_temp_path())
-		return tmp_err
+		return err
 
 	var save_path: String = get_save_path()
-	var bak_path: String = get_backup_path()
 	if FileAccess.file_exists(save_path):
-		var hook_err: Error = _check_io_hook("rotate_backup")
-		if hook_err != OK:
+		err = _rotate_backup(save_path, get_backup_path())
+		if err != OK:
 			_remove_if_exists(get_temp_path())
-			return hook_err
-		var rotate_err: Error = DirAccess.rename_absolute(save_path, bak_path)
-		if rotate_err != OK:
-			_remove_if_exists(get_temp_path())
-			return rotate_err
+			return err
 
-	var commit_hook_err: Error = _check_io_hook("commit_primary")
-	if commit_hook_err != OK:
+	err = _check_io_hook("commit_primary")
+	if err == OK:
+		err = DirAccess.rename_absolute(get_temp_path(), save_path)
+	if err != OK:
 		_remove_if_exists(get_temp_path())
-		return commit_hook_err
+	return err
 
-	var commit_err: Error = DirAccess.rename_absolute(get_temp_path(), save_path)
-	if commit_err != OK:
-		_remove_if_exists(get_temp_path())
-		return commit_err
-	return OK
+
+func _rotate_backup(save_path: String, bak_path: String) -> Error:
+	var hook_err: Error = _check_io_hook("rotate_backup")
+	if hook_err != OK:
+		return hook_err
+	return DirAccess.rename_absolute(save_path, bak_path)
 
 
 func write_reset(state: GameState) -> Error:
@@ -213,4 +215,6 @@ func _check_io_hook(stage: String) -> Error:
 
 func _remove_if_exists(path: String) -> void:
 	if FileAccess.file_exists(path):
-		var _remove_err: Error = DirAccess.remove_absolute(path)
+		var remove_err: Error = DirAccess.remove_absolute(path)
+		if remove_err != OK:
+			return

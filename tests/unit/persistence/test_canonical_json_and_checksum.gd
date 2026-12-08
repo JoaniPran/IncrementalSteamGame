@@ -4,7 +4,8 @@ extends GutTest
 func test_canonical_json_sorts_keys_recursively_in_ascending_ascii_order() -> void:
 	var unsorted: Dictionary = {
 		"z_key": 1,
-		"a_key": {
+		"a_key":
+		{
 			"d": true,
 			"b": "hello",
 			"a": [3, 2, 1],

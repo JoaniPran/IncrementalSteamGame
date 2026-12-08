@@ -1,7 +1,7 @@
 extends Control
 
 const DEFAULT_OVERWRITE_MESSAGE: String = (
-	"Ya existe una partida activa. ¿Confirmas sobrescribirla y empezar desde cero?"
+	"Ya existe una partida activa. " + "¿Confirmas sobrescribirla y empezar desde cero?"
 )
 const NEWER_VERSION_OVERWRITE_MESSAGE: String = (
 	"Existe un archivo de guardado de una versión más reciente. "
@@ -21,7 +21,9 @@ func _ready() -> void:
 	_overwrite_modal.visible = false
 	var err_continue: Error = _continue_button.pressed.connect(_on_continue_pressed)
 	var err_new: Error = _new_game_button.pressed.connect(_on_new_game_pressed)
-	var err_confirm: Error = _confirm_overwrite_button.pressed.connect(_on_confirm_overwrite_pressed)
+	var err_confirm: Error = _confirm_overwrite_button.pressed.connect(
+		_on_confirm_overwrite_pressed
+	)
 	var err_cancel: Error = _cancel_overwrite_button.pressed.connect(_on_cancel_overwrite_pressed)
 	if err_continue != OK or err_new != OK or err_confirm != OK or err_cancel != OK:
 		push_warning("MainMenu failed to connect one or more button signals.")
@@ -53,7 +55,8 @@ func _on_state_changed(_current_state: GameState) -> void:
 
 
 func _on_continue_pressed() -> void:
-	var _continued: bool = GameSession.continue_game()
+	if not GameSession.continue_game():
+		_refresh_menu_state()
 
 
 func _on_new_game_pressed() -> void:
@@ -67,12 +70,14 @@ func _on_new_game_pressed() -> void:
 			_modal_message_label.text = DEFAULT_OVERWRITE_MESSAGE
 		_overwrite_modal.visible = true
 		return
-	var _started: bool = GameSession.start_new_game(false)
+	if not GameSession.start_new_game(false):
+		_refresh_menu_state()
 
 
 func _on_confirm_overwrite_pressed() -> void:
 	_overwrite_modal.visible = false
-	var _started: bool = GameSession.start_new_game(true)
+	if not GameSession.start_new_game(true):
+		_refresh_menu_state()
 
 
 func _on_cancel_overwrite_pressed() -> void:

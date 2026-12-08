@@ -41,8 +41,7 @@ func test_upgrade_calculator_exponential_cost_curve_and_max_level() -> void:
 		&"gen_seed_01", UpgradeDefinition.Branch.GENETIC, 5.0, 0, 1.5, 0
 	)
 	assert_false(
-		UpgradeCalculator.is_max_level(unlimited_def, 999),
-		"max_level == 0 means unlimited levels"
+		UpgradeCalculator.is_max_level(unlimited_def, 999), "max_level == 0 means unlimited levels"
 	)
 
 
@@ -53,14 +52,12 @@ func test_upgrade_calculator_can_afford_checks_branch_currency_and_cap() -> void
 	var state: GameState = GameState.create_new_game(1000)
 	state.scrap = BigNumber.try_parse(4.9, 1)
 	assert_false(
-		UpgradeCalculator.can_afford(state, eng_def),
-		"49 scrap cannot afford 50 scrap upgrade"
+		UpgradeCalculator.can_afford(state, eng_def), "49 scrap cannot afford 50 scrap upgrade"
 	)
 
 	state.scrap = BigNumber.try_parse(5.0, 1)
 	assert_true(
-		UpgradeCalculator.can_afford(state, eng_def),
-		"50 scrap can afford 50 scrap upgrade"
+		UpgradeCalculator.can_afford(state, eng_def), "50 scrap can afford 50 scrap upgrade"
 	)
 
 	state.upgrade_levels[&"eng_seed_01"] = 1

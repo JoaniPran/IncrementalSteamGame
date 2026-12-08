@@ -72,14 +72,13 @@ func _on_save_failed(_error_code: Error, user_message: String) -> void:
 
 
 func _on_notice_emitted(kind: GameSession.NoticeKind, user_message: String) -> void:
-	match kind:
-		GameSession.NoticeKind.SAVE_WRITE_FAILED, \
-		GameSession.NoticeKind.RECOVERED_FROM_BACKUP, \
-		GameSession.NoticeKind.CORRUPT_SAVE_UNRECOVERABLE, \
-		GameSession.NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED:
-			show_warning_banner(user_message)
-		_:
-			pass
+	if (
+		kind == GameSession.NoticeKind.SAVE_WRITE_FAILED
+		or kind == GameSession.NoticeKind.RECOVERED_FROM_BACKUP
+		or kind == GameSession.NoticeKind.CORRUPT_SAVE_UNRECOVERABLE
+		or kind == GameSession.NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED
+	):
+		show_warning_banner(user_message)
 
 
 func _on_toast_timer_timeout() -> void:

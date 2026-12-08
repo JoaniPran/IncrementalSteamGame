@@ -28,9 +28,8 @@ static func from_game_state(state: GameState) -> SaveEnvelope:
 	var built_payload: Dictionary[String, Variant] = {
 		"active_zone": String(source.active_zone),
 		"biomass": CanonicalJson.encode_big_number(source.biomass),
-		"irreversible_scrap_floor": CanonicalJson.encode_big_number(
-			source.irreversible_scrap_floor
-		),
+		"irreversible_scrap_floor":
+		CanonicalJson.encode_big_number(source.irreversible_scrap_floor),
 		"last_saved_utc": maxi(source.last_saved_utc, 0),
 		"mutant_chromosomes": CanonicalJson.encode_big_number(source.mutant_chromosomes),
 		"scale_level": maxi(source.scale_level, GameState.MIN_SCALE_LEVEL),
@@ -52,11 +51,7 @@ static func parse_and_validate(raw_json: String) -> SaveEnvelope:
 		return null
 
 	var root: Dictionary = parser.data
-	if (
-		not root.has("schema_version")
-		or not root.has("checksum_sha256")
-		or not root.has("payload")
-	):
+	if not root.has("schema_version") or not root.has("checksum_sha256") or not root.has("payload"):
 		return null
 
 	var parsed_version: int = _parse_whole_int(root["schema_version"], -1)
@@ -110,32 +105,26 @@ func to_game_state() -> GameState:
 	var floor_val: BigNumber = CanonicalJson.decode_big_number(
 		payload.get("irreversible_scrap_floor")
 	)
+	var scale_val: int = _parse_whole_int(payload.get("scale_level"), -1)
+	var utc_val: int = _parse_whole_int(payload.get("last_saved_utc"), -1)
+	var raw_zone: Variant = payload.get("active_zone")
+	var raw_levels: Variant = payload.get("upgrade_levels")
 	if (
 		biomass_val == null
 		or scrap_val == null
 		or chromosomes_val == null
 		or floor_val == null
+		or scale_val < GameState.MIN_SCALE_LEVEL
+		or utc_val < 0
+		or not (raw_zone is String)
+		or not (raw_levels is Dictionary)
 	):
 		return null
 
-	var scale_val: int = _parse_whole_int(payload.get("scale_level"), -1)
-	if scale_val < GameState.MIN_SCALE_LEVEL:
-		return null
-
-	var raw_zone: Variant = payload.get("active_zone")
-	if not (raw_zone is String):
-		return null
 	var zone_str: String = raw_zone
 	if zone_str.is_empty():
 		return null
 
-	var utc_val: int = _parse_whole_int(payload.get("last_saved_utc"), -1)
-	if utc_val < 0:
-		return null
-
-	var raw_levels: Variant = payload.get("upgrade_levels")
-	if not (raw_levels is Dictionary):
-		return null
 	var levels_dict: Dictionary = raw_levels
 	var typed_levels: Dictionary[StringName, int] = {}
 	for key: Variant in levels_dict.keys():

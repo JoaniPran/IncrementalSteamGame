@@ -36,11 +36,7 @@ func test_write_cycle_update_rotates_previous_save_to_bak_and_cleans_tmp() -> vo
 	var first_state: GameState = GameState.create_new_game(1000)
 	first_state.biomass = BigNumber.try_parse(1.5, 2)
 
-	assert_eq(
-		store.write_cycle_update(first_state),
-		OK,
-		"First write_cycle_update must succeed"
-	)
+	assert_eq(store.write_cycle_update(first_state), OK, "First write_cycle_update must succeed")
 	assert_true(FileAccess.file_exists(store.get_save_path()), "save.json must exist")
 	assert_false(
 		FileAccess.file_exists(store.get_backup_path()),
@@ -60,7 +56,9 @@ func test_write_cycle_update_rotates_previous_save_to_bak_and_cleans_tmp() -> vo
 		OK,
 		"Second write_cycle_update must succeed and rotate prior save to save.bak"
 	)
-	assert_true(FileAccess.file_exists(store.get_backup_path()), "save.bak must exist after 2nd write")
+	assert_true(
+		FileAccess.file_exists(store.get_backup_path()), "save.bak must exist after 2nd write"
+	)
 	assert_false(FileAccess.file_exists(store.get_temp_path()), "save.tmp must not remain on disk")
 
 	var backup_raw: String = FileAccess.get_file_as_string(store.get_backup_path())
@@ -87,8 +85,7 @@ func test_write_reset_purges_existing_backup_and_writes_new_primary() -> void:
 	assert_eq(store.write_reset(reset_state), OK, "write_reset must succeed")
 	assert_true(FileAccess.file_exists(store.get_save_path()), "save.json must exist after reset")
 	assert_false(
-		FileAccess.file_exists(store.get_backup_path()),
-		"write_reset must purge save.bak (FR-010)"
+		FileAccess.file_exists(store.get_backup_path()), "write_reset must purge save.bak (FR-010)"
 	)
 	assert_false(FileAccess.file_exists(store.get_temp_path()), "save.tmp must not remain")
 
@@ -128,18 +125,19 @@ func test_write_cycle_update_preserves_last_good_save_on_mid_write_io_failure() 
 func _copy_fixture_to(fixture_path: String, dest_path: String) -> void:
 	var dir_path: String = dest_path.get_base_dir()
 	if not DirAccess.dir_exists_absolute(dir_path):
-		var _dir_err: Error = DirAccess.make_dir_recursive_absolute(dir_path)
+		var dir_err: Error = DirAccess.make_dir_recursive_absolute(dir_path)
+		assert_eq(dir_err, OK)
 	var content: String = FileAccess.get_file_as_string(fixture_path)
 	var file: FileAccess = FileAccess.open(dest_path, FileAccess.WRITE)
-	var _wrote: bool = file.store_string(content)
+	assert_true(file.store_string(content))
 	file.close()
 
 
 func test_initialize_on_boot_returns_no_save_and_cleans_orphan_tmp() -> void:
 	var store: SaveStore = SaveStore.new(_temp_dir)
-	var _dir_err: Error = DirAccess.make_dir_recursive_absolute(_temp_dir)
+	assert_eq(DirAccess.make_dir_recursive_absolute(_temp_dir), OK)
 	var tmp_file: FileAccess = FileAccess.open(store.get_temp_path(), FileAccess.WRITE)
-	var _wrote: bool = tmp_file.store_string("partial orphan tmp")
+	assert_true(tmp_file.store_string("partial orphan tmp"))
 	tmp_file.close()
 	assert_true(FileAccess.file_exists(store.get_temp_path()))
 
@@ -155,8 +153,7 @@ func test_initialize_on_boot_returns_no_save_and_cleans_orphan_tmp() -> void:
 func test_initialize_on_boot_migrates_v1_primary_save_and_preserves_zero_scrap() -> void:
 	var store: SaveStore = SaveStore.new(_temp_dir)
 	_copy_fixture_to(
-		"res://tests/fixtures/save_v1_valid_zero_scrap_with_floor.json",
-		store.get_save_path()
+		"res://tests/fixtures/save_v1_valid_zero_scrap_with_floor.json", store.get_save_path()
 	)
 
 	var boot: Dictionary = store.initialize_on_boot()
@@ -170,12 +167,10 @@ func test_initialize_on_boot_migrates_v1_primary_save_and_preserves_zero_scrap()
 func test_initialize_on_boot_recovers_from_backup_and_preserves_corrupt_primary() -> void:
 	var store: SaveStore = SaveStore.new(_temp_dir)
 	_copy_fixture_to(
-		"res://tests/fixtures/save_v1_tampered_single_byte.json",
-		store.get_save_path()
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store.get_save_path()
 	)
 	_copy_fixture_to(
-		"res://tests/fixtures/save_v1_legacy_missing_fields.json",
-		store.get_backup_path()
+		"res://tests/fixtures/save_v1_legacy_missing_fields.json", store.get_backup_path()
 	)
 
 	var boot: Dictionary = store.initialize_on_boot()
@@ -191,15 +186,14 @@ func test_initialize_on_boot_recovers_from_backup_and_preserves_corrupt_primary(
 	assert_not_null(restored_env, "save.bak must be restored to save.json")
 
 
-func test_initialize_on_boot_returns_corrupt_unrecoverable_when_primary_and_backup_corrupt() -> void:
+func test_initialize_on_boot_returns_corrupt_unrecoverable_when_primary_and_backup_corrupt(
+) -> void:
 	var store: SaveStore = SaveStore.new(_temp_dir)
 	_copy_fixture_to(
-		"res://tests/fixtures/save_v1_tampered_single_byte.json",
-		store.get_save_path()
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store.get_save_path()
 	)
 	_copy_fixture_to(
-		"res://tests/fixtures/save_v1_tampered_single_byte.json",
-		store.get_backup_path()
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store.get_backup_path()
 	)
 
 	var boot: Dictionary = store.initialize_on_boot()
@@ -210,10 +204,7 @@ func test_initialize_on_boot_returns_corrupt_unrecoverable_when_primary_and_back
 
 func test_initialize_on_boot_blocks_newer_schema_version_without_modifying_files() -> void:
 	var store: SaveStore = SaveStore.new(_temp_dir)
-	_copy_fixture_to(
-		"res://tests/fixtures/save_v99_future_schema.json",
-		store.get_save_path()
-	)
+	_copy_fixture_to("res://tests/fixtures/save_v99_future_schema.json", store.get_save_path())
 	var original_raw: String = FileAccess.get_file_as_string(store.get_save_path())
 
 	var boot: Dictionary = store.initialize_on_boot()

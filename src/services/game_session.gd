@@ -140,9 +140,11 @@ func continue_game() -> bool:
 		return false
 	stop_antimatter_countdown()
 	_active_incursion = null
-	var _elapsed: int = SimulationEngine.clamp_offline_elapsed(
+	var elapsed: int = SimulationEngine.clamp_offline_elapsed(
 		_clock.now_utc(), _game_state.last_saved_utc
 	)
+	if elapsed < 0:
+		return false
 	state_changed.emit(_game_state.duplicate_state())
 	screen_requested.emit(Screen.MOTHERSHIP)
 	return true
@@ -191,9 +193,7 @@ func complete_incursion(
 	var session: IncursionSession = (
 		_active_incursion if _active_incursion != null else IncursionSession.create_zone_1()
 	)
-	session.pending_biomass = (
-		collected_biomass if collected_biomass != null else BigNumber.zero()
-	)
+	session.pending_biomass = (collected_biomass if collected_biomass != null else BigNumber.zero())
 	session.pending_scrap = collected_scrap if collected_scrap != null else BigNumber.zero()
 	session.is_finished = true
 
@@ -284,30 +284,6 @@ func request_screen(target_screen: Screen) -> void:
 	screen_requested.emit(target_screen)
 
 
-func notify_state_changed(current_state: GameState) -> void:
-	state_changed.emit(current_state)
-
-
-func notify_incursion_started(session: IncursionSession) -> void:
-	incursion_started.emit(session)
-
-
-func notify_incursion_ended(was_aborted: bool) -> void:
-	incursion_ended.emit(was_aborted)
-
-
-func notify_upgrade_purchased(upgrade_id: StringName, new_level: int) -> void:
-	upgrade_purchased.emit(upgrade_id, new_level)
-
-
-func notify_prestige_completed(total_chromosomes: BigNumber) -> void:
-	prestige_completed.emit(total_chromosomes)
-
-
-func notify_save_completed(saved_utc: int) -> void:
-	save_completed.emit(saved_utc)
-
-
 func notify_save_failed(error_code: Error, user_message: String) -> void:
 	save_failed.emit(error_code, user_message)
 
@@ -342,14 +318,10 @@ func _run_boot_save_sequence() -> void:
 	match _startup_save_status:
 		SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP:
 			notify_notice(
-				NoticeKind.RECOVERED_FROM_BACKUP,
-				"Partida recuperada desde respaldo automático."
+				NoticeKind.RECOVERED_FROM_BACKUP, "Partida recuperada desde respaldo automático."
 			)
 		SaveEnvelope.StartupSaveStatus.CORRUPT_UNRECOVERABLE:
-			notify_notice(
-				NoticeKind.CORRUPT_SAVE_UNRECOVERABLE,
-				"Archivo de guardado dañado."
-			)
+			notify_notice(NoticeKind.CORRUPT_SAVE_UNRECOVERABLE, "Archivo de guardado dañado.")
 		SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED:
 			notify_notice(
 				NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED,

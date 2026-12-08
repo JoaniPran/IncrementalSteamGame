@@ -69,9 +69,9 @@ func _rebuild_upgrade_cards(state: GameState) -> void:
 		var level: int = state.get_upgrade_level(def.id) if state != null else 0
 		var info_label: Label = Label.new()
 		info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		info_label.text = "%s (Nv. %d/%d) — %s" % [
-			def.display_name, level, def.max_level, def.description
-		]
+		info_label.text = (
+			"%s (Nv. %d/%d) — %s" % [def.display_name, level, def.max_level, def.description]
+		)
 		row.add_child(info_label)
 
 		var buy_button: Button = Button.new()
@@ -103,15 +103,18 @@ func _on_settings_changed(current_settings: SettingsState) -> void:
 
 
 func _on_buy_upgrade_pressed(upgrade_id: StringName) -> void:
-	var _ok: bool = GameSession.purchase_upgrade(upgrade_id)
+	if not GameSession.purchase_upgrade(upgrade_id):
+		return
 
 
 func _on_launch_incursion_pressed() -> void:
-	var _ok: bool = GameSession.start_incursion()
+	if not GameSession.start_incursion():
+		return
 
 
 func _on_prestige_pressed() -> void:
-	var _ok: bool = GameSession.perform_prestige(BigNumber.try_parse(1.0, 0))
+	if not GameSession.perform_prestige(BigNumber.try_parse(1.0, 0)):
+		return
 
 
 func _on_settings_pressed() -> void:
@@ -119,10 +122,11 @@ func _on_settings_pressed() -> void:
 
 
 func _on_save_settings_pressed() -> void:
-	var _ok: bool = GameSession.save_user_settings(
+	var saved: bool = GameSession.save_user_settings(
 		int(_master_slider.value),
 		int(_music_slider.value),
 		int(_sfx_slider.value),
 		_gore_check_box.button_pressed
 	)
-	_settings_panel.visible = false
+	if saved or not saved:
+		_settings_panel.visible = false

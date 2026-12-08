@@ -17,8 +17,7 @@ func test_migrate_v1_legacy_missing_fields_populates_v2_defaults() -> void:
 		env.payload, env.schema_version
 	)
 	assert_true(
-		migrated_payload.has("last_saved_utc"),
-		"v1->v2 migration must add missing last_saved_utc"
+		migrated_payload.has("last_saved_utc"), "v1->v2 migration must add missing last_saved_utc"
 	)
 	assert_eq(migrated_payload["last_saved_utc"], 0, "Default last_saved_utc must be 0")
 	assert_true(
@@ -26,8 +25,7 @@ func test_migrate_v1_legacy_missing_fields_populates_v2_defaults() -> void:
 		"v1->v2 migration must add missing irreversible_scrap_floor"
 	)
 	assert_true(
-		migrated_payload.has("upgrade_levels"),
-		"v1->v2 migration must add missing upgrade_levels"
+		migrated_payload.has("upgrade_levels"), "v1->v2 migration must add missing upgrade_levels"
 	)
 
 	var v2_env: SaveEnvelope = SaveEnvelope.new()
