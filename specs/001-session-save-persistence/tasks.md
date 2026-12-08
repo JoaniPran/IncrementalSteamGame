@@ -53,7 +53,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 ### Tests for Foundational Phase (TDD — Red First) ⚠️
 
 - [x] T007 [P] Escribir tests unitarios GUT exhaustivos para `BigNumber` (inmutabilidad, cero canónico, normalización, contratos `try_parse` estricto vs `from_non_negative` acotado a `0` ante negativos y rechazo de `NaN`/`INF`, aritmética con diferencia de exponente `> 17` y `format_display()` `< 10^6` vs `>= 10^6`) en `tests/unit/math/test_big_number.gd`
-- [ ] T008 [P] Escribir tests unitarios GUT para `SettingsState` y `SettingsStore` (valores por defecto `100/100/100/true`, acotamiento `[0, 100]` y recuperación silenciosa ante archivo ausente o corrupto sobre ruta temporal aislada) en `tests/unit/persistence/test_settings_store.gd`
+- [x] T008 [P] Escribir tests unitarios GUT para `SettingsState` y `SettingsStore` (valores por defecto `100/100/100/true`, acotamiento `[0, 100]` y recuperación silenciosa ante archivo ausente o corrupto sobre ruta temporal aislada) en `tests/unit/persistence/test_settings_store.gd`
 - [ ] T009 [P] Escribir tests unitarios GUT para `ClockProvider`, `SimulationEngine` (acumulador de paso fijo `0.05 s`, techo `MAX_FRAME_DELTA = 0.25 s`, clamp UTC `now_utc < last_saved_utc -> 0`) e invariantes base de `GameState` en `tests/unit/simulation/test_simulation_engine.gd` y `tests/unit/simulation/test_game_state.gd`
 - [ ] T010 [P] Escribir tests de contrato GUT para `PlatformService` verificando degradación segura a `MockPlatformBackend` sin cliente Steam activo en `tests/unit/services/test_platform_service.gd`
 
