@@ -13,7 +13,7 @@
 - [ ] CHK001 ¿Están especificados todos los atributos iniciales obligatorios tanto del estado consolidado de progresión como del estado espacial efímero al iniciar una `"Nueva Partida"` en la Escala 1? [Completeness, Spec §FR-004, §FR-005, Data Model §1.2–1.3]
 - [ ] CHK002 ¿Están enumerados como conjunto cerrado los cuatro únicos hitos de negocio que disparan autoguardado de progresión, excluyendo explícitamente capturas intermedias durante una incursión activa? [Completeness, Spec §FR-007, §FR-018]
 - [ ] CHK003 ¿Especifican los requisitos el comportamiento esperado cuando ocurren múltiples hitos de autoguardado en ráfaga antes de que transcurran los `1.5 segundos` del indicador `"Guardado"` (por ejemplo, reinicio del temporizador visual y secuenciación de escrituras)? [Completeness, Gap, Spec §FR-007, §FR-008]
-- [ ] CHK004 ¿Están documentados todos los canales de audio, sus rangos permitidos y los valores iniciales por defecto de las preferencias globales cuando el usuario abre la aplicación por primera vez? [Completeness, Spec §FR-013, Data Model §1.5]
+- [x] CHK004 ¿Están documentados todos los canales de audio, sus rangos permitidos y los valores iniciales por defecto de las preferencias globales cuando el usuario abre la aplicación por primera vez? [Completeness, Spec §FR-013, Data Model §1.5]
 - [ ] CHK005 ¿Define la especificación la política de acotamiento o reemplazo de la copia de diagnóstico ante múltiples eventos de corrupción a lo largo del tiempo para evitar acumulación ilimitada de archivos en el directorio sincronizable? [Completeness, Spec §FR-016, Contract: persistence-schema §1]
 
 ## Requirement Clarity
@@ -42,7 +42,7 @@
 - [ ] CHK018 ¿Cubren los requisitos todas las combinaciones posibles de archivos al iniciar la aplicación (entorno virgen, residuo temporal huérfano, principal íntegro, principal ausente tras corte previo al renombre con respaldo íntegro, principal dañado con respaldo íntegro y ambos dañados)? [Coverage, Recovery, Spec §FR-014, §FR-016, Contract: persistence-schema §3.3]
 - [ ] CHK019 ¿Define la especificación cómo deben presentarse o priorizarse visualmente las notificaciones cuando un aviso de error o recuperación coincide con una transición entre pantallas o con el indicador `"Guardado"`? [Coverage, Gap, Exception Flow, Spec §FR-008, §FR-012, §FR-016]
 - [ ] CHK020 ¿Está especificado si una `"Nueva Partida"` o una `"Cosecha Total (Prestigio)"` debe continuar activa en memoria mostrando advertencia (igual que otros hitos) cuando el almacenamiento falla por falta de espacio o permisos en el instante del reinicio? [Recovery, Gap, Spec §FR-010, §FR-012]
-- [ ] CHK021 ¿Están completamente definidos los requisitos de recuperación silenciosa y acotamiento a `[0%, 100%]` ante ausencia, corrupción o valores fuera de rango en el registro local de preferencias, garantizando cero impacto sobre el guardado de progresión? [Coverage, Recovery, Spec §FR-011, §FR-013, Contract: persistence-schema §4]
+- [x] CHK021 ¿Están completamente definidos los requisitos de recuperación silenciosa y acotamiento a `[0%, 100%]` ante ausencia, corrupción o valores fuera de rango en el registro local de preferencias, garantizando cero impacto sobre el guardado de progresión? [Coverage, Recovery, Spec §FR-011, §FR-013, Contract: persistence-schema §4]
 
 ## Edge Case & Concurrency Coverage
 
