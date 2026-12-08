@@ -118,3 +118,22 @@ func apply_prestige_reset(
 					next.upgrade_levels[key] = level
 
 	return next
+
+
+func sanitize_invariants() -> void:
+	if biomass == null:
+		biomass = BigNumber.zero()
+	if scrap == null:
+		scrap = BigNumber.zero()
+	if mutant_chromosomes == null:
+		mutant_chromosomes = BigNumber.zero()
+	if irreversible_scrap_floor == null:
+		irreversible_scrap_floor = BigNumber.zero()
+	scale_level = maxi(scale_level, MIN_SCALE_LEVEL)
+	if String(active_zone).is_empty():
+		active_zone = ZONE_1_MICRO_GARDEN
+	var sanitized_levels: Dictionary[StringName, int] = {}
+	for key: StringName in upgrade_levels:
+		sanitized_levels[key] = maxi(upgrade_levels[key], 0)
+	upgrade_levels = sanitized_levels
+	last_saved_utc = maxi(last_saved_utc, 0)
