@@ -39,12 +39,15 @@ func mount_screen(screen_scene: PackedScene) -> Node:
 
 
 func _on_screen_requested(target_screen: GameSession.Screen) -> void:
+	var mounted: Node = null
 	match target_screen:
 		GameSession.Screen.MAIN_MENU:
-			var _menu: Node = mount_screen(MAIN_MENU_SCENE)
+			mounted = mount_screen(MAIN_MENU_SCENE)
 		GameSession.Screen.INCURSION_ZONE_1:
-			var _incursion: Node = mount_screen(INCURSION_ZONE_1_SCENE)
+			mounted = mount_screen(INCURSION_ZONE_1_SCENE)
 		GameSession.Screen.MOTHERSHIP:
-			var _mothership: Node = mount_screen(MOTHERSHIP_SCENE)
+			mounted = mount_screen(MOTHERSHIP_SCENE)
 		_:
 			pass
+	if mounted == null:
+		return
