@@ -586,3 +586,68 @@ func test_us1_tractor_beam_blocked_outside_incursion_zone_1() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("set_ufo_tilt_angle"),
+		"GameSession must implement set_ufo_tilt_angle() for US2"
+	)
+	assert_true(
+		session.has_method("set_incursion_framing_scale"),
+		"GameSession must implement set_incursion_framing_scale() for US2"
+	)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	var raw_flight: Variant = incursion.get("flight_state")
+	assert_not_null(raw_flight, "Active incursion must expose flight_state for US2")
+
+	if (
+		raw_flight == null
+		or not session.has_method("set_ufo_tilt_angle")
+		or not session.has_method("set_incursion_framing_scale")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	# Future contract commands propagate tilt_angle_rad and framing_scale
+	session.call("set_ufo_tilt_angle", 0.3)
+	assert_almost_eq(float(raw_flight.get("tilt_angle_rad")), 0.3, 1e-6)
+	session.call("set_incursion_framing_scale", 0.5)
+	assert_almost_eq(float(raw_flight.get("framing_scale")), 0.5, 1e-6)
+	assert_almost_eq(incursion.framing_scale, 0.5, 1e-6)
+
+	# Active flight moves UFO, then Pause blocks flight
+	session.call("step_incursion_controls", 0.05, Vector2(1300.0, 300.0), Vector2.ZERO, false)
+	var moved_pos: Vector2 = raw_flight.get("position")
+	assert_gt(moved_pos.x, incursion.ufo_spawn_anchor.x)
+
+	session.call("set_incursion_paused", true)
+	session.call("step_incursion_controls", 0.05, Vector2(400.0, 200.0), Vector2(1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), moved_pos, "Flight must be blocked while paused")
+	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+
+	# Completing incursion transitions to MOTHERSHIP and blocks flight controls
+	session.call("set_incursion_paused", false)
+	assert_true(
+		_variant_is_true(
+			session.call(
+				"complete_incursion", BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false
+			)
+		)
+	)
+	var mothership_pos: Vector2 = raw_flight.get("position")
+	session.call("step_incursion_controls", 0.05, Vector2(500.0, 200.0), Vector2(1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), mothership_pos, "Flight must be blocked in MOTHERSHIP")
+
+	remove_child(session)
+	session.free()
