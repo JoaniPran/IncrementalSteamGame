@@ -58,3 +58,21 @@ func test_default_bus_layout_defines_master_music_and_sfx_buses() -> void:
 		assert_eq(AudioServer.get_bus_send(1), &"Master", "Music bus must send to Master")
 		assert_eq(AudioServer.get_bus_name(2), "SFX", "Bus 2 must be SFX")
 		assert_eq(AudioServer.get_bus_send(2), &"Master", "SFX bus must send to Master")
+
+
+func test_gdlintrc_exists_and_configures_canonical_rules() -> void:
+	assert_true(
+		FileAccess.file_exists("res://.gdlintrc"), ".gdlintrc must exist at repository root"
+	)
+	if not FileAccess.file_exists("res://.gdlintrc"):
+		return
+
+	var lint_cfg: String = FileAccess.get_file_as_string("res://.gdlintrc")
+	assert_true(
+		lint_cfg.contains("max-line-length:"),
+		".gdlintrc must configure max-line-length matching gdformat"
+	)
+	assert_true(
+		lint_cfg.contains("class-definitions-order:"),
+		".gdlintrc must enforce canonical class-definitions-order"
+	)
