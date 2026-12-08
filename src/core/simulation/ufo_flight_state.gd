@@ -1,0 +1,104 @@
+class_name UfoFlightState
+extends RefCounted
+
+enum ControlMode {
+	MOUSE = 0,
+	KEYBOARD = 1,
+}
+
+const CURSOR_STOP_THRESHOLD_PX: float = 2.0
+const MOUSE_RETAKE_THRESHOLD_PX: float = 4.5
+const CURSOR_RESPONSIVENESS: float = 14.0
+const BASE_KEYBOARD_MAX_SPEED: float = 760.0
+const BASE_KEYBOARD_ACCEL: float = 3800.0
+const BASE_KEYBOARD_DECEL: float = 4200.0
+const MAX_TILT_ANGLE_RAD: float = 0.6
+
+var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
+var velocity: Vector2 = Vector2.ZERO
+var control_mode: ControlMode = ControlMode.MOUSE
+var target_world_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
+var keyboard_entry_mouse_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
+var tilt_angle_rad: float = 0.0
+var framing_scale: float = 1.0
+
+
+func _init(initial_position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR) -> void:
+	position = initial_position
+	target_world_pos = initial_position
+	keyboard_entry_mouse_pos = initial_position
+
+
+func set_tilt_angle(angle_rad: float) -> void:
+	if is_nan(angle_rad) or is_inf(angle_rad):
+		return
+	tilt_angle_rad = clampf(angle_rad, -MAX_TILT_ANGLE_RAD, MAX_TILT_ANGLE_RAD)
+
+
+func set_framing_scale(scale: float) -> void:
+	if is_nan(scale) or is_inf(scale) or scale <= 0.0:
+		return
+	framing_scale = scale
+
+
+func step(
+	dt: float,
+	mouse_world_pos: Vector2,
+	keyboard_dir: Vector2,
+	bounds: SafeAirspaceBounds,
+) -> void:
+	if is_nan(dt) or is_inf(dt) or dt <= 0.0:
+		return
+
+	var safe_dt: float = clampf(dt, 0.0, SimulationEngine.MAX_FRAME_DELTA)
+	var clamped_mouse: Vector2 = bounds.clamp_position(mouse_world_pos)
+	var safe_mouse: Vector2 = clamped_mouse
+	if (
+		not is_nan(mouse_world_pos.x)
+		and not is_nan(mouse_world_pos.y)
+		and not is_inf(mouse_world_pos.x)
+		and not is_inf(mouse_world_pos.y)
+	):
+		safe_mouse = mouse_world_pos
+
+	var has_keyboard_input: bool = (
+		not is_nan(keyboard_dir.x)
+		and not is_nan(keyboard_dir.y)
+		and not is_inf(keyboard_dir.x)
+		and not is_inf(keyboard_dir.y)
+		and keyboard_dir.length_squared() > 0.0
+	)
+
+	if has_keyboard_input:
+		if control_mode != ControlMode.KEYBOARD:
+			control_mode = ControlMode.KEYBOARD
+			keyboard_entry_mouse_pos = safe_mouse
+	elif control_mode == ControlMode.KEYBOARD:
+		if safe_mouse.distance_to(keyboard_entry_mouse_pos) > MOUSE_RETAKE_THRESHOLD_PX:
+			control_mode = ControlMode.MOUSE
+
+	if control_mode == ControlMode.MOUSE:
+		target_world_pos = clamped_mouse
+		var delta_pos: Vector2 = target_world_pos - position
+		if delta_pos.length() < CURSOR_STOP_THRESHOLD_PX:
+			velocity = Vector2.ZERO
+			return
+		var factor: float = 1.0 - exp(-CURSOR_RESPONSIVENESS * safe_dt)
+		var next_pos: Vector2 = bounds.clamp_position(position + delta_pos * factor)
+		velocity = (next_pos - position) / safe_dt
+		position = next_pos
+		return
+
+	var scale_inv: float = 1.0 / framing_scale
+	var max_speed: float = BASE_KEYBOARD_MAX_SPEED * scale_inv
+	var accel: float = BASE_KEYBOARD_ACCEL * scale_inv
+	var decel: float = BASE_KEYBOARD_DECEL * scale_inv
+
+	if has_keyboard_input:
+		var desired_velocity: Vector2 = keyboard_dir.normalized() * max_speed
+		velocity = velocity.move_toward(desired_velocity, accel * safe_dt)
+	else:
+		velocity = velocity.move_toward(Vector2.ZERO, decel * safe_dt)
+
+	position = bounds.clamp_position(position + velocity * safe_dt)
+	target_world_pos = position

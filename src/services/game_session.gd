@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods
 extends Node
 
 signal screen_requested(target_screen: Screen)
@@ -10,6 +11,9 @@ signal save_completed(saved_utc: int)
 signal save_failed(error_code: Error, user_message: String)
 signal notice_emitted(kind: NoticeKind, user_message: String)
 signal settings_changed(current_settings: SettingsState)
+signal tractor_beam_phase_changed(phase: int, suction_enabled: bool)
+signal tractor_beam_entities_released(entity_ids: Array[StringName])
+signal incursion_pause_changed(is_paused: bool)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -47,6 +51,7 @@ var _antimatter_active: bool = false
 var _antimatter_seconds: float = 0.0
 var _antimatter_max_seconds: float = 0.0
 var _startup_save_status: SaveEnvelope.StartupSaveStatus = SaveEnvelope.StartupSaveStatus.NO_SAVE
+var _current_screen: Screen = Screen.MAIN_MENU
 
 
 func _ready() -> void:
@@ -59,6 +64,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not _antimatter_active:
 		return
+	if _active_incursion != null and _active_incursion.is_paused:
+		return
 	var ticks: int = _engine.advance_frame(delta)
 	if ticks <= 0:
 		return
@@ -66,7 +73,19 @@ func _process(delta: float) -> void:
 		_antimatter_seconds, ticks, _antimatter_max_seconds
 	)
 	if _active_incursion != null and not _active_incursion.is_finished:
+		var prev_phase: int = _active_incursion.beam_state.phase
+		var prev_entities: Array[StringName] = (
+			_active_incursion.beam_state.captured_entity_ids.duplicate()
+		)
 		_active_incursion.apply_antimatter_tick(float(ticks) * SimulationEngine.FIXED_TICK_SECONDS)
+		if _active_incursion.is_finished:
+			if _active_incursion.beam_state.phase != prev_phase:
+				tractor_beam_phase_changed.emit(
+					_active_incursion.beam_state.phase,
+					_active_incursion.beam_state.is_suction_enabled()
+				)
+			if not prev_entities.is_empty():
+				tractor_beam_entities_released.emit(prev_entities)
 
 
 func configure_dependencies(settings_store: SettingsStore, clock: ClockProvider) -> void:
@@ -98,9 +117,7 @@ func get_game_state() -> GameState:
 
 
 func get_active_incursion() -> IncursionSession:
-	if _active_incursion == null:
-		return null
-	return _active_incursion.duplicate_state()
+	return _active_incursion
 
 
 func requires_new_game_confirmation() -> bool:
@@ -146,6 +163,7 @@ func continue_game() -> bool:
 	if elapsed < 0:
 		return false
 	state_changed.emit(_game_state.duplicate_state())
+	_current_screen = Screen.MOTHERSHIP
 	screen_requested.emit(Screen.MOTHERSHIP)
 	return true
 
@@ -163,6 +181,7 @@ func start_new_game(confirmed_overwrite: bool = false) -> bool:
 	_persist_reset(_game_state)
 	state_changed.emit(_game_state.duplicate_state())
 	incursion_started.emit(_active_incursion.duplicate_state())
+	_current_screen = Screen.INCURSION_ZONE_1
 	screen_requested.emit(Screen.INCURSION_ZONE_1)
 	return true
 
@@ -176,6 +195,7 @@ func start_incursion() -> bool:
 		_active_incursion.antimatter_seconds, _active_incursion.max_antimatter_seconds
 	)
 	incursion_started.emit(_active_incursion.duplicate_state())
+	_current_screen = Screen.INCURSION_ZONE_1
 	screen_requested.emit(Screen.INCURSION_ZONE_1)
 	return true
 
@@ -190,12 +210,13 @@ func complete_incursion(
 	if _game_state == null:
 		return false
 	stop_antimatter_countdown()
+	_force_active_beam_off()
 	var session: IncursionSession = (
 		_active_incursion if _active_incursion != null else IncursionSession.create_zone_1()
 	)
 	session.pending_biomass = (collected_biomass if collected_biomass != null else BigNumber.zero())
 	session.pending_scrap = collected_scrap if collected_scrap != null else BigNumber.zero()
-	session.is_finished = true
+	session.finish()
 
 	var next_state: GameState = _game_state.apply_incursion_liquidation(session, _clock.now_utc())
 	if new_scrap_floor != null:
@@ -208,6 +229,7 @@ func complete_incursion(
 	_persist_cycle_update(_game_state)
 	incursion_ended.emit(was_aborted)
 	state_changed.emit(_game_state.duplicate_state())
+	_current_screen = Screen.MOTHERSHIP
 	screen_requested.emit(Screen.MOTHERSHIP)
 	return true
 
@@ -280,8 +302,86 @@ func get_tracked_antimatter_seconds() -> float:
 	return _antimatter_seconds
 
 
+func step_incursion_controls(
+	delta: float, mouse_world_pos: Vector2, keyboard_dir: Vector2, beam_held: bool
+) -> void:
+	if _active_incursion == null:
+		return
+	if _current_screen != Screen.INCURSION_ZONE_1:
+		_force_active_beam_off()
+		return
+	var prev_phase: int = _active_incursion.beam_state.phase
+	var released: Array[StringName] = _active_incursion.step_frame(
+		delta, mouse_world_pos, keyboard_dir, beam_held
+	)
+	if _active_incursion.beam_state.phase != prev_phase:
+		tractor_beam_phase_changed.emit(
+			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
+		)
+	if not released.is_empty():
+		tractor_beam_entities_released.emit(released)
+
+
+func set_incursion_paused(paused: bool) -> void:
+	if _active_incursion == null or _active_incursion.is_finished:
+		return
+	var prev_phase: int = _active_incursion.beam_state.phase
+	var released: Array[StringName] = _active_incursion.set_paused(paused)
+	incursion_pause_changed.emit(_active_incursion.is_paused)
+	if _active_incursion.beam_state.phase != prev_phase:
+		tractor_beam_phase_changed.emit(
+			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
+		)
+	if not released.is_empty():
+		tractor_beam_entities_released.emit(released)
+
+
+func set_tractor_beam_auto_fire(enabled: bool) -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.beam_state.auto_fire_enabled = enabled
+
+
+func set_tractor_beam_params(effective_width: float, vertical_reach: float) -> void:
+	if _active_incursion == null:
+		return
+	if not is_nan(effective_width) and not is_inf(effective_width) and effective_width > 0.0:
+		_active_incursion.beam_state.effective_width = effective_width
+	if not is_nan(vertical_reach) and not is_inf(vertical_reach) and vertical_reach > 0.0:
+		_active_incursion.beam_state.effective_vertical_reach = vertical_reach
+
+
+func set_ufo_tilt_angle(angle_rad: float) -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.set_ufo_tilt_angle(angle_rad)
+
+
+func set_incursion_framing_scale(scale: float) -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.set_framing_scale(scale)
+
+
 func request_screen(target_screen: Screen) -> void:
+	_current_screen = target_screen
+	if target_screen != Screen.INCURSION_ZONE_1:
+		_force_active_beam_off()
 	screen_requested.emit(target_screen)
+
+
+func _force_active_beam_off() -> void:
+	if _active_incursion == null:
+		return
+	var prev_phase: int = _active_incursion.beam_state.phase
+	var released: Array[StringName] = _active_incursion.beam_state.force_off()
+	_active_incursion.tractor_beam_active = false
+	if _active_incursion.beam_state.phase != prev_phase:
+		tractor_beam_phase_changed.emit(
+			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
+		)
+	if not released.is_empty():
+		tractor_beam_entities_released.emit(released)
 
 
 func notify_save_failed(error_code: Error, user_message: String) -> void:

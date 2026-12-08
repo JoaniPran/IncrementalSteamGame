@@ -17,6 +17,10 @@ var tractor_beam_active: bool = false
 var pending_biomass: BigNumber = null
 var pending_scrap: BigNumber = null
 var is_finished: bool = false
+var is_paused: bool = false
+var airspace_bounds: SafeAirspaceBounds = null
+var flight_state: UfoFlightState = null
+var beam_state: TractorBeamState = null
 
 
 func _init(
@@ -39,6 +43,11 @@ func _init(
 	pending_biomass = BigNumber.zero()
 	pending_scrap = BigNumber.zero()
 	is_finished = false
+	is_paused = false
+	airspace_bounds = SafeAirspaceBounds.new()
+	flight_state = UfoFlightState.new(ufo_spawn_anchor)
+	flight_state.set_framing_scale(framing_scale)
+	beam_state = TractorBeamState.new()
 
 
 static func create_zone_1() -> IncursionSession:
@@ -59,6 +68,62 @@ func set_ufo_integrity(percent: float) -> void:
 	if is_nan(percent) or is_inf(percent):
 		return
 	ufo_integrity_percent = clampf(percent, 0.0, 100.0)
+	if ufo_integrity_percent <= 0.0:
+		@warning_ignore("return_value_discarded")
+		beam_state.force_off()
+		tractor_beam_active = false
+
+
+func set_paused(paused: bool) -> Array[StringName]:
+	is_paused = paused
+	var released: Array[StringName] = []
+	if is_paused:
+		flight_state.velocity = Vector2.ZERO
+		released = beam_state.force_off()
+		tractor_beam_active = false
+	return released
+
+
+func set_ufo_tilt_angle(angle_rad: float) -> void:
+	flight_state.set_tilt_angle(angle_rad)
+
+
+func set_framing_scale(scale: float) -> void:
+	if is_nan(scale) or is_inf(scale) or scale <= 0.0:
+		return
+	framing_scale = scale
+	flight_state.set_framing_scale(scale)
+	airspace_bounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), scale, airspace_bounds.ground_y
+	)
+	flight_state.position = airspace_bounds.clamp_position(flight_state.position)
+
+
+func step_frame(
+	dt: float, mouse_world_pos: Vector2, keyboard_dir: Vector2, beam_held: bool
+) -> Array[StringName]:
+	var safe_dt: float = (
+		0.0
+		if (is_nan(dt) or is_inf(dt) or dt < 0.0)
+		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
+	)
+	var blocked: bool = (
+		is_finished or is_paused or antimatter_seconds <= 0.0 or ufo_integrity_percent <= 0.0
+	)
+	if blocked:
+		flight_state.velocity = Vector2.ZERO
+	else:
+		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
+	var released: Array[StringName] = beam_state.step(
+		safe_dt,
+		beam_held,
+		blocked,
+		flight_state.position,
+		flight_state.tilt_angle_rad,
+		airspace_bounds.ground_y
+	)
+	tractor_beam_active = beam_state.is_suction_enabled()
+	return released
 
 
 func set_tractor_beam_active(active: bool) -> void:
@@ -79,6 +144,9 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 
 func finish() -> void:
 	is_finished = true
+	flight_state.velocity = Vector2.ZERO
+	@warning_ignore("return_value_discarded")
+	beam_state.force_off()
 	tractor_beam_active = false
 
 
@@ -92,4 +160,5 @@ func duplicate_state() -> IncursionSession:
 	copy.pending_biomass = pending_biomass.add(BigNumber.zero())
 	copy.pending_scrap = pending_scrap.add(BigNumber.zero())
 	copy.is_finished = is_finished
+	copy.is_paused = is_paused
 	return copy

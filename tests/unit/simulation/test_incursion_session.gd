@@ -60,3 +60,133 @@ func test_incursion_session_integrity_loot_finish_and_duplicate_state() -> void:
 	assert_false(session.tractor_beam_active)
 	session.add_pending_loot(BigNumber.from_non_negative(5.0), BigNumber.from_non_negative(5.0))
 	assert_true(session.pending_biomass.eq(BigNumber.from_non_negative(12.0)))
+
+
+func test_incursion_session_step_frame_integrates_tractor_beam_and_releases_entities() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_true(session.has_method("step_frame"), "IncursionSession must implement step_frame()")
+	assert_true(session.has_method("set_paused"), "IncursionSession must implement set_paused()")
+	assert_not_null(session.get("beam_state"), "IncursionSession must expose beam_state")
+	if not session.has_method("step_frame") or session.get("beam_state") == null:
+		return
+
+	var beam: TractorBeamState = session.beam_state
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Clear require_fresh_press, then activate beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	assert_false(session.tractor_beam_active)
+
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+	assert_true(beam.is_suction_enabled())
+
+	var detected: Array[StringName] = [&"cow_a", &"cow_b"]
+	beam.register_detected_entities(detected)
+	var released: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	assert_eq(released.size(), 2)
+	assert_true(released.has(&"cow_a"))
+	assert_true(released.has(&"cow_b"))
+	assert_false(session.tractor_beam_active)
+
+
+func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_off() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_true(session.has_method("step_frame"), "IncursionSession must implement step_frame()")
+	assert_true(session.has_method("set_paused"), "IncursionSession must implement set_paused()")
+	if not session.has_method("step_frame") or not session.has_method("set_paused"):
+		return
+
+	var beam: TractorBeamState = session.beam_state
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Activate beam and capture an entity
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	var pause_detected: Array[StringName] = [&"cow_pause"]
+	beam.register_detected_entities(pause_detected)
+	assert_true(session.tractor_beam_active)
+
+	# Pausing forces beam OFF and returns released entities
+	var pause_released: Array[StringName] = session.set_paused(true)
+	assert_true(session.is_paused)
+	assert_false(session.tractor_beam_active)
+	assert_true(pause_released.has(&"cow_pause"))
+
+	# Stepping while paused keeps beam OFF even with beam_held == true
+	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	assert_false(session.tractor_beam_active)
+
+	# Unpausing still requires fresh press
+	session.call("set_paused", false)
+	session.call("step_frame", 0.05, mouse_pos, Vector2.ZERO, true)
+	assert_false(session.tractor_beam_active)
+
+	# Fresh press re-activates; antimatter == 0 forces beam OFF
+	session.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
+	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+	session.apply_antimatter_tick(25.0)
+	assert_almost_eq(session.antimatter_seconds, 0.0, 1e-6)
+	assert_false(session.tractor_beam_active)
+
+	# New session: integrity == 0 forces beam OFF
+	var session2: IncursionSession = IncursionSession.create_zone_1()
+	session2.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
+	session2.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session2.tractor_beam_active)
+	session2.set_ufo_integrity(0.0)
+	session2.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, true)
+	assert_false(session2.tractor_beam_active)
+
+
+func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_params() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var raw_flight: Variant = session.get("flight_state")
+	assert_not_null(raw_flight, "IncursionSession must expose flight_state for US2")
+	assert_true(
+		session.has_method("set_ufo_tilt_angle"),
+		"IncursionSession must implement set_ufo_tilt_angle()"
+	)
+	assert_true(
+		session.has_method("set_framing_scale"),
+		"IncursionSession must implement set_framing_scale()"
+	)
+	if (
+		raw_flight == null
+		or not session.has_method("set_ufo_tilt_angle")
+		or not session.has_method("set_framing_scale")
+	):
+		return
+
+	# Active flight moves UFO toward cursor
+	var start_pos: Vector2 = raw_flight.get("position")
+	var target_pos: Vector2 = Vector2(1300.0, 320.0)
+	session.step_frame(0.05, target_pos, Vector2.ZERO, false)
+	var moved_pos: Vector2 = raw_flight.get("position")
+	assert_gt(moved_pos.x, start_pos.x, "UFO must move toward cursor during active incursion")
+
+	# Pause freezes position and zeroes velocity
+	session.set_paused(true)
+	var paused_pos: Vector2 = raw_flight.get("position")
+	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+	session.step_frame(0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), paused_pos, "Position must freeze while paused")
+	assert_eq(raw_flight.get("velocity"), Vector2.ZERO, "Velocity must stay zero while paused")
+
+	# Unpause and update tilt_angle_rad and framing_scale
+	session.set_paused(false)
+	session.call("set_ufo_tilt_angle", 0.25)
+	assert_almost_eq(float(raw_flight.get("tilt_angle_rad")), 0.25, 1e-6)
+	session.call("set_framing_scale", 0.5)
+	assert_almost_eq(float(raw_flight.get("framing_scale")), 0.5, 1e-6)
+	assert_almost_eq(session.framing_scale, 0.5, 1e-6)
+
+	# Finishing round freezes position and velocity
+	session.finish()
+	var finished_pos: Vector2 = raw_flight.get("position")
+	session.step_frame(0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), finished_pos, "Position must freeze after round finishes")
+	assert_eq(
+		raw_flight.get("velocity"), Vector2.ZERO, "Velocity must be zero after round finishes"
+	)
