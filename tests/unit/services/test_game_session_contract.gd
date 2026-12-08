@@ -121,3 +121,100 @@ func test_game_session_process_clamps_delta_and_discounts_active_antimatter() ->
 
 	remove_child(session)
 	session.free()
+
+
+func _variant_is_true(val: Variant) -> bool:
+	if val is bool:
+		var b: bool = val
+		return b
+	return false
+
+
+func test_new_game_starts_scale_1_and_emits_contract_signals_without_prior_session() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("requires_new_game_confirmation"),
+		"GameSession must implement requires_new_game_confirmation()"
+	)
+	assert_true(session.has_method("start_new_game"), "GameSession must implement start_new_game()")
+	assert_true(
+		session.has_method("get_active_incursion"),
+		"GameSession must implement get_active_incursion()"
+	)
+	if (
+		not session.has_method("requires_new_game_confirmation")
+		or not session.has_method("start_new_game")
+		or not session.has_method("get_active_incursion")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_false(_variant_is_true(session.call("requires_new_game_confirmation")))
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_signal_emitted(session, "state_changed")
+	assert_signal_emitted(session, "incursion_started")
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.INCURSION_ZONE_1]
+	)
+
+	var raw_state: Variant = session.call("get_game_state")
+	assert_true(raw_state is GameState)
+	if raw_state is GameState:
+		var state: GameState = raw_state
+		assert_eq(state.scale_level, 1)
+		assert_eq(state.active_zone, &"zone_1_micro_garden")
+		assert_true(state.biomass.eq(BigNumber.zero()))
+		assert_true(state.scrap.eq(BigNumber.zero()))
+		assert_true(state.mutant_chromosomes.eq(BigNumber.zero()))
+
+	var raw_incursion: Variant = session.call("get_active_incursion")
+	assert_true(raw_incursion is RefCounted)
+
+	remove_child(session)
+	session.free()
+
+
+func test_new_game_requires_confirmation_on_existing_session_and_preserves_settings() -> void:
+	var custom_store: SettingsStore = SettingsStore.new(_temp_settings_path)
+	assert_eq(custom_store.save_settings(SettingsState.new(70, 40, 20, false)), OK)
+
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(custom_store, ClockProvider.MockClockProvider.new(1796683200))
+	add_child(session)
+
+	assert_true(
+		(
+			session.has_method("requires_new_game_confirmation")
+			and session.has_method("start_new_game")
+		)
+	)
+	if (
+		not session.has_method("requires_new_game_confirmation")
+		or not session.has_method("start_new_game")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_true(_variant_is_true(session.call("requires_new_game_confirmation")))
+
+	assert_false(_variant_is_true(session.call("start_new_game", false)))
+
+	assert_true(_variant_is_true(session.call("start_new_game", true)))
+	var settings_after: SettingsState = session.get_settings()
+	assert_eq(settings_after.master_volume_percent, 70)
+	assert_eq(settings_after.music_volume_percent, 40)
+	assert_eq(settings_after.sfx_volume_percent, 20)
+	assert_false(settings_after.satirical_gore_enabled)
+
+	remove_child(session)
+	session.free()

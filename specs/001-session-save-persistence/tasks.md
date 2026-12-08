@@ -79,7 +79,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 ### Tests for User Story 1 (TDD — Red First) ⚠️
 
 - [x] T017 [P] [US1] Escribir tests unitarios GUT para `IncursionSession` verificando estado inicial de `Zona 1` (`1x`, `20.0 s` Antimateria, `100%` Integridad, anclaje superior central, rayo apagado y botín pendiente en `0`) en `tests/unit/simulation/test_incursion_session.gd`
-- [ ] T018 [P] [US1] Crear suite de contrato GUT para `GameSession.requires_new_game_confirmation()` y `GameSession.start_new_game(confirmed_overwrite)` (inicialización base Escala 1, rechazo sin confirmación cuando existe partida previa y preservación de `SettingsState`) en `tests/unit/services/test_game_session_contract.gd`
+- [x] T018 [P] [US1] Crear suite de contrato GUT para `GameSession.requires_new_game_confirmation()` y `GameSession.start_new_game(confirmed_overwrite)` (inicialización base Escala 1, rechazo sin confirmación cuando existe partida previa y preservación de `SettingsState`) en `tests/unit/services/test_game_session_contract.gd`
 
 ### Implementation for User Story 1 (TDD — Green & Refactor)
 
