@@ -218,3 +218,102 @@ func test_new_game_requires_confirmation_on_existing_session_and_preserves_setti
 
 	remove_child(session)
 	session.free()
+
+
+func test_us2_autosave_contract_across_four_milestones_and_settings_isolation() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("complete_incursion"),
+		"GameSession must implement complete_incursion() for US2"
+	)
+	assert_true(
+		session.has_method("purchase_upgrade"),
+		"GameSession must implement purchase_upgrade() for US2"
+	)
+	assert_true(
+		session.has_method("perform_prestige"),
+		"GameSession must implement perform_prestige() for US2"
+	)
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_signal_emitted_with_parameters(
+		session,
+		"save_completed",
+		[1796683200],
+		"start_new_game must trigger autosave and emit save_completed"
+	)
+
+	if (
+		not session.has_method("complete_incursion")
+		or not session.has_method("purchase_upgrade")
+		or not session.has_method("perform_prestige")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	# Milestone 2: complete_incursion
+	var bio_gain: BigNumber = BigNumber.try_parse(5.0, 2)
+	var scrap_gain: BigNumber = BigNumber.try_parse(5.0, 1)
+	var scrap_floor: BigNumber = BigNumber.try_parse(5.0, 1)
+	assert_true(
+		_variant_is_true(
+			session.call("complete_incursion", bio_gain, scrap_gain, scrap_floor, false)
+		)
+	)
+	assert_signal_emitted_with_parameters(session, "incursion_ended", [false])
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.MOTHERSHIP]
+	)
+	assert_signal_emit_count(session, "save_completed", 2)
+
+	# Milestone 3: purchase_upgrade
+	assert_true(_variant_is_true(session.call("purchase_upgrade", &"bio_seed_01")))
+	assert_signal_emitted_with_parameters(session, "upgrade_purchased", [&"bio_seed_01", 1])
+	assert_signal_emit_count(session, "save_completed", 3)
+
+	# Milestone 4: perform_prestige
+	var earned_chr: BigNumber = BigNumber.try_parse(1.0, 1)
+	assert_true(_variant_is_true(session.call("perform_prestige", earned_chr)))
+	assert_signal_emitted(session, "prestige_completed")
+	assert_signal_emit_count(session, "save_completed", 4)
+
+	# Settings isolation: save_user_settings must NOT trigger save_completed
+	assert_true(session.save_user_settings(90, 80, 70, false))
+	assert_signal_emitted(session, "settings_changed")
+	assert_signal_emit_count(
+		session,
+		"save_completed",
+		4,
+		"save_user_settings must remain isolated from game save_completed"
+	)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us2_save_failed_signal_is_emitted_on_persistence_error() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("configure_save_store"),
+		"GameSession must allow injecting SaveStore for isolated contract testing"
+	)
+	watch_signals(session)
+	session.notify_save_failed(ERR_FILE_CANT_WRITE, "Error de escritura simulado")
+	assert_signal_emitted_with_parameters(
+		session, "save_failed", [ERR_FILE_CANT_WRITE, "Error de escritura simulado"]
+	)
+
+	remove_child(session)
+	session.free()
