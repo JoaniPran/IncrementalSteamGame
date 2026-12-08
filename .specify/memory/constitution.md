@@ -1,6 +1,8 @@
 <!--
 Sync Impact Report:
-- Version change: N/A → 1.0.0 (Ratificación inicial)
+- Version change: 1.0.0 → 1.1.0 (2026-12-07, enmienda §VII: implementación directa sobre la rama activa del spec con commits atómicos; sub-ramas feature/us-XX pasan a ser opcionales)
+- Artefactos revisados: specs/001-session-save-persistence/tasks.md (regla de ramas documentada)
+- Previous: N/A → 1.0.0 (Ratificación inicial)
 - Modified principles: Creación de los Principios I–VII
 - Added sections: Estándares Técnicos y Arquitectura, Flujo de Trabajo y Gates de Calidad, Gobernanza y Política de Enmiendas
 - Target location in repository: .specify/memory/constitution.md
@@ -9,7 +11,7 @@ Sync Impact Report:
 
 # Constitución del Proyecto: `IncrementalSteamGame`
 
-**Versión**: `1.0.0` | **Fecha de Ratificación**: `2026-12-05` | **Última Enmienda**: `2026-12-05`
+**Versión**: `1.1.0` | **Fecha de Ratificación**: `2026-12-05` | **Última Enmienda**: `2026-12-07`
 **Stack Objetivo**: Godot `4.4.1-stable` · GDScript 4.x · GUT (Godot Unit Test) · GodotSteam (GDExtension) · Target Desktop (Steam)
 **Equipo**: Desarrollo en pareja (2 integrantes)
 
@@ -147,8 +149,8 @@ El juego DEBE poder desarrollarse, probarse y ejecutarse en CI/CD o entornos sin
 El flujo de trabajo DEBE minimizar conflictos en archivos propios de Godot (`.tscn`, `.tres`, `.uid`, `project.godot`) y garantizar calidad compartida mediante revisión cruzada y automatización.
 
 **Reglas no negociables:**
-- **Ramas por User Story y commits atómicos**:
-  - Cada User Story se desarrolla en una rama dedicada `feature/us-XX-descripcion-corta` (o `fix/...`, `chore/...` para mantenimiento).
+- **Rama del spec y commits atómicos**:
+  - Cada feature de Spec Kit se implementa directamente sobre su rama activa de especificación (ej. `001-session-save-persistence`), sin obligación de abrir sub-ramas por User Story. Las sub-ramas `feature/us-XX-descripcion-corta` (o `fix/...`, `chore/...`) son opcionales.
   - Cada tarea lógica se registra en un **commit atómico** siguiendo **Conventional Commits** con alcance de US/tarea (ej. `feat(us-02): add offline chunk simulator`, `test(us-02): add UTC rollback GUT cases`).
 - **Aislamiento por sub-escenas**: Para evitar conflictos de merge en `.tscn` y `.tres`, cada integrante trabaja en sub-escenas independientes que se comunican únicamente mediante Signals tipadas de `GameSession` o Custom Resources estáticos.
 - **Gestión obligatoria de archivos `.uid` (Godot 4.4+)**: Todo script, escena o recurso nuevo DEBE commitearse junto a su archivo `.uid` asociado en el mismo commit. Queda prohibido borrar o regenerar archivos `.uid` de forma masiva sin coordinación previa de la pareja.
@@ -213,7 +215,7 @@ Todo plan técnico (`plan.md`) y toda revisión de PR (**Four-Eyes Review**) DEB
 - [ ] **Determinismo temporal**: ¿La simulación usa tick fijo sobre `delta` inyectado y progreso offline por chunks con reloj UTC inyectable, tope máximo y protección contra retroceso?
 - [ ] **Persistencia segura**: ¿Cambios en `GameState` actualizan el esquema de guardado, la serialización canónica, el `checksum_sha256` y añaden migración + fixture GUT si cambia `schema_version`?
 - [ ] **Aislamiento de plataforma**: ¿Toda llamada a Steam pasa por `PlatformService` y funciona sin errores bajo `MockPlatformBackend`?
-- [ ] **Higiene Git + Godot**: ¿Rama `feature/us-XX-...`, commits atómicos Conventional Commits, archivos `.uid` emparejados, sin conflictos en `project.godot`/`Main.tscn`, y CI en verde?
+- [ ] **Higiene Git + Godot**: ¿Rama activa del spec (o sub-rama opcional), commits atómicos por tarea/US Conventional Commits, archivos `.uid` emparejados, sin conflictos en `project.godot`/`Main.tscn`, y CI en verde?
 
 ---
 

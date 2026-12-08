@@ -8,9 +8,11 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 
 **Prerequisites**: [plan.md](./plan.md) (required), [spec.md](./spec.md) (required for user stories), [research.md](./research.md), [data-model.md](./data-model.md), [contracts/](./contracts/), [quickstart.md](./quickstart.md)
 
-**Tests**: **OBLIGATORIOS (TDD estricto Red → Green → Refactor)** conforme al Principio III de `.specify/memory/constitution.md`: 100% de cobertura unitaria GUT en `src/core/` y pruebas de contrato GUT en `src/services/`, escritas y fallando antes de implementar cada módulo. No se exigen tests unitarios sobre escenas `.tscn` de `src/ui/`.
+**Tests**: **OBLIGATORIOS (TDD estricto Red → Green → Refactor)** conforme al Principio III de `.specify/memory/constitution.md` (`v1.1.0`): 100% de cobertura unitaria GUT en `src/core/` auditada automáticamente por `tests/tools/verify_core_coverage.gd` y pruebas de contrato GUT en `src/services/`, escritas y fallando antes de implementar cada módulo. No se exigen tests unitarios sobre escenas `.tscn` de `src/ui/`.
 
-**Organization**: Tareas agrupadas por fases (Bootstrap PR → Foundational Core → `[US1]` P1 MVP → `[US2]` P2 → `[US3]` P3 → Polish) garantizando entregables independientemente verificables y trabajo en paralelo sin conflictos Git entre los 2 integrantes.
+**Organization & Branching Rule (`Constitution §VII v1.1.0`)**: Todas las tareas se implementan **directamente sobre la rama activa del spec (`001-session-save-persistence`)** mediante commits atómicos siguiendo Conventional Commits por tarea/Historia de Usuario (sin obligación de abrir sub-ramas `feature/us-XX-...`), agrupadas por fases (Bootstrap PR → Foundational Core → `[US1]` P1 MVP → `[US2]` P2 → `[US3]` P3 → Polish).
+
+**Mandatory Cross-Cutting `.uid` Rule (`Constitution §VII`)**: En **TODAS** las tareas que creen, renombren o muevan archivos `.gd`, `.tscn` o `.tres`, el desarrollador DEBE incluir y commitear en el **mismo commit atómico** el archivo `.uid` asociado generado por Godot `4.4.1-stable` (`T043` actúa únicamente como auditoría final de verificación).
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -36,7 +38,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 - [ ] T001 Integrar el addon GUT compatible con Godot `4.4.1-stable` en `addons/gut/` y definir la configuración de ejecución headless en `.gutconfig.json`
 - [ ] T002 [P] Crear el layout de buses de audio (`Master`, `Music` enrutado a `Master`, y `SFX` enrutado a `Master`) en `default_bus_layout.tres`
 - [ ] T003 [P] Configurar las reglas de análisis estático y formato canónico de GDScript (`gdlint` y `gdformat`) en `.gdlintrc`
-- [ ] T004 [P] Crear el workflow de integración continua headless (compilación estricta Godot `4.4.1-stable`, `gdformat --check`, `gdlint` y suite GUT) en `.github/workflows/ci.yml`
+- [ ] T004 [P] Implementar el verificador automatizado de cobertura 100% sobre clases y métodos públicos de `src/core/` en `tests/tools/verify_core_coverage.gd` y crear el workflow de integración continua headless (compilación estricta Godot `4.4.1-stable`, `gdformat --check`, `gdlint`, suite GUT y bloqueo de CI si `verify_core_coverage.gd` reporta `< 100%`) en `.github/workflows/ci.yml`
 - [ ] T005 Crear el shell raíz reactivo 2D con contenedores `%ScreenHost` y `%OverlayLayer` (sin lógica de dominio) en `scenes/main/Main.tscn` y `scenes/main/main.gd`
 - [ ] T006 Configurar viewport `1920x1080` (`Forward+`, `stretch/mode="canvas_items"`, `stretch/aspect="keep"`), escena principal `res://scenes/main/Main.tscn`, `default_bus_layout.tres` y registro de Autoloads (`PlatformService`, `GameSession`) en `project.godot`
 
@@ -50,7 +52,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 
 ### Tests for Foundational Phase (TDD — Red First) ⚠️
 
-- [ ] T007 [P] Escribir tests unitarios GUT exhaustivos para `BigNumber` (inmutabilidad, cero canónico, normalización, rechazo/saneamiento de negativos/`NaN`/`INF`, aritmética con diferencia de exponente `> 17` y `format_display()` `< 10^6` vs `>= 10^6`) en `tests/unit/math/test_big_number.gd`
+- [ ] T007 [P] Escribir tests unitarios GUT exhaustivos para `BigNumber` (inmutabilidad, cero canónico, normalización, contratos `try_parse` estricto vs `from_non_negative` acotado a `0` ante negativos y rechazo de `NaN`/`INF`, aritmética con diferencia de exponente `> 17` y `format_display()` `< 10^6` vs `>= 10^6`) en `tests/unit/math/test_big_number.gd`
 - [ ] T008 [P] Escribir tests unitarios GUT para `SettingsState` y `SettingsStore` (valores por defecto `100/100/100/true`, acotamiento `[0, 100]` y recuperación silenciosa ante archivo ausente o corrupto sobre ruta temporal aislada) en `tests/unit/persistence/test_settings_store.gd`
 - [ ] T009 [P] Escribir tests unitarios GUT para `ClockProvider`, `SimulationEngine` (acumulador de paso fijo `0.05 s`, techo `MAX_FRAME_DELTA = 0.25 s`, clamp UTC `now_utc < last_saved_utc -> 0`) e invariantes base de `GameState` en `tests/unit/simulation/test_simulation_engine.gd` y `tests/unit/simulation/test_game_state.gd`
 - [ ] T010 [P] Escribir tests de contrato GUT para `PlatformService` verificando degradación segura a `MockPlatformBackend` sin cliente Steam activo en `tests/unit/services/test_platform_service.gd`
@@ -62,7 +64,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 - [ ] T013 [P] Implementar `ClockProvider` (`SystemClockProvider` y `MockClockProvider`, `RefCounted`) y `SimulationEngine` (`RefCounted`) en `src/core/simulation/clock_provider.gd` y `src/core/simulation/simulation_engine.gd`
 - [ ] T014 Implementar `GameState` base (`RefCounted`) cumpliendo las definiciones canónicas en `specs/001-session-save-persistence/data-model.md` para `GameState.biomass`, `GameState.scrap`, `GameState.mutant_chromosomes`, `GameState.scale_level`, `GameState.irreversible_scrap_floor`, `GameState.active_zone`, `GameState.upgrade_levels` y `GameState.last_saved_utc` en `src/core/simulation/game_state.gd` (depende de T011, T013)
 - [ ] T015 [P] Implementar `PlatformBackend` (`RefCounted`), `MockPlatformBackend` (`RefCounted`) y la fachada Autoload `PlatformService` conforme a `specs/001-session-save-persistence/contracts/game-session-facade.md` en `src/services/platform_backend.gd`, `src/services/mock_platform_backend.gd` y `src/services/platform_service.gd`
-- [ ] T016 Implementar el esqueleto tipado de la fachada Autoload `GameSession` (enumeraciones `Screen` y `NoticeKind`, señales tipadas, carga temprana de `SettingsStore` antes del Menú Principal y mapeo lineal-a-dB sobre buses `Master`, `Music` y `SFX` en `AudioServer`) según `specs/001-session-save-persistence/contracts/game-session-facade.md` en `src/services/game_session.gd` (depende de T012, T014, T015)
+- [ ] T016 Implementar el esqueleto tipado de la fachada Autoload `GameSession` (enumeraciones `Screen` y `NoticeKind`, señales tipadas, carga temprana de `SettingsStore` antes del Menú Principal, mapeo lineal-a-dB sobre buses `Master`, `Music` y `SFX` en `AudioServer`, y cableado de `GameSession._process(delta)` acotando `delta` e inyectándolo en `SimulationEngine` para descontar `antimatter_seconds` cuando exista una incursión activa) según `specs/001-session-save-persistence/contracts/game-session-facade.md` en `src/services/game_session.gd` (depende de T012, T013, T014, T015)
 
 **Checkpoint**: Base matemática, estado de dominio, preferencias locales y fachadas listas en verde; comienza el desarrollo de Historias de Usuario.
 
@@ -81,7 +83,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 
 ### Implementation for User Story 1 (TDD — Green & Refactor)
 
-- [ ] T019 [P] [US1] Implementar `IncursionSession` (`RefCounted`) cumpliendo las definiciones canónicas en `specs/001-session-save-persistence/data-model.md` para `IncursionSession.zone_id`, `IncursionSession.framing_scale`, `IncursionSession.antimatter_seconds`, `IncursionSession.ufo_integrity_percent`, `IncursionSession.ufo_spawn_anchor`, `IncursionSession.tractor_beam_active`, `IncursionSession.pending_biomass`, `IncursionSession.pending_scrap` e `IncursionSession.is_finished` en `src/core/simulation/incursion_session.gd`
+- [ ] T019 [P] [US1] Implementar `IncursionSession` (`RefCounted`) cumpliendo las definiciones canónicas en `specs/001-session-save-persistence/data-model.md` para `IncursionSession.zone_id`, `IncursionSession.framing_scale`, `IncursionSession.max_antimatter_seconds`, `IncursionSession.antimatter_seconds`, `IncursionSession.ufo_integrity_percent`, `IncursionSession.ufo_spawn_anchor`, `IncursionSession.tractor_beam_active`, `IncursionSession.pending_biomass`, `IncursionSession.pending_scrap` e `IncursionSession.is_finished` en `src/core/simulation/incursion_session.gd`
 - [ ] T020 [US1] Implementar `requires_new_game_confirmation()`, `start_new_game(confirmed_overwrite)` y `get_active_incursion()` emitiendo `state_changed`, `incursion_started` y `screen_requested(Screen.INCURSION_ZONE_1)` en `src/services/game_session.gd` (depende de T019)
 - [ ] T021 [P] [US1] Crear la sub-escena aislada `MainMenu` con acción `"Nueva Partida"` y cuadro modal de confirmación de sobrescritura (`"Confirmar"` / `"Cancelar"`) usando nodos internos `%UniqueName` tipados en `src/ui/main_menu/MainMenu.tscn` y `src/ui/main_menu/main_menu.gd`
 - [ ] T022 [P] [US1] Crear la sub-escena 2D lateral `IncursionZone1` (`1920x1080`, encuadre `1x`, OVNI en `Vector2(960, 140)` con barra de Integridad al `100%` y rayo tractor apagado, lectura de `20.0 s` de Antimateria y generación inicial visual en suelo de hormigas y guijarros/tuercas pequeñas) en `src/ui/incursion/IncursionZone1.tscn` y `src/ui/incursion/incursion_zone_1.gd`
@@ -127,7 +129,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 
 ### Tests for User Story 3 (TDD — Red First) ⚠️
 
-- [ ] T036 [P] [US3] Crear los fixtures JSON de prueba para migración, gasto de Chatarra a cero con piso activo, corrupción de 1 byte y esquema futuro en `tests/fixtures/save_v0_legacy_missing_fields.json`, `tests/fixtures/save_v1_valid_zero_scrap_with_floor.json`, `tests/fixtures/save_v1_tampered_single_byte.json` y `tests/fixtures/save_v99_future_schema.json`
+- [ ] T036 [P] [US3] Crear los fixtures JSON de prueba para migración desde `v1` (`"schema_version": 1` hacia `CURRENT_SCHEMA_VERSION = 2`), gasto de Chatarra a cero con piso activo, corrupción de 1 byte y esquema futuro en `tests/fixtures/save_v1_legacy_missing_fields.json`, `tests/fixtures/save_v1_valid_zero_scrap_with_floor.json`, `tests/fixtures/save_v1_tampered_single_byte.json` y `tests/fixtures/save_v99_future_schema.json`
 - [ ] T037 [P] [US3] Escribir tests unitarios GUT para `SaveMigrator` (migración encadenada `vN -> vN+1`, relleno de campos nuevos y `sanitize_invariants()` sin inflar `scrap` al piso) en `tests/unit/persistence/test_save_migrator.gd`, y ampliar `tests/unit/persistence/test_save_store.gd` para `initialize_on_boot()` (limpieza de `save.tmp` huérfano, preservación de `save.corrupt`, restauración desde `save.bak`, corrupción doble y bloqueo intacto ante `schema_version > CURRENT_SCHEMA_VERSION`)
 - [ ] T038 [P] [US3] Ampliar tests de contrato GUT para secuencia de arranque (`can_continue`, `get_continue_summary`, avisos `RECOVERED_FROM_BACKUP`, `CORRUPT_SAVE_UNRECOVERABLE` y `NEWER_SCHEMA_VERSION_BLOCKED`, descarte de incursión interrumpida y clamp UTC `elapsed < 0 -> 0` al ejecutar `continue_game()`) en `tests/unit/services/test_game_session_contract.gd`
 
@@ -146,8 +148,8 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 
 **Purpose**: Higiene final de Godot `4.4+`, verificación integral de cumplimiento constitucional y ejecución completa de la guía `quickstart.md`.
 
-- [ ] T043 [P] Auditar y emparejar todos los archivos `.uid` generados por Godot `4.4.1-stable` junto a cada `.gd`, `.tscn` y `.tres` nuevo bajo `src/`, `scenes/` y `tests/`, asegurando ausencia total de `extends Node` o referencias a `SceneTree`/Autoloads dentro de `src/core/`
-- [ ] T044 Ejecutar la batería completa de verificación de `specs/001-session-save-persistence/quickstart.md` (`gdformat --check src/ tests/`, `gdlint src/ tests/`, `godot --headless --quit`, suite GUT headless al 100% sobre `src/core/` y Escenarios funcionales A–E)
+- [ ] T043 [P] Ejecutar auditoría final de verificación confirmando que la regla transversal `.uid` se cumplió al 100% (todo `.gd`, `.tscn` y `.tres` bajo `src/`, `scenes/` y `tests/` posee su `.uid` commiteado sin huérfanos) y que ningún archivo en `src/core/` declara `extends Node` ni referencia `SceneTree`/Autoloads
+- [ ] T044 Ejecutar la batería completa de verificación de `specs/001-session-save-persistence/quickstart.md` (`gdformat --check src/ tests/`, `gdlint src/ tests/`, `godot --headless --quit`, suite GUT headless, verificador `godot --headless -s tests/tools/verify_core_coverage.gd` exigiendo `100%` en `src/core/`, validación determinista de tiempos con reloj inyectable/monotónico para `< 2.0 s` en inicio de Nueva Partida `SC-001`, `1.5 s ± 0.1 s` con reinicio en ráfaga del indicador `"Guardado"` `SC-003` y `< 15 ms` en escritura atómica, más Escenarios A–E)
 
 ---
 

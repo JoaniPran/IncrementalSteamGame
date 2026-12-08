@@ -34,11 +34,12 @@ godot --headless --quit
 ```
 - **Resultado esperado**: Arranque y cierre limpio con código `0`, sin errores de `untyped_declaration`, `inferred_declaration`, `unsafe_property_access`, `unsafe_method_access`, `unsafe_cast`, `unsafe_call_argument`, `return_value_discarded` ni `unused_signal`.
 
-### 2.3 Suite Completa de Pruebas Unitarias GUT (100% Cobertura en `src/core/`)
+### 2.3 Suite Completa de Pruebas Unitarias GUT y Gate de Cobertura 100% en `src/core/`
 ```bash
 godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit
+godot --headless -s tests/tools/verify_core_coverage.gd
 ```
-- **Resultado esperado**: `100%` de tests aprobados (`0` fallos, `0` huérfanos, `0` errores de script), cubriendo:
+- **Resultado esperado**: `100%` de tests aprobados (`0` fallos, `0` huérfanos, `0` errores de script) y código de salida `0` en `verify_core_coverage.gd` confirmando `100%` de cobertura de clases y métodos públicos en `src/core/`, cubriendo:
   - Normalización, inmutabilidad, no-negatividad, saltos de exponente extremos (`> 17` órdenes) y formateo `< 10^6` vs `>= 10^6` (`1.25e6`) en `BigNumber`.
   - Costos exponenciales y retención selectiva de ramas (`BIOLOGICAL`/`ENGINEERING` → `0`, `GENETIC` → conservada) en `UpgradeCalculator` y `GameState`.
   - Independencia entre gasto de `Chatarra` hasta `0` y `Piso mínimo irreversible de Chatarra > 0` (`FR-003`).
@@ -58,7 +59,7 @@ godot --path .
 1. Asegurar que `user://saves/` y `user://settings.cfg` no existan en el directorio de datos de usuario de Godot.
 2. Abrir el juego y verificar en el Menú Principal:
    - Preferencias por defecto activas (`Maestro = 100%`, `Música = 100%`, `Efectos/SFX = 100%`, `Modo Gore Satírico = Activado`).
-   - Botón `"Continuar"` deshabilitado/oculto y `"Nueva Partida"` habilitado.
+   - Botón `"Continuar"` visible pero deshabilitado y `"Nueva Partida"` habilitado.
 3. Pulsar `"Nueva Partida"` y verificar en menos de `2 segundos` (`SC-001`):
    - Transición a `Zona 1 (Micro / Jardín)` con encuadre `1x` (`1920x1080`, `keep`).
    - OVNI posicionado en el sector superior central del cielo con `Integridad = 100%`, rayo tractor apagado, `Antimateria = 20.0 s` y entidades iniciales en suelo (hormigas y guijarros/tuercas).

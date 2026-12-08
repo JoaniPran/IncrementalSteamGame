@@ -19,7 +19,9 @@ Este contrato define la representación exacta en disco para garantizar compatib
 
 ---
 
-## 2. Formato JSON Canónico de `user://saves/save.json` (`schema_version = 1`)
+## 2. Formato JSON Canónico de `user://saves/save.json` (`schema_version = 2`, `CURRENT_SCHEMA_VERSION = 2`)
+
+> **Historial de esquema**: `v1` (legacy) puede carecer de `last_saved_utc`, `irreversible_scrap_floor` y/o `upgrade_levels`. `SaveMigrator.migrate_v1_to_v2()` completa esos campos con sus valores por defecto (`0`, `BigNumber.ZERO()`, `{}`). Invariante de migración: `1 <= schema_version < CURRENT_SCHEMA_VERSION`. Fixture de referencia: `tests/fixtures/save_v1_legacy_missing_fields.json`.
 
 ### 2.1 Estructura del Sobre (`SaveEnvelope`)
 
@@ -40,7 +42,7 @@ Este contrato define la representación exacta en disco para garantizar compatib
       "gen_seed_01": 0
     }
   },
-  "schema_version": 1
+  "schema_version": 2
 }
 ```
 

@@ -19,7 +19,10 @@ Objeto de valor **inmutable** (`extends RefCounted`) para todas las magnitudes e
 
 **Reglas de validación y operaciones puras:**
 - **Inmutabilidad**: Ningún método muta `_mantissa` ni `_exponent`; toda operación retorna una nueva instancia `BigNumber`.
-- **No-negatividad económica**: `BigNumber.from_float(v)` y `BigNumber.from_components(m, e)` rechazan o acotan determinísticamente entradas negativas o no finitas (`is_nan(m)` o `is_inf(m)` producen error explícito / saneamiento a `BigNumber.ZERO()` según el método constructor `try_parse` vs `from_non_negative`). En `sub(other)`: si `other.gt(self)`, `sub_clamped(other)` retorna `BigNumber.ZERO()`.
+- **No-negatividad económica (contrato de constructores)**:
+  - `BigNumber.try_parse(m, e) -> BigNumber` (estricto, usado en deserialización): **rechaza** valores negativos, `NaN` o `INF`, devolviendo `null` (error explícito para el llamador).
+  - `BigNumber.from_non_negative(v) -> BigNumber` (tolerante, usado en cálculos): **acota** valores negativos a `BigNumber.ZERO()` y **rechaza** `NaN`/`INF` devolviendo `null`.
+  - En `sub(other)`: si `other.gt(self)`, `sub_clamped(other)` retorna `BigNumber.ZERO()`.
 - **Adición sin truncamiento espurio**: Si `self.is_zero()` retorna `other`; si `other.is_zero()` retorna `self`; si `abs(_exponent - other.exponent()) > 17` retorna el operando con mayor `_exponent`.
 - **Formateo visual (`format_display() -> String`)**:
   - Si `_exponent < 0`: evalúa `value = _mantissa * pow(10.0, _exponent)`; muestra `"0"` si redondea a `0.00`, o hasta 2 decimales sin ceros finales innecesarios (ej. `"0.5"`, `"0.25"`).
@@ -58,7 +61,8 @@ Estado efímero en memoria de una incursión activa (`extends RefCounted`). **Nu
 | ----- | ------------------ | --------------------- | ------------------ |
 | `zone_id` | `StringName` | `&"zone_1_micro_garden"` | Zona espacial donde transcurre la incursión (`FR-004`). |
 | `framing_scale` | `float` | `1.0` | Encuadre de cámara base (`1x` en Escala 1, `FR-004`). |
-| `antimatter_seconds` | `float` | `20.0` | `0.0 <= antimatter_seconds <= max_antimatter_seconds` (`20.0 s` iniciales en `FR-004`). |
+| `max_antimatter_seconds` | `float` | `20.0` | Capacidad máxima de Antimateria de la incursión (`20.0` en Escala 1). `> 0.0`. |
+| `antimatter_seconds` | `float` | `20.0` | `0.0 <= antimatter_seconds <= max_antimatter_seconds` (`20.0 s` iniciales en `FR-004`). Se descuenta por ticks fijos de `SimulationEngine`. |
 | `ufo_integrity_percent` | `float` | `100.0` | `0.0 <= ufo_integrity_percent <= 100.0` (`100%` inicial en `FR-005`). |
 | `ufo_spawn_anchor` | `Vector2` | `Vector2(960.0, 140.0)` | Sector superior central del cielo sobre base `1920x1080` (`FR-005`). |
 | `tractor_beam_active` | `bool` | `false` | Apagado por defecto al iniciar incursión (`FR-005`). |
@@ -73,7 +77,7 @@ Sobre versionado e íntegro para almacenamiento en `user://saves/save.json` (`ex
 
 | Campo | Tipo GDScript 4.4+ | Regla / Invariante |
 | ----- | ------------------ | ------------------ |
-| `schema_version` | `int` | Versión actual: `1` (`CURRENT_SCHEMA_VERSION = 1`). Entero `>= 1`. |
+| `schema_version` | `int` | Versión actual: `2` (`CURRENT_SCHEMA_VERSION = 2`). Entero `>= 1`. Versiones `1 <= v < 2` se migran; `v > 2` se bloquea. |
 | `checksum_sha256` | `String` | Cadena hex minúscula de 64 caracteres correspondiente al `SHA-256` del JSON canónico UTF-8 de `payload`. |
 | `payload` | `Dictionary[String, Variant]` | Representación serializada canónica de `GameState` con claves ordenadas alfabéticamente. |
 

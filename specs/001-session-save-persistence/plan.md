@@ -4,7 +4,7 @@
 
 **Input**: Feature specification from `specs/001-session-save-persistence/spec.md`
 
-**Note**: Planificación técnica generada por `/speckit-plan` en cumplimiento estricto de `.specify/memory/constitution.md` (`v1.0.0`).
+**Note**: Planificación técnica generada por `/speckit-plan` en cumplimiento estricto de `.specify/memory/constitution.md` (`v1.1.0`).
 
 ## Summary
 
@@ -137,8 +137,10 @@ tests/
 │   └── services/
 │       ├── test_game_session_contract.gd
 │       └── test_platform_service.gd
+├── tools/
+│   └── verify_core_coverage.gd      # Verificador headless 100% cobertura de clases/métodos en src/core/
 └── fixtures/                        # Guardados JSON para migraciones, corrupción y versión futura
-    ├── save_v0_legacy_missing_fields.json
+    ├── save_v1_legacy_missing_fields.json
     ├── save_v1_valid_zero_scrap_with_floor.json
     ├── save_v1_tampered_single_byte.json
     └── save_v99_future_schema.json
@@ -149,6 +151,12 @@ addons/
 
 **Structure Decision**: Se adopta la arquitectura monolítica modular de Godot `4.4.1-stable` ya inicializada en la raíz del repositorio (`src/core/`, `src/data/`, `src/services/`, `src/ui/`, `scenes/main/`, `tests/unit/`, `tests/fixtures/`), haciendo físicamente explícita la frontera entre clases `RefCounted` puras (`src/core/`), recursos estáticos inmutables (`src/data/`), fachadas Autoload (`src/services/`) y sub-escenas visuales independientes (`src/ui/`). El reparto de propiedad exclusiva por sub-escena y módulo entre Integrante A (Matemática + Persistencia + `MainMenu` + `SaveNotificationOverlay`) e Integrante B (Simulación + Economía + `GameSession` + `Mothership` + `IncursionZone1`), precedido por un micro-PR de bootstrap para `project.godot`, `default_bus_layout.tres`, `Main.tscn` y `addons/gut/`, elimina colisiones de merge en archivos `.tscn` y `.uid`.
 
+## Assumptions
+
+- **Esquema de guardado**: `CURRENT_SCHEMA_VERSION = 2`; todo guardado con `1 <= schema_version < 2` se migra mediante `SaveMigrator` (ver [persistence-schema.md](./contracts/persistence-schema.md)).
+- **GodotSteam diferido**: La integración del addon `GodotSteam` (GDExtension) y de `SteamPlatformBackend` queda diferida en esta fase; toda funcionalidad de plataforma opera detrás de `MockPlatformBackend` vía `PlatformService` (Principio VI).
+- **Ramas**: La implementación se realiza directamente sobre la rama activa `001-session-save-persistence` con commits atómicos por tarea/US (Constitución §VII `v1.1.0`).
+
 ## Complexity Tracking
 
-*No se registran violaciones a la Constitución (`v1.0.0`); todos los principios (I–VII) se cumplen de forma nativa sin requerir excepciones.*
+*No se registran violaciones a la Constitución (`v1.1.0`); todos los principios (I–VII) se cumplen de forma nativa sin requerir excepciones.*
