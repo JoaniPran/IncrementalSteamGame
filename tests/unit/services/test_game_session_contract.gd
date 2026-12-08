@@ -493,8 +493,7 @@ func test_us1_tractor_beam_facade_commands_signals_and_pause_contract() -> void:
 	]
 	for method_name: String in expected_methods:
 		assert_true(
-			session.has_method(method_name),
-			"GameSession must implement %s() for US1" % method_name
+			session.has_method(method_name), "GameSession must implement %s() for US1" % method_name
 		)
 
 	if (

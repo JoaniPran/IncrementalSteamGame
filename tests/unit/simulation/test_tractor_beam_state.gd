@@ -112,8 +112,8 @@ func test_uniform_rectangular_column_detection_and_suction_effectiveness() -> vo
 	assert_true(beam.is_point_in_beam(Vector2(960.0 + 59.0, 750.0)))
 	assert_true(beam.is_point_in_beam(Vector2(960.0 - 59.0, 200.0)))
 	assert_false(beam.is_point_in_beam(Vector2(960.0 + 61.0, 500.0)))
-	assert_false(beam.is_point_in_beam(Vector2(960.0, 150.0))) # Above hatch_world_origin (164.0)
-	assert_false(beam.is_point_in_beam(Vector2(960.0, 825.0))) # Below ground_y (820.0)
+	assert_false(beam.is_point_in_beam(Vector2(960.0, 150.0)))  # Above hatch_world_origin (164.0)
+	assert_false(beam.is_point_in_beam(Vector2(960.0, 825.0)))  # Below ground_y (820.0)
 
 	# Suction effectiveness is in (0.0, 1.0] within effective_vertical_reach and 0.0 beyond it
 	var near_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 200.0))

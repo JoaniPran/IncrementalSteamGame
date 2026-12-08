@@ -33,9 +33,7 @@ func test_exponential_cursor_tracking_is_fps_independent_30_vs_144() -> void:
 	var total_distance: float = start_pos.distance_to(target_pos)
 	var deviation: float = flight_30.position.distance_to(flight_144.position)
 	assert_lt(
-		deviation / total_distance,
-		0.02,
-		"30 FPS vs 144 FPS trajectory deviation must be < 2%"
+		deviation / total_distance, 0.02, "30 FPS vs 144 FPS trajectory deviation must be < 2%"
 	)
 
 

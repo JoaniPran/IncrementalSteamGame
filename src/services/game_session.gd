@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods
 extends Node
 
 signal screen_requested(target_screen: Screen)
@@ -73,7 +74,9 @@ func _process(delta: float) -> void:
 	)
 	if _active_incursion != null and not _active_incursion.is_finished:
 		var prev_phase: int = _active_incursion.beam_state.phase
-		var prev_entities: Array[StringName] = _active_incursion.beam_state.captured_entity_ids.duplicate()
+		var prev_entities: Array[StringName] = (
+			_active_incursion.beam_state.captured_entity_ids.duplicate()
+		)
 		_active_incursion.apply_antimatter_tick(float(ticks) * SimulationEngine.FIXED_TICK_SECONDS)
 		if _active_incursion.is_finished:
 			if _active_incursion.beam_state.phase != prev_phase:

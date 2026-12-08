@@ -89,7 +89,9 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 		var local_origin: Vector2 = beam.hatch_local_offset
 		var local_end: Vector2 = _ufo_node.to_local(beam.ground_contact_point)
 		var delta_vec: Vector2 = local_end - local_origin
-		var dir: Vector2 = delta_vec.normalized() if delta_vec.length_squared() > 0.0 else Vector2.DOWN
+		var dir: Vector2 = (
+			delta_vec.normalized() if delta_vec.length_squared() > 0.0 else Vector2.DOWN
+		)
 		var half_width: float = maxf(beam.effective_width, 0.0) * 0.5
 		var perp: Vector2 = Vector2(-dir.y, dir.x) * half_width
 		var current_end: Vector2 = local_origin.lerp(local_end, progress)
@@ -122,7 +124,9 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 func _create_beam_loop_stream() -> AudioStreamWAV:
 	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * BEAM_SFX_DURATION_SEC))
 	var pcm_data: PackedByteArray = PackedByteArray()
-	var _resize_err: int = pcm_data.resize(sample_count * 2)
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
 	for i: int in range(sample_count):
 		var t: float = float(i) / float(BEAM_SFX_SAMPLE_RATE)
 		var sample_val: float = sin(TAU * BEAM_SFX_FREQ_HZ * t) * 0.18

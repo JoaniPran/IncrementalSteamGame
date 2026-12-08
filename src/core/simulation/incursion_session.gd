@@ -69,7 +69,8 @@ func set_ufo_integrity(percent: float) -> void:
 		return
 	ufo_integrity_percent = clampf(percent, 0.0, 100.0)
 	if ufo_integrity_percent <= 0.0:
-		var _released: Array[StringName] = beam_state.force_off()
+		@warning_ignore("return_value_discarded")
+		beam_state.force_off()
 		tractor_beam_active = false
 
 
@@ -102,7 +103,9 @@ func step_frame(
 	dt: float, mouse_world_pos: Vector2, keyboard_dir: Vector2, beam_held: bool
 ) -> Array[StringName]:
 	var safe_dt: float = (
-		0.0 if (is_nan(dt) or is_inf(dt) or dt < 0.0) else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
+		0.0
+		if (is_nan(dt) or is_inf(dt) or dt < 0.0)
+		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
 	)
 	var blocked: bool = (
 		is_finished or is_paused or antimatter_seconds <= 0.0 or ufo_integrity_percent <= 0.0
@@ -142,7 +145,8 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 func finish() -> void:
 	is_finished = true
 	flight_state.velocity = Vector2.ZERO
-	var _released: Array[StringName] = beam_state.force_off()
+	@warning_ignore("return_value_discarded")
+	beam_state.force_off()
 	tractor_beam_active = false
 
 

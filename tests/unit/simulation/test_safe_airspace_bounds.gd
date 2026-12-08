@@ -50,8 +50,12 @@ func test_clamp_position_rejects_nan_and_inf_to_safe_center() -> void:
 
 
 func test_from_viewport_recalculates_bounds_for_framing_scale() -> void:
-	var base: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(Vector2(1920.0, 1080.0), 1.0, 820.0)
-	var zoomed_out: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(Vector2(1920.0, 1080.0), 0.5, 820.0)
+	var base: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 1.0, 820.0
+	)
+	var zoomed_out: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 0.5, 820.0
+	)
 
 	assert_lt(zoomed_out.min_x, base.min_x)
 	assert_gt(zoomed_out.max_x, base.max_x)
@@ -59,7 +63,9 @@ func test_from_viewport_recalculates_bounds_for_framing_scale() -> void:
 	assert_lt(zoomed_out.max_y, zoomed_out.ground_y)
 	assert_almost_eq(zoomed_out.ground_y, 820.0, 1e-6)
 
-	var invalid_scale: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(Vector2(1920.0, 1080.0), 0.0, 820.0)
+	var invalid_scale: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 0.0, 820.0
+	)
 	assert_almost_eq(invalid_scale.min_x, base.min_x, 1e-6)
 	assert_almost_eq(invalid_scale.max_x, base.max_x, 1e-6)
 

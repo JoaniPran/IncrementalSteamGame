@@ -187,4 +187,6 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	var finished_pos: Vector2 = raw_flight.get("position")
 	session.step_frame(0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false)
 	assert_eq(raw_flight.get("position"), finished_pos, "Position must freeze after round finishes")
-	assert_eq(raw_flight.get("velocity"), Vector2.ZERO, "Velocity must be zero after round finishes")
+	assert_eq(
+		raw_flight.get("velocity"), Vector2.ZERO, "Velocity must be zero after round finishes"
+	)

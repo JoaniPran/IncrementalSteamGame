@@ -99,9 +99,9 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 **Purpose**: Auditoría de calidad, cobertura 100% en dominio puro, formateo y validación de criterios de éxito.
 
-- [ ] T063 Ejecutar la suite completa GUT headless (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) y verificar `100%` de cobertura en `src/core/` mediante `godot --headless -s tests/tools/verify_core_coverage.gd`
-- [ ] T064 [P] Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` corrigiendo cualquier advertencia o desviación de formato
-- [ ] T065 [P] Auditar que todo archivo `.gd` y `.tscn` nuevo/modificado tiene su `.uid` emparejado en Git y ejecutar los escenarios manuales de `specs/002-ufo-flight-tractor-beam/quickstart.md`
+- [x] T063 Ejecutar la suite completa GUT headless (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) y verificar `100%` de cobertura en `src/core/` mediante `godot --headless -s tests/tools/verify_core_coverage.gd`
+- [x] T064 [P] Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` corrigiendo cualquier advertencia o desviación de formato
+- [x] T065 [P] Auditar que todo archivo `.gd` y `.tscn` nuevo/modificado tiene su `.uid` emparejado en Git y ejecutar los escenarios manuales de `specs/002-ufo-flight-tractor-beam/quickstart.md`
 
 ---
 
