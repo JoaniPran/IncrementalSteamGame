@@ -348,6 +348,18 @@ func set_tractor_beam_params(effective_width: float, vertical_reach: float) -> v
 		_active_incursion.beam_state.effective_vertical_reach = vertical_reach
 
 
+func set_ufo_tilt_angle(angle_rad: float) -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.set_ufo_tilt_angle(angle_rad)
+
+
+func set_incursion_framing_scale(scale: float) -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.set_framing_scale(scale)
+
+
 func request_screen(target_screen: Screen) -> void:
 	_current_screen = target_screen
 	if target_screen != Screen.INCURSION_ZONE_1:

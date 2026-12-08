@@ -88,7 +88,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 - [x] T059 [US2] Implementar `UfoFlightState` (`RefCounted`) en `src/core/simulation/ufo_flight_state.gd` (commitear junto a su `.uid`) cumpliendo las restricciones de `data-model.md` para `UfoFlightState.position`, `UfoFlightState.velocity`, `UfoFlightState.control_mode`, `UfoFlightState.target_world_pos`, `UfoFlightState.keyboard_entry_mouse_pos`, `UfoFlightState.tilt_angle_rad` y `UfoFlightState.framing_scale` (depende de T047, T056)
 - [x] T060 [US2] Integrar `UfoFlightState` en `IncursionSession.step_frame()` y conectar su `position` y `tilt_angle_rad` como origen/rotación del `TractorBeamState` en `src/core/simulation/incursion_session.gd` (depende de T052, T057, T059)
-- [ ] T061 [US2] Conectar `step_incursion_controls`, `set_ufo_tilt_angle` y `set_incursion_framing_scale` con `UfoFlightState` y `SafeAirspaceBounds` en `src/services/game_session.gd` (depende de T053, T058, T060)
+- [x] T061 [US2] Conectar `step_incursion_controls`, `set_ufo_tilt_angle` y `set_incursion_framing_scale` con `UfoFlightState` y `SafeAirspaceBounds` en `src/services/game_session.gd` (depende de T053, T058, T060)
 - [ ] T062 [US2] Actualizar `src/ui/incursion/incursion_zone_1.gd` para proyectar el cursor al espacio del mundo (`get_global_mouse_position()`), leer el vector direccional (`move_left`, `move_right`, `move_up`, `move_down`), invocar `GameSession.step_incursion_controls(...)` y sincronizar `_ufo_node.position`, `_ufo_node.rotation` y `_zone_camera.zoom` (depende de T055, T061)
 
 **Checkpoint**: User Stories 1 y 2 completas, integradas y verificables de forma independiente.
