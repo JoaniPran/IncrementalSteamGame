@@ -22,7 +22,7 @@
 - [x] CHK007 ¿Está definida sin ambigüedades la forma geométrica del área efectiva de detección como columna rectangular uniforme de ancho igual al ancho efectivo de captura vigente? [Clarity, Spec §FR-006, Data Model §3]
 - [x] CHK008 ¿Está especificado cómo rota la proyección del haz y su columna de detección siguiendo exactamente el ángulo de inclinación lateral del OVNI y cómo se recorta limpiamente en `ground_y` sin atravesar el terreno? [Completeness, Spec §FR-007, Research §4]
 - [x] CHK009 ¿Queda explícitamente diferenciado el rol del parámetro `effective_vertical_reach` (efectividad de succión) frente a la longitud visual del haz (que siempre alcanza la línea del suelo)? [Clarity, Spec §FR-008, Spec §Clarifications]
-- [ ] CHK010 ¿Están definidos los requisitos de sincronización del anillo/resplandor de contacto en el suelo y del bucle sonoro en el canal `SFX` al hacer contacto y al soltar ambas entradas? [Completeness, Spec §FR-007, Spec §FR-009, Contract §3]
+- [x] CHK010 ¿Están definidos los requisitos de sincronización del anillo/resplandor de contacto en el suelo y del bucle sonoro en el canal `SFX` al hacer contacto y al soltar ambas entradas? [Completeness, Spec §FR-007, Spec §FR-009, Contract §3]
 
 ## Consistencia, Bloqueos y Casos Borde
 
