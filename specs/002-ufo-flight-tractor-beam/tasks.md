@@ -38,7 +38,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ### Tests for Foundational Phase (TDD — Red First) ⚠️
 
-- [ ] T046 [P] Escribir tests unitarios GUT (verificando fallo inicial) para `SafeAirspaceBounds` cubriendo límites de `min_x`, `max_x`, `min_y`, `max_y < ground_y`, clamping de posiciones fuera de ventana o bajo tierra, rechazo de `NaN`/`INF` y recálculo ante `framing_scale` en `tests/unit/simulation/test_safe_airspace_bounds.gd` (commitear junto a su `.uid`)
+- [x] T046 [P] Escribir tests unitarios GUT (verificando fallo inicial) para `SafeAirspaceBounds` cubriendo límites de `min_x`, `max_x`, `min_y`, `max_y < ground_y`, clamping de posiciones fuera de ventana o bajo tierra, rechazo de `NaN`/`INF` y recálculo ante `framing_scale` en `tests/unit/simulation/test_safe_airspace_bounds.gd` (commitear junto a su `.uid`)
 
 ### Implementation for Foundational Phase (TDD — Green & Refactor)
 
