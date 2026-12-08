@@ -148,7 +148,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 
 **Purpose**: Higiene final de Godot `4.4+`, verificación integral de cumplimiento constitucional y ejecución completa de la guía `quickstart.md`.
 
-- [ ] T043 [P] Ejecutar auditoría final de verificación confirmando que la regla transversal `.uid` se cumplió al 100% (todo `.gd`, `.tscn` y `.tres` bajo `src/`, `scenes/` y `tests/` posee su `.uid` commiteado sin huérfanos) y que ningún archivo en `src/core/` declara `extends Node` ni referencia `SceneTree`/Autoloads
+- [x] T043 [P] Ejecutar auditoría final de verificación confirmando que la regla transversal `.uid` se cumplió al 100% (todo `.gd`, `.tscn` y `.tres` bajo `src/`, `scenes/` y `tests/` posee su `.uid` commiteado sin huérfanos) y que ningún archivo en `src/core/` declara `extends Node` ni referencia `SceneTree`/Autoloads
 - [ ] T044 Ejecutar la batería completa de verificación de `specs/001-session-save-persistence/quickstart.md` (`gdformat --check src/ tests/`, `gdlint src/ tests/`, `godot --headless --quit`, suite GUT headless, verificador `godot --headless -s tests/tools/verify_core_coverage.gd` exigiendo `100%` en `src/core/`, validación determinista de tiempos con reloj inyectable/monotónico para `< 2.0 s` en inicio de Nueva Partida `SC-001`, `1.5 s ± 0.1 s` con reinicio en ráfaga del indicador `"Guardado"` `SC-003` y `< 15 ms` en escritura atómica, más Escenarios A–E)
 
 ---
