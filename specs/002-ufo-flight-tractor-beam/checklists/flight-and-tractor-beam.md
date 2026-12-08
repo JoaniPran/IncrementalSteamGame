@@ -18,16 +18,16 @@
 
 ## Completitud y Claridad del Rayo Tractor (US 2.2.1)
 
-- [ ] CHK006 ¿Están cuantificados los umbrales máximos de tiempo para el despliegue visual (`< 0.1 s`) y la retracción/desvanecimiento (`< 0.08 s`) del rayo tractor? [Measurability, Spec §FR-006, Spec §FR-009, Spec §SC-001]
-- [ ] CHK007 ¿Está definida sin ambigüedades la forma geométrica del área efectiva de detección como columna rectangular uniforme de ancho igual al ancho efectivo de captura vigente? [Clarity, Spec §FR-006, Data Model §3]
-- [ ] CHK008 ¿Está especificado cómo rota la proyección del haz y su columna de detección siguiendo exactamente el ángulo de inclinación lateral del OVNI y cómo se recorta limpiamente en `ground_y` sin atravesar el terreno? [Completeness, Spec §FR-007, Research §4]
-- [ ] CHK009 ¿Queda explícitamente diferenciado el rol del parámetro `effective_vertical_reach` (efectividad de succión) frente a la longitud visual del haz (que siempre alcanza la línea del suelo)? [Clarity, Spec §FR-008, Spec §Clarifications]
+- [x] CHK006 ¿Están cuantificados los umbrales máximos de tiempo para el despliegue visual (`< 0.1 s`) y la retracción/desvanecimiento (`< 0.08 s`) del rayo tractor? [Measurability, Spec §FR-006, Spec §FR-009, Spec §SC-001]
+- [x] CHK007 ¿Está definida sin ambigüedades la forma geométrica del área efectiva de detección como columna rectangular uniforme de ancho igual al ancho efectivo de captura vigente? [Clarity, Spec §FR-006, Data Model §3]
+- [x] CHK008 ¿Está especificado cómo rota la proyección del haz y su columna de detección siguiendo exactamente el ángulo de inclinación lateral del OVNI y cómo se recorta limpiamente en `ground_y` sin atravesar el terreno? [Completeness, Spec §FR-007, Research §4]
+- [x] CHK009 ¿Queda explícitamente diferenciado el rol del parámetro `effective_vertical_reach` (efectividad de succión) frente a la longitud visual del haz (que siempre alcanza la línea del suelo)? [Clarity, Spec §FR-008, Spec §Clarifications]
 - [ ] CHK010 ¿Están definidos los requisitos de sincronización del anillo/resplandor de contacto en el suelo y del bucle sonoro en el canal `SFX` al hacer contacto y al soltar ambas entradas? [Completeness, Spec §FR-007, Spec §FR-009, Contract §3]
 
 ## Consistencia, Bloqueos y Casos Borde
 
 - [ ] CHK011 ¿Son consistentes los requisitos de bloqueo ante `Pausa`, pantalla `Nave Nodriza`, agotamiento de `Antimateria` e `Integridad 0` entre US `2.1.1` y US `2.2.1`? [Consistency, Spec §FR-010, Contract §1]
-- [ ] CHK012 ¿Está especificado el requisito `require_fresh_press` tanto al iniciar una incursión desde otra pantalla como al reanudar desde Pausa, evitando activaciones accidentales por clics de UI? [Coverage, Spec §FR-010, Spec §Edge Cases]
+- [x] CHK012 ¿Está especificado el requisito `require_fresh_press` tanto al iniciar una incursión desde otra pantalla como al reanudar desde Pausa, evitando activaciones accidentales por clics de UI? [Coverage, Spec §FR-010, Spec §Edge Cases]
 - [ ] CHK013 ¿Están cubiertos en los requisitos los casos borde de pulsación simultánea de clic izquierdo + barra espaciadora, teclas opuestas simultáneas (`A + D`, `W + S`) y picos extremos de tiempo entre cuadros (*alt-tab* / *frame spikes*)? [Edge Cases, Spec §Edge Cases]
 - [ ] CHK014 ¿Están claramente acotadas las fronteras de alcance frente a historias futuras (`2.1.2`, `3.1.1`/`3.2.2`, `3.2.4`, `5.3.1`, `6.1.1`/`6.1.2`) y documentados sus contratos parametrizados? [Scope, Spec §SB-001, Contract §1, Contract §4]
 
