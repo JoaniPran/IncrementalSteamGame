@@ -1,0 +1,384 @@
+extends Node
+
+signal screen_requested(target_screen: Screen)
+signal state_changed(current_state: GameState)
+signal incursion_started(session: IncursionSession)
+signal incursion_ended(was_aborted: bool)
+signal upgrade_purchased(upgrade_id: StringName, new_level: int)
+signal prestige_completed(total_chromosomes: BigNumber)
+signal save_completed(saved_utc: int)
+signal save_failed(error_code: Error, user_message: String)
+signal notice_emitted(kind: NoticeKind, user_message: String)
+signal settings_changed(current_settings: SettingsState)
+
+enum Screen {
+	MAIN_MENU = 0,
+	INCURSION_ZONE_1 = 1,
+	MOTHERSHIP = 2,
+}
+
+enum NoticeKind {
+	NONE = 0,
+	RECOVERED_FROM_BACKUP = 1,
+	CORRUPT_SAVE_UNRECOVERABLE = 2,
+	NEWER_SCHEMA_VERSION_BLOCKED = 3,
+	SAVE_WRITE_FAILED = 4,
+}
+
+const BUS_MASTER: StringName = &"Master"
+const BUS_MUSIC: StringName = &"Music"
+const BUS_SFX: StringName = &"SFX"
+const UPGRADE_RESOURCE_PATHS: Array[String] = [
+	"res://src/data/upgrades/bio_seed_01.tres",
+	"res://src/data/upgrades/eng_seed_01.tres",
+	"res://src/data/upgrades/gen_seed_01.tres",
+]
+
+var _settings_store: SettingsStore = null
+var _save_store: SaveStore = null
+var _clock: ClockProvider = null
+var _settings: SettingsState = SettingsState.create_defaults()
+var _game_state: GameState = null
+var _active_incursion: IncursionSession = null
+var _upgrade_catalog: Dictionary = {}
+var _upgrade_list: Array[UpgradeDefinition] = []
+var _engine: SimulationEngine = SimulationEngine.new()
+var _antimatter_active: bool = false
+var _antimatter_seconds: float = 0.0
+var _antimatter_max_seconds: float = 0.0
+var _startup_save_status: SaveEnvelope.StartupSaveStatus = SaveEnvelope.StartupSaveStatus.NO_SAVE
+
+
+func _ready() -> void:
+	_ensure_dependencies()
+	_settings = _settings_store.load_settings()
+	_apply_audio_settings(_settings)
+	_run_boot_save_sequence()
+
+
+func _process(delta: float) -> void:
+	if not _antimatter_active:
+		return
+	var ticks: int = _engine.advance_frame(delta)
+	if ticks <= 0:
+		return
+	_antimatter_seconds = SimulationEngine.step_antimatter(
+		_antimatter_seconds, ticks, _antimatter_max_seconds
+	)
+	if _active_incursion != null and not _active_incursion.is_finished:
+		_active_incursion.apply_antimatter_tick(float(ticks) * SimulationEngine.FIXED_TICK_SECONDS)
+
+
+func configure_dependencies(settings_store: SettingsStore, clock: ClockProvider) -> void:
+	_settings_store = settings_store
+	_clock = clock
+
+
+func configure_save_store(save_store: SaveStore) -> void:
+	_save_store = save_store
+
+
+func is_bootstrap_ready() -> bool:
+	return _settings_store != null and _clock != null
+
+
+func get_settings() -> SettingsState:
+	return _settings
+
+
+func get_upgrade_definitions() -> Array[UpgradeDefinition]:
+	_ensure_dependencies()
+	return _upgrade_list.duplicate()
+
+
+func get_game_state() -> GameState:
+	if _game_state == null:
+		return null
+	return _game_state.duplicate_state()
+
+
+func get_active_incursion() -> IncursionSession:
+	if _active_incursion == null:
+		return null
+	return _active_incursion.duplicate_state()
+
+
+func requires_new_game_confirmation() -> bool:
+	return (
+		_game_state != null
+		or _startup_save_status == SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED
+	)
+
+
+func get_startup_save_status() -> SaveEnvelope.StartupSaveStatus:
+	return _startup_save_status
+
+
+func can_continue() -> bool:
+	return (
+		_game_state != null
+		and (
+			_startup_save_status == SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
+			or _startup_save_status == SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP
+		)
+	)
+
+
+func get_continue_summary() -> Dictionary:
+	if not can_continue():
+		return {}
+	return {
+		"scale_label": "Escala %d" % _game_state.scale_level,
+		"zone_label": _format_zone_label(_game_state.active_zone),
+		"chromosomes_display": _game_state.mutant_chromosomes.format_display(),
+	}
+
+
+func continue_game() -> bool:
+	_ensure_dependencies()
+	if not can_continue():
+		return false
+	stop_antimatter_countdown()
+	_active_incursion = null
+	var elapsed: int = SimulationEngine.clamp_offline_elapsed(
+		_clock.now_utc(), _game_state.last_saved_utc
+	)
+	if elapsed < 0:
+		return false
+	state_changed.emit(_game_state.duplicate_state())
+	screen_requested.emit(Screen.MOTHERSHIP)
+	return true
+
+
+func start_new_game(confirmed_overwrite: bool = false) -> bool:
+	_ensure_dependencies()
+	if requires_new_game_confirmation() and not confirmed_overwrite:
+		return false
+	_game_state = GameState.create_new_game(_clock.now_utc())
+	_startup_save_status = SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
+	_active_incursion = IncursionSession.create_zone_1()
+	start_antimatter_countdown(
+		_active_incursion.antimatter_seconds, _active_incursion.max_antimatter_seconds
+	)
+	_persist_reset(_game_state)
+	state_changed.emit(_game_state.duplicate_state())
+	incursion_started.emit(_active_incursion.duplicate_state())
+	screen_requested.emit(Screen.INCURSION_ZONE_1)
+	return true
+
+
+func start_incursion() -> bool:
+	_ensure_dependencies()
+	if _game_state == null:
+		return false
+	_active_incursion = IncursionSession.create_zone_1()
+	start_antimatter_countdown(
+		_active_incursion.antimatter_seconds, _active_incursion.max_antimatter_seconds
+	)
+	incursion_started.emit(_active_incursion.duplicate_state())
+	screen_requested.emit(Screen.INCURSION_ZONE_1)
+	return true
+
+
+func complete_incursion(
+	collected_biomass: BigNumber,
+	collected_scrap: BigNumber,
+	new_scrap_floor: BigNumber,
+	was_aborted: bool
+) -> bool:
+	_ensure_dependencies()
+	if _game_state == null:
+		return false
+	stop_antimatter_countdown()
+	var session: IncursionSession = (
+		_active_incursion if _active_incursion != null else IncursionSession.create_zone_1()
+	)
+	session.pending_biomass = (collected_biomass if collected_biomass != null else BigNumber.zero())
+	session.pending_scrap = collected_scrap if collected_scrap != null else BigNumber.zero()
+	session.is_finished = true
+
+	var next_state: GameState = _game_state.apply_incursion_liquidation(session, _clock.now_utc())
+	if new_scrap_floor != null:
+		next_state.irreversible_scrap_floor = BigNumber.max_val(
+			next_state.irreversible_scrap_floor, new_scrap_floor
+		)
+	_game_state = next_state
+	_active_incursion = null
+
+	_persist_cycle_update(_game_state)
+	incursion_ended.emit(was_aborted)
+	state_changed.emit(_game_state.duplicate_state())
+	screen_requested.emit(Screen.MOTHERSHIP)
+	return true
+
+
+func purchase_upgrade(upgrade_id: StringName) -> bool:
+	_ensure_dependencies()
+	if _game_state == null or not _upgrade_catalog.has(upgrade_id):
+		return false
+	var definition: UpgradeDefinition = _upgrade_catalog[upgrade_id]
+	var current_level: int = _game_state.get_upgrade_level(upgrade_id)
+	var cost: BigNumber = UpgradeCalculator.calculate_cost(definition, current_level)
+	var next_state: GameState = _game_state.apply_upgrade_purchase(
+		definition, cost, _clock.now_utc()
+	)
+	if next_state == null:
+		return false
+	_game_state = next_state
+	_persist_cycle_update(_game_state)
+	upgrade_purchased.emit(upgrade_id, _game_state.get_upgrade_level(upgrade_id))
+	state_changed.emit(_game_state.duplicate_state())
+	return true
+
+
+func perform_prestige(earned_chromosomes: BigNumber) -> bool:
+	_ensure_dependencies()
+	if _game_state == null:
+		return false
+	stop_antimatter_countdown()
+	_active_incursion = null
+	_game_state = _game_state.apply_prestige_reset(
+		earned_chromosomes, _upgrade_catalog, _clock.now_utc()
+	)
+	_persist_reset(_game_state)
+	prestige_completed.emit(_game_state.mutant_chromosomes)
+	state_changed.emit(_game_state.duplicate_state())
+	return true
+
+
+func get_clock() -> ClockProvider:
+	_ensure_dependencies()
+	return _clock
+
+
+func save_user_settings(master_pct: int, music_pct: int, sfx_pct: int, gore_enabled: bool) -> bool:
+	_ensure_dependencies()
+	var updated: SettingsState = SettingsState.new(master_pct, music_pct, sfx_pct, gore_enabled)
+	_settings = updated
+	_apply_audio_settings(updated)
+	var err: Error = _settings_store.save_settings(updated)
+	if err != OK:
+		notify_notice(NoticeKind.SAVE_WRITE_FAILED, "No se pudieron guardar las preferencias.")
+		return false
+	settings_changed.emit(updated)
+	return true
+
+
+func start_antimatter_countdown(current_seconds: float, max_seconds: float) -> void:
+	_antimatter_max_seconds = maxf(max_seconds, 0.0)
+	_antimatter_seconds = clampf(current_seconds, 0.0, _antimatter_max_seconds)
+	_engine.reset_accumulator()
+	_antimatter_active = true
+
+
+func stop_antimatter_countdown() -> void:
+	_antimatter_active = false
+	_engine.reset_accumulator()
+
+
+func get_tracked_antimatter_seconds() -> float:
+	return _antimatter_seconds
+
+
+func request_screen(target_screen: Screen) -> void:
+	screen_requested.emit(target_screen)
+
+
+func notify_save_failed(error_code: Error, user_message: String) -> void:
+	save_failed.emit(error_code, user_message)
+
+
+func notify_notice(kind: NoticeKind, user_message: String) -> void:
+	notice_emitted.emit(kind, user_message)
+
+
+func _ensure_dependencies() -> void:
+	if _settings_store == null:
+		_settings_store = SettingsStore.new()
+	if _save_store == null:
+		_save_store = SaveStore.new()
+	if _clock == null:
+		_clock = ClockProvider.SystemClockProvider.new(
+			func() -> int: return int(Time.get_unix_time_from_system())
+		)
+	if _upgrade_catalog.is_empty():
+		_load_upgrade_catalog()
+
+
+func _run_boot_save_sequence() -> void:
+	var boot: Dictionary = _save_store.initialize_on_boot()
+	var status_val: int = boot.get("status", SaveEnvelope.StartupSaveStatus.NO_SAVE)
+	_startup_save_status = status_val as SaveEnvelope.StartupSaveStatus
+	var loaded_state: Variant = boot.get("state", null)
+	if loaded_state is GameState:
+		_game_state = loaded_state
+	else:
+		_game_state = null
+
+	match _startup_save_status:
+		SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP:
+			notify_notice(
+				NoticeKind.RECOVERED_FROM_BACKUP, "Partida recuperada desde respaldo automático."
+			)
+		SaveEnvelope.StartupSaveStatus.CORRUPT_UNRECOVERABLE:
+			notify_notice(NoticeKind.CORRUPT_SAVE_UNRECOVERABLE, "Archivo de guardado dañado.")
+		SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED:
+			notify_notice(
+				NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED,
+				"El archivo de guardado pertenece a una versión más reciente. Actualiza el juego."
+			)
+		_:
+			pass
+
+
+func _format_zone_label(zone_id: StringName) -> String:
+	if zone_id == GameState.ZONE_1_MICRO_GARDEN:
+		return "Zona 1: Micro / Jardín"
+	return String(zone_id)
+
+
+func _load_upgrade_catalog() -> void:
+	_upgrade_catalog.clear()
+	_upgrade_list.clear()
+	for path: String in UPGRADE_RESOURCE_PATHS:
+		var res: Resource = ResourceLoader.load(path)
+		if res is UpgradeDefinition:
+			var def: UpgradeDefinition = res
+			_upgrade_catalog[def.id] = def
+			_upgrade_list.append(def)
+
+
+func _persist_cycle_update(state: GameState) -> void:
+	var err: Error = _save_store.write_cycle_update(state)
+	if err == OK:
+		save_completed.emit(state.last_saved_utc)
+	else:
+		var msg: String = "No se pudo guardar el progreso en disco."
+		save_failed.emit(err, msg)
+		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, msg)
+
+
+func _persist_reset(state: GameState) -> void:
+	var err: Error = _save_store.write_reset(state)
+	if err == OK:
+		save_completed.emit(state.last_saved_utc)
+	else:
+		var msg: String = "No se pudo guardar el reinicio de partida en disco."
+		save_failed.emit(err, msg)
+		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, msg)
+
+
+func _apply_audio_settings(state: SettingsState) -> void:
+	_apply_bus_volume(BUS_MASTER, state.master_volume_percent)
+	_apply_bus_volume(BUS_MUSIC, state.music_volume_percent)
+	_apply_bus_volume(BUS_SFX, state.sfx_volume_percent)
+
+
+func _apply_bus_volume(bus_name: StringName, percent: int) -> void:
+	var idx: int = AudioServer.get_bus_index(bus_name)
+	if idx < 0:
+		return
+	var clamped: int = clampi(percent, 0, 100)
+	AudioServer.set_bus_mute(idx, clamped == 0)
+	if clamped > 0:
+		AudioServer.set_bus_volume_db(idx, linear_to_db(float(clamped) / 100.0))

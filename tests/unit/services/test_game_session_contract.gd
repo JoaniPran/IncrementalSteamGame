@@ -1,0 +1,470 @@
+extends GutTest
+
+const GameSessionScript = preload("res://src/services/game_session.gd")
+
+var _temp_settings_path: String = ""
+
+
+func before_each() -> void:
+	_temp_settings_path = "user://test_gs_settings_%d.cfg" % Time.get_ticks_usec()
+	_cleanup_dir(SaveStore.DEFAULT_SAVE_DIR)
+	var layout_res: Resource = ResourceLoader.load(
+		"res://default_bus_layout.tres", "AudioBusLayout"
+	)
+	if layout_res is AudioBusLayout:
+		var layout: AudioBusLayout = layout_res
+		AudioServer.set_bus_layout(layout)
+
+
+func after_each() -> void:
+	_cleanup_dir(SaveStore.DEFAULT_SAVE_DIR)
+	if FileAccess.file_exists(_temp_settings_path):
+		if DirAccess.remove_absolute(_temp_settings_path) != OK:
+			push_warning("Could not remove temp settings: %s" % _temp_settings_path)
+
+
+func test_game_session_exposes_contract_enums_and_all_ten_typed_signals() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_eq(int(GameSessionScript.Screen.MAIN_MENU), 0)
+	assert_eq(int(GameSessionScript.Screen.INCURSION_ZONE_1), 1)
+	assert_eq(int(GameSessionScript.Screen.MOTHERSHIP), 2)
+
+	assert_eq(int(GameSessionScript.NoticeKind.NONE), 0)
+	assert_eq(int(GameSessionScript.NoticeKind.RECOVERED_FROM_BACKUP), 1)
+	assert_eq(int(GameSessionScript.NoticeKind.CORRUPT_SAVE_UNRECOVERABLE), 2)
+	assert_eq(int(GameSessionScript.NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED), 3)
+	assert_eq(int(GameSessionScript.NoticeKind.SAVE_WRITE_FAILED), 4)
+
+	var expected_signals: Array[String] = [
+		"screen_requested",
+		"state_changed",
+		"incursion_started",
+		"incursion_ended",
+		"upgrade_purchased",
+		"prestige_completed",
+		"save_completed",
+		"save_failed",
+		"notice_emitted",
+		"settings_changed",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(session.has_signal(sig_name), "GameSession must declare signal %s" % sig_name)
+
+	remove_child(session)
+	session.free()
+
+
+func test_game_session_loads_settings_on_boot_and_maps_audio_buses_linear_to_db() -> void:
+	var custom_store: SettingsStore = SettingsStore.new(_temp_settings_path)
+	assert_eq(custom_store.save_settings(SettingsState.new(100, 50, 0, false)), OK)
+
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(custom_store, ClockProvider.MockClockProvider.new(1796683200))
+	add_child(session)
+
+	var loaded: SettingsState = session.get_settings()
+	assert_eq(loaded.master_volume_percent, 100)
+	assert_eq(loaded.music_volume_percent, 50)
+	assert_eq(loaded.sfx_volume_percent, 0)
+	assert_false(loaded.satirical_gore_enabled)
+
+	var master_idx: int = AudioServer.get_bus_index("Master")
+	var music_idx: int = AudioServer.get_bus_index("Music")
+	var sfx_idx: int = AudioServer.get_bus_index("SFX")
+
+	assert_false(AudioServer.is_bus_mute(master_idx))
+	assert_almost_eq(AudioServer.get_bus_volume_db(master_idx), 0.0, 0.05)
+	assert_false(AudioServer.is_bus_mute(music_idx))
+	assert_almost_eq(AudioServer.get_bus_volume_db(music_idx), linear_to_db(0.5), 0.05)
+	assert_true(AudioServer.is_bus_mute(sfx_idx), "0% volume must mute the SFX bus")
+
+	watch_signals(session)
+	assert_true(session.save_user_settings(80, 100, 25, true))
+	assert_signal_emitted(session, "settings_changed")
+	assert_false(AudioServer.is_bus_mute(sfx_idx))
+	assert_almost_eq(AudioServer.get_bus_volume_db(sfx_idx), linear_to_db(0.25), 0.05)
+
+	remove_child(session)
+	session.free()
+
+
+func test_game_session_process_clamps_delta_and_discounts_active_antimatter() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	session.start_antimatter_countdown(20.0, 20.0)
+	assert_almost_eq(session.get_tracked_antimatter_seconds(), 20.0, 1e-6)
+
+	# Frame spike of 1.0s must be clamped by SimulationEngine MAX_FRAME_DELTA=0.25s (5 ticks = 0.25s)
+	session._process(1.0)
+	assert_almost_eq(
+		session.get_tracked_antimatter_seconds(),
+		19.75,
+		1e-5,
+		"GameSession._process(delta) must clamp frame spike via SimulationEngine"
+	)
+
+	session.stop_antimatter_countdown()
+	session._process(0.1)
+	assert_almost_eq(
+		session.get_tracked_antimatter_seconds(),
+		19.75,
+		1e-5,
+		"Stopped incursion timer must not deduct Antimatter on _process"
+	)
+
+	remove_child(session)
+	session.free()
+
+
+func _variant_is_true(val: Variant) -> bool:
+	if val is bool:
+		var b: bool = val
+		return b
+	return false
+
+
+func test_new_game_starts_scale_1_and_emits_contract_signals_without_prior_session() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("requires_new_game_confirmation"),
+		"GameSession must implement requires_new_game_confirmation()"
+	)
+	assert_true(session.has_method("start_new_game"), "GameSession must implement start_new_game()")
+	assert_true(
+		session.has_method("get_active_incursion"),
+		"GameSession must implement get_active_incursion()"
+	)
+	if (
+		not session.has_method("requires_new_game_confirmation")
+		or not session.has_method("start_new_game")
+		or not session.has_method("get_active_incursion")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_false(_variant_is_true(session.call("requires_new_game_confirmation")))
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_signal_emitted(session, "state_changed")
+	assert_signal_emitted(session, "incursion_started")
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.INCURSION_ZONE_1]
+	)
+
+	var raw_state: Variant = session.call("get_game_state")
+	assert_true(raw_state is GameState)
+	if raw_state is GameState:
+		var state: GameState = raw_state
+		assert_eq(state.scale_level, 1)
+		assert_eq(state.active_zone, &"zone_1_micro_garden")
+		assert_true(state.biomass.eq(BigNumber.zero()))
+		assert_true(state.scrap.eq(BigNumber.zero()))
+		assert_true(state.mutant_chromosomes.eq(BigNumber.zero()))
+
+	var raw_incursion: Variant = session.call("get_active_incursion")
+	assert_true(raw_incursion is RefCounted)
+
+	remove_child(session)
+	session.free()
+
+
+func test_new_game_requires_confirmation_on_existing_session_and_preserves_settings() -> void:
+	var custom_store: SettingsStore = SettingsStore.new(_temp_settings_path)
+	assert_eq(custom_store.save_settings(SettingsState.new(70, 40, 20, false)), OK)
+
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(custom_store, ClockProvider.MockClockProvider.new(1796683200))
+	add_child(session)
+
+	assert_true(
+		(
+			session.has_method("requires_new_game_confirmation")
+			and session.has_method("start_new_game")
+		)
+	)
+	if (
+		not session.has_method("requires_new_game_confirmation")
+		or not session.has_method("start_new_game")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_true(_variant_is_true(session.call("requires_new_game_confirmation")))
+
+	assert_false(_variant_is_true(session.call("start_new_game", false)))
+
+	assert_true(_variant_is_true(session.call("start_new_game", true)))
+	var settings_after: SettingsState = session.get_settings()
+	assert_eq(settings_after.master_volume_percent, 70)
+	assert_eq(settings_after.music_volume_percent, 40)
+	assert_eq(settings_after.sfx_volume_percent, 20)
+	assert_false(settings_after.satirical_gore_enabled)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us2_autosave_contract_across_four_milestones_and_settings_isolation() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("complete_incursion"),
+		"GameSession must implement complete_incursion() for US2"
+	)
+	assert_true(
+		session.has_method("purchase_upgrade"),
+		"GameSession must implement purchase_upgrade() for US2"
+	)
+	assert_true(
+		session.has_method("perform_prestige"),
+		"GameSession must implement perform_prestige() for US2"
+	)
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_signal_emitted_with_parameters(session, "save_completed", [1796683200])
+
+	if (
+		not session.has_method("complete_incursion")
+		or not session.has_method("purchase_upgrade")
+		or not session.has_method("perform_prestige")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	# Milestone 2: complete_incursion
+	var bio_gain: BigNumber = BigNumber.try_parse(5.0, 2)
+	var scrap_gain: BigNumber = BigNumber.try_parse(5.0, 1)
+	var scrap_floor: BigNumber = BigNumber.try_parse(5.0, 1)
+	assert_true(
+		_variant_is_true(
+			session.call("complete_incursion", bio_gain, scrap_gain, scrap_floor, false)
+		)
+	)
+	assert_signal_emitted_with_parameters(session, "incursion_ended", [false])
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.MOTHERSHIP]
+	)
+	assert_signal_emit_count(session, "save_completed", 2)
+
+	# Milestone 3: purchase_upgrade
+	assert_true(_variant_is_true(session.call("purchase_upgrade", &"bio_seed_01")))
+	assert_signal_emitted_with_parameters(session, "upgrade_purchased", [&"bio_seed_01", 1])
+	assert_signal_emit_count(session, "save_completed", 3)
+
+	# Milestone 4: perform_prestige
+	var earned_chr: BigNumber = BigNumber.try_parse(1.0, 1)
+	assert_true(_variant_is_true(session.call("perform_prestige", earned_chr)))
+	assert_signal_emitted(session, "prestige_completed")
+	assert_signal_emit_count(session, "save_completed", 4)
+
+	# Settings isolation: save_user_settings must NOT trigger save_completed
+	assert_true(session.save_user_settings(90, 80, 70, false))
+	assert_signal_emitted(session, "settings_changed")
+	assert_signal_emit_count(
+		session,
+		"save_completed",
+		4,
+		"save_user_settings must remain isolated from game save_completed"
+	)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us2_save_failed_signal_is_emitted_on_persistence_error() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("configure_save_store"),
+		"GameSession must allow injecting SaveStore for isolated contract testing"
+	)
+	watch_signals(session)
+	session.notify_save_failed(ERR_FILE_CANT_WRITE, "Error de escritura simulado")
+	assert_signal_emitted_with_parameters(
+		session, "save_failed", [ERR_FILE_CANT_WRITE, "Error de escritura simulado"]
+	)
+
+	remove_child(session)
+	session.free()
+
+
+func _make_temp_save_dir(suffix: String) -> String:
+	return "user://test_gs_saves_%s_%d" % [suffix, Time.get_ticks_usec()]
+
+
+func _copy_fixture(fixture_path: String, dest_path: String) -> void:
+	var dir_path: String = dest_path.get_base_dir()
+	if not DirAccess.dir_exists_absolute(dir_path):
+		assert_eq(DirAccess.make_dir_recursive_absolute(dir_path), OK)
+	var raw: String = FileAccess.get_file_as_string(fixture_path)
+	var file: FileAccess = FileAccess.open(dest_path, FileAccess.WRITE)
+	assert_true(file.store_string(raw))
+	file.close()
+
+
+func _cleanup_dir(dir_path: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir != null and dir.list_dir_begin() == OK:
+		var entry: String = dir.get_next()
+		while not entry.is_empty():
+			if entry != "." and entry != "..":
+				var rm_err: Error = DirAccess.remove_absolute(dir_path.path_join(entry))
+				if rm_err != OK:
+					push_warning("Cleanup failed for %s" % entry)
+			entry = dir.get_next()
+		dir.list_dir_end()
+	var dir_rm: Error = DirAccess.remove_absolute(dir_path)
+	if dir_rm != OK:
+		push_warning("Cleanup failed for %s" % dir_path)
+
+
+func test_us3_boot_loaded_primary_enables_continue_summary_and_utc_clamp() -> void:
+	var save_dir: String = _make_temp_save_dir("primary")
+	var store: SaveStore = SaveStore.new(save_dir)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_valid_zero_scrap_with_floor.json", store.get_save_path()
+	)
+
+	# Clock is earlier than fixture last_saved_utc (1796683200) to verify UTC clamp (elapsed < 0 -> 0)
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1700000000)
+	)
+	session.call("configure_save_store", store)
+	add_child(session)
+
+	assert_true(session.has_method("can_continue"), "GameSession must implement can_continue()")
+	assert_true(
+		session.has_method("get_continue_summary"),
+		"GameSession must implement get_continue_summary()"
+	)
+	assert_true(session.has_method("continue_game"), "GameSession must implement continue_game()")
+
+	if (
+		not session.has_method("can_continue")
+		or not session.has_method("get_continue_summary")
+		or not session.has_method("continue_game")
+	):
+		remove_child(session)
+		session.free()
+		_cleanup_dir(save_dir)
+		return
+
+	assert_true(_variant_is_true(session.call("can_continue")))
+	var summary_var: Variant = session.call("get_continue_summary")
+	assert_true(summary_var is Dictionary)
+	if summary_var is Dictionary:
+		var summary: Dictionary = summary_var
+		assert_eq(str(summary.get("scale_label", "")), "Escala 1")
+		assert_eq(str(summary.get("zone_label", "")), "Zona 1: Micro / Jardín")
+		assert_eq(str(summary.get("chromosomes_display", "")), "2")
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("continue_game")))
+	assert_signal_emitted(session, "state_changed")
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.MOTHERSHIP]
+	)
+	var active_inc: IncursionSession = session.get_active_incursion()
+	assert_null(active_inc, "continue_game must discard any interrupted incursion")
+
+	remove_child(session)
+	session.free()
+	_cleanup_dir(save_dir)
+
+
+func test_us3_boot_emits_notices_for_backup_corrupt_and_newer_schema() -> void:
+	# 1. RECOVERED_FROM_BACKUP
+	var dir_bak: String = _make_temp_save_dir("bak")
+	var store_bak: SaveStore = SaveStore.new(dir_bak)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store_bak.get_save_path()
+	)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_legacy_missing_fields.json", store_bak.get_backup_path()
+	)
+
+	var s_bak: GameSessionScript = GameSessionScript.new()
+	s_bak.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	s_bak.call("configure_save_store", store_bak)
+	watch_signals(s_bak)
+	add_child_autofree(s_bak)
+	assert_signal_emitted(s_bak, "notice_emitted")
+	if s_bak.has_method("can_continue"):
+		assert_true(_variant_is_true(s_bak.call("can_continue")))
+	_cleanup_dir(dir_bak)
+
+	# 2. CORRUPT_SAVE_UNRECOVERABLE
+	var dir_corrupt: String = _make_temp_save_dir("corrupt")
+	var store_corrupt: SaveStore = SaveStore.new(dir_corrupt)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store_corrupt.get_save_path()
+	)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store_corrupt.get_backup_path()
+	)
+
+	var s_corrupt: GameSessionScript = GameSessionScript.new()
+	s_corrupt.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	s_corrupt.call("configure_save_store", store_corrupt)
+	watch_signals(s_corrupt)
+	add_child_autofree(s_corrupt)
+	assert_signal_emitted(s_corrupt, "notice_emitted")
+	if s_corrupt.has_method("can_continue"):
+		assert_false(_variant_is_true(s_corrupt.call("can_continue")))
+	_cleanup_dir(dir_corrupt)
+
+	# 3. NEWER_SCHEMA_VERSION_BLOCKED
+	var dir_future: String = _make_temp_save_dir("future")
+	var store_future: SaveStore = SaveStore.new(dir_future)
+	_copy_fixture("res://tests/fixtures/save_v99_future_schema.json", store_future.get_save_path())
+
+	var s_future: GameSessionScript = GameSessionScript.new()
+	s_future.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	s_future.call("configure_save_store", store_future)
+	watch_signals(s_future)
+	add_child_autofree(s_future)
+	assert_signal_emitted(s_future, "notice_emitted")
+	if s_future.has_method("can_continue"):
+		assert_false(_variant_is_true(s_future.call("can_continue")))
+	assert_true(
+		_variant_is_true(s_future.call("requires_new_game_confirmation")),
+		"NEWER_VERSION_BLOCKED must require overwrite confirmation (FR-017)"
+	)
+	_cleanup_dir(dir_future)

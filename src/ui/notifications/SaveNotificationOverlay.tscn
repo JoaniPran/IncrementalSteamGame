@@ -1,0 +1,88 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/notifications/save_notification_overlay.gd" id="1_overlay"]
+
+[node name="SaveNotificationOverlay" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_overlay")
+
+[node name="SavedToastPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -220.0
+offset_top = -84.0
+offset_right = -24.0
+offset_bottom = -24.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="ToastMargin" type="MarginContainer" parent="SavedToastPanel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="SavedToastLabel" type="Label" parent="SavedToastPanel/ToastMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Guardado"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="WarningBanner" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -360.0
+offset_top = 20.0
+offset_right = 360.0
+offset_bottom = 84.0
+grow_horizontal = 2
+
+[node name="WarningMargin" type="MarginContainer" parent="WarningBanner"]
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 10
+
+[node name="WarningHBox" type="HBoxContainer" parent="WarningBanner/WarningMargin"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="WarningLabel" type="Label" parent="WarningBanner/WarningMargin/WarningHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Error al guardar el progreso."
+vertical_alignment = 1
+
+[node name="DismissWarningButton" type="Button" parent="WarningBanner/WarningMargin/WarningHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Cerrar"
+
+[node name="ToastTimer" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 1.5
+one_shot = true

@@ -1,0 +1,174 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/mothership/mothership.gd" id="1_mothership"]
+
+[node name="Mothership" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_mothership")
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 48
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 48
+
+[node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="HeaderLabel" type="Label" parent="MainMargin/RootVBox"]
+layout_mode = 2
+text = "Nave Nodriza"
+
+[node name="BalancesHBox" type="HBoxContainer" parent="MainMargin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 32
+
+[node name="BiomassBox" type="HBoxContainer" parent="MainMargin/RootVBox/BalancesHBox"]
+layout_mode = 2
+
+[node name="BiomassTitle" type="Label" parent="MainMargin/RootVBox/BalancesHBox/BiomassBox"]
+layout_mode = 2
+text = "Biomasa: "
+
+[node name="BiomassValueLabel" type="Label" parent="MainMargin/RootVBox/BalancesHBox/BiomassBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="ScrapBox" type="HBoxContainer" parent="MainMargin/RootVBox/BalancesHBox"]
+layout_mode = 2
+
+[node name="ScrapTitle" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ScrapBox"]
+layout_mode = 2
+text = "Chatarra: "
+
+[node name="ScrapValueLabel" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ScrapBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="ChromosomesBox" type="HBoxContainer" parent="MainMargin/RootVBox/BalancesHBox"]
+layout_mode = 2
+
+[node name="ChromosomesTitle" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ChromosomesBox"]
+layout_mode = 2
+text = "Cromosomas: "
+
+[node name="ChromosomesValueLabel" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ChromosomesBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "0"
+
+[node name="UpgradesContainer" type="VBoxContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 12
+
+[node name="ActionsHBox" type="HBoxContainer" parent="MainMargin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="LaunchIncursionButton" type="Button" parent="MainMargin/RootVBox/ActionsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 48)
+layout_mode = 2
+text = "Nueva Incursión"
+
+[node name="PrestigeButton" type="Button" parent="MainMargin/RootVBox/ActionsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 48)
+layout_mode = 2
+text = "Prestigio"
+
+[node name="SettingsButton" type="Button" parent="MainMargin/RootVBox/ActionsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 48)
+layout_mode = 2
+text = "Ajustes"
+
+[node name="SettingsPanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -260.0
+offset_top = -180.0
+offset_right = 260.0
+offset_bottom = 180.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SettingsMargin" type="MarginContainer" parent="SettingsPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="SettingsVBox" type="VBoxContainer" parent="SettingsPanel/SettingsMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SettingsTitle" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+text = "Ajustes"
+
+[node name="MasterLabel" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+text = "Volumen Master"
+
+[node name="MasterSlider" type="HSlider" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 100.0
+value = 100.0
+
+[node name="MusicLabel" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+text = "Volumen Música"
+
+[node name="MusicSlider" type="HSlider" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 100.0
+value = 100.0
+
+[node name="SfxLabel" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+layout_mode = 2
+text = "Volumen SFX"
+
+[node name="SfxSlider" type="HSlider" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+max_value = 100.0
+value = 100.0
+
+[node name="GoreCheckBox" type="CheckBox" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+button_pressed = true
+text = "Modo Gore Satírico"
+
+[node name="SaveSettingsButton" type="Button" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Guardar y Cerrar"
