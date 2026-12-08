@@ -26,6 +26,17 @@ color = Color(0.2, 0.34, 0.19, 1)
 [node name="GroundEntities" type="Node2D" parent="."]
 unique_name_in_owner = true
 
+[node name="BeamGroundRing" type="Polygon2D" parent="."]
+unique_name_in_owner = true
+visible = false
+position = Vector2(960, 820)
+color = Color(0.45, 1, 0.72, 0.55)
+polygon = PackedVector2Array(-0.5, 0, -0.3536, -6.364, 0, -9, 0.3536, -6.364, 0.5, 0, 0.3536, 6.364, 0, 9, -0.3536, 6.364)
+
+[node name="TractorBeamSfx" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+bus = &"SFX"
+
 [node name="UfoNode" type="Node2D" parent="."]
 unique_name_in_owner = true
 position = Vector2(960, 140)
