@@ -18,7 +18,7 @@
 
 ## Requirement Clarity
 
-- [ ] CHK006 ¿Está definida sin ambigüedad la regla de redondeo y promoción de exponente en la frontera visual de `10^6` para `Magnitud Escalable` (por ejemplo, cuando el redondeo a 2 decimales de una mantisa cercana a `10` incrementa el exponente)? [Clarity, Spec §FR-001, Data Model §1.1]
+- [x] CHK006 ¿Está definida sin ambigüedad la regla de redondeo y promoción de exponente en la frontera visual de `10^6` para `Magnitud Escalable` (por ejemplo, cuando el redondeo a 2 decimales de una mantisa cercana a `10` incrementa el exponente)? [Clarity, Spec §FR-001, Data Model §1.1]
 - [ ] CHK007 ¿Expresa la especificación con precisión matemática que el `Piso mínimo irreversible de Chatarra` es monotónico dentro del ciclo pero independiente del gasto del saldo actual de `Chatarra` hasta `0`, prohibiendo explícitamente inflar el saldo al recargar? [Clarity, Spec §FR-003, §SC-002]
 - [ ] CHK008 ¿Están definidos con exactitud los datos mínimos que deben componerse en el resumen rápido visible junto a la acción `"Continuar"` del Menú Principal? [Clarity, Spec §FR-015, Contract: game-session-facade §1.3]
 - [ ] CHK009 ¿Requiere la especificación fijar una única convención visual entre "ocultar" o "deshabilitar" el botón `"Continuar"` cuando no existe partida cargable, o es intencional dejar ambas alternativas abiertas? [Ambiguity, Spec §FR-015, §US3-AC3]
@@ -46,7 +46,7 @@
 
 ## Edge Case & Concurrency Coverage
 
-- [ ] CHK022 ¿Están especificados de forma determinista los casos límite aritméticos de `Magnitud Escalable` (identidad única del cero, suma con diferencia abismal de órdenes de magnitud, resta acotada a cero y rechazo/saneamiento de entradas negativas o no finitas)? [Edge Case, Spec §Edge Cases, §FR-001, §FR-002, Data Model §1.1]
+- [x] CHK022 ¿Están especificados de forma determinista los casos límite aritméticos de `Magnitud Escalable` (identidad única del cero, suma con diferencia abismal de órdenes de magnitud, resta acotada a cero y rechazo/saneamiento de entradas negativas o no finitas)? [Edge Case, Spec §Edge Cases, §FR-001, §FR-002, Data Model §1.1]
 - [ ] CHK023 ¿Contemplan los requisitos el caso en que la sincronización externa en la nube actualice el guardado principal desde otro dispositivo mientras en disco persiste un respaldo local de una sesión anterior? [Edge Case, Gap, Spec §FR-011, §FR-016, §Assumptions]
 - [ ] CHK024 ¿Definen los requisitos de forma inequívoca el comportamiento frente a relojes del sistema atrasados (`now_utc < last_saved_utc`) o adelantados entre sesiones, evitando tanto pérdida de saldos como ganancias desconectadas no previstas? [Edge Case, Spec §FR-018, §SB-003]
 
