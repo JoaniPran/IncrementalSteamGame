@@ -58,7 +58,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 - [x] T048 [P] [US1] Escribir tests unitarios GUT (verificando fallo inicial) para `TractorBeamState` cubriendo fases (`OFF`, `DEPLOYING < 0.1 s`, `ACTIVE`, `RETRACTING < 0.08 s`), columna rectangular uniforme de ancho `effective_width`, rotación exacta según `tilt_angle_rad`, recorte limpio en `ground_y`, `is_point_in_beam`, `get_suction_effectiveness_at` con `effective_vertical_reach`, liberación de `captured_entity_ids`, bloqueos y `require_fresh_press` en `tests/unit/simulation/test_tractor_beam_state.gd` (commitear junto a su `.uid`)
 - [x] T049 [P] [US1] Extender tests unitarios GUT en `tests/unit/simulation/test_incursion_session.gd` cubriendo la integración de `TractorBeamState` en `IncursionSession` (`step_frame` con `beam_held`, `set_paused`, `antimatter == 0`, `integrity == 0`, sincronización de `tractor_beam_active` y retorno de entidades liberadas)
-- [ ] T050 [P] [US1] Extender tests de contrato GUT en `tests/unit/services/test_game_session_contract.gd` cubriendo `step_incursion_controls`, `set_incursion_paused`, `set_tractor_beam_auto_fire`, `set_tractor_beam_params`, bloqueos fuera de `Screen.INCURSION_ZONE_1` y las signals `tractor_beam_phase_changed`, `tractor_beam_entities_released` e `incursion_pause_changed`
+- [x] T050 [P] [US1] Extender tests de contrato GUT en `tests/unit/services/test_game_session_contract.gd` cubriendo `step_incursion_controls`, `set_incursion_paused`, `set_tractor_beam_auto_fire`, `set_tractor_beam_params`, bloqueos fuera de `Screen.INCURSION_ZONE_1` y las signals `tractor_beam_phase_changed`, `tractor_beam_entities_released` e `incursion_pause_changed`
 
 ### Implementation for User Story 1 (TDD — Green & Refactor)
 

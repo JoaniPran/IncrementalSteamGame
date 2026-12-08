@@ -29,12 +29,12 @@
 - [x] CHK011 ¿Son consistentes los requisitos de bloqueo ante `Pausa`, pantalla `Nave Nodriza`, agotamiento de `Antimateria` e `Integridad 0` entre US `2.1.1` y US `2.2.1`? [Consistency, Spec §FR-010, Contract §1]
 - [x] CHK012 ¿Está especificado el requisito `require_fresh_press` tanto al iniciar una incursión desde otra pantalla como al reanudar desde Pausa, evitando activaciones accidentales por clics de UI? [Coverage, Spec §FR-010, Spec §Edge Cases]
 - [ ] CHK013 ¿Están cubiertos en los requisitos los casos borde de pulsación simultánea de clic izquierdo + barra espaciadora, teclas opuestas simultáneas (`A + D`, `W + S`) y picos extremos de tiempo entre cuadros (*alt-tab* / *frame spikes*)? [Edge Cases, Spec §Edge Cases]
-- [ ] CHK014 ¿Están claramente acotadas las fronteras de alcance frente a historias futuras (`2.1.2`, `3.1.1`/`3.2.2`, `3.2.4`, `5.3.1`, `6.1.1`/`6.1.2`) y documentados sus contratos parametrizados? [Scope, Spec §SB-001, Contract §1, Contract §4]
+- [x] CHK014 ¿Están claramente acotadas las fronteras de alcance frente a historias futuras (`2.1.2`, `3.1.1`/`3.2.2`, `3.2.4`, `5.3.1`, `6.1.1`/`6.1.2`) y documentados sus contratos parametrizados? [Scope, Spec §SB-001, Contract §1, Contract §4]
 
 ## Alineación Arquitectónica y Constitucional
 
 - [ ] CHK015 ¿Garantizan los artefactos de diseño que toda la lógica cinemática, geométrica y de estados en `src/core/simulation/` hereda únicamente de `RefCounted` sin dependencias a `Node`, `SceneTree`, `Input` o Autoloads? [Constitution §I, Plan §Constitution Check]
-- [ ] CHK016 ¿Están definidos los comandos tipados, signals tipadas y reglas de acceso por `%UniqueName` + `@onready` tipado sin rutas relativas frágiles (`get_node("../...")`)? [Constitution §II, Contract §1-3]
+- [x] CHK016 ¿Están definidos los comandos tipados, signals tipadas y reglas de acceso por `%UniqueName` + `@onready` tipado sin rutas relativas frágiles (`get_node("../...")`)? [Constitution §II, Contract §1-3]
 - [ ] CHK017 ¿Están especificados los requisitos de cobertura unitaria `100%` en `src/core/` mediante GUT headless, validación `gdlint`/`gdformat --check` y emparejamiento de archivos `.uid`? [Constitution §III, Constitution §VII, Quickstart §2]
 
 ## Notes
