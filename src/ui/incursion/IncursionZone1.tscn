@@ -1,0 +1,75 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
+
+[node name="IncursionZone1" type="Node2D"]
+script = ExtResource("1_zone1")
+
+[node name="ZoneCamera" type="Camera2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(960, 540)
+zoom = Vector2(1, 1)
+
+[node name="BackgroundLayer" type="Node2D" parent="."]
+
+[node name="SkyRect" type="ColorRect" parent="BackgroundLayer"]
+offset_right = 1920.0
+offset_bottom = 820.0
+color = Color(0.11, 0.16, 0.24, 1)
+
+[node name="GroundRect" type="ColorRect" parent="BackgroundLayer"]
+offset_top = 820.0
+offset_right = 1920.0
+offset_bottom = 1080.0
+color = Color(0.2, 0.34, 0.19, 1)
+
+[node name="GroundEntities" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="UfoNode" type="Node2D" parent="."]
+unique_name_in_owner = true
+position = Vector2(960, 140)
+
+[node name="TractorBeam" type="Polygon2D" parent="UfoNode"]
+unique_name_in_owner = true
+visible = false
+color = Color(0.35, 0.95, 0.65, 0.32)
+polygon = PackedVector2Array(-24, 24, 24, 24, 110, 680, -110, 680)
+
+[node name="UfoHull" type="Polygon2D" parent="UfoNode"]
+color = Color(0.75, 0.82, 0.88, 1)
+polygon = PackedVector2Array(-68, 8, -36, -20, 36, -20, 68, 8, 44, 24, -44, 24)
+
+[node name="IntegrityBar" type="ProgressBar" parent="UfoNode"]
+unique_name_in_owner = true
+offset_left = -64.0
+offset_top = -48.0
+offset_right = 64.0
+offset_bottom = -28.0
+value = 100.0
+show_percentage = true
+
+[node name="HudLayer" type="CanvasLayer" parent="."]
+
+[node name="TopHudMargin" type="MarginContainer" parent="HudLayer"]
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 72.0
+grow_horizontal = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+
+[node name="TopHudHBox" type="HBoxContainer" parent="HudLayer/TopHudMargin"]
+layout_mode = 2
+theme_override_constants/separation = 32
+
+[node name="ZoneLabel" type="Label" parent="HudLayer/TopHudMargin/TopHudHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Zona 1: Micro / Jardín (1x)"
+
+[node name="AntimatterLabel" type="Label" parent="HudLayer/TopHudMargin/TopHudHBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Antimateria: 20.0 s"
