@@ -10,7 +10,7 @@
 
 ## Requirement Completeness
 
-- [ ] CHK001 ¿Están especificados todos los atributos iniciales obligatorios tanto del estado consolidado de progresión como del estado espacial efímero al iniciar una `"Nueva Partida"` en la Escala 1? [Completeness, Spec §FR-004, §FR-005, Data Model §1.2–1.3]
+- [x] CHK001 ¿Están especificados todos los atributos iniciales obligatorios tanto del estado consolidado de progresión como del estado espacial efímero al iniciar una `"Nueva Partida"` en la Escala 1? [Completeness, Spec §FR-004, §FR-005, Data Model §1.2–1.3]
 - [ ] CHK002 ¿Están enumerados como conjunto cerrado los cuatro únicos hitos de negocio que disparan autoguardado de progresión, excluyendo explícitamente capturas intermedias durante una incursión activa? [Completeness, Spec §FR-007, §FR-018]
 - [ ] CHK003 ¿Especifican los requisitos el comportamiento esperado cuando ocurren múltiples hitos de autoguardado en ráfaga antes de que transcurran los `1.5 segundos` del indicador `"Guardado"` (por ejemplo, reinicio del temporizador visual y secuenciación de escrituras)? [Completeness, Gap, Spec §FR-007, §FR-008]
 - [x] CHK004 ¿Están documentados todos los canales de audio, sus rangos permitidos y los valores iniciales por defecto de las preferencias globales cuando el usuario abre la aplicación por primera vez? [Completeness, Spec §FR-013, Data Model §1.5]

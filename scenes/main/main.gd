@@ -1,7 +1,22 @@
 extends Node2D
 
+const MAIN_MENU_SCENE: PackedScene = preload("res://src/ui/main_menu/MainMenu.tscn")
+const INCURSION_ZONE_1_SCENE: PackedScene = preload("res://src/ui/incursion/IncursionZone1.tscn")
+
 @onready var _screen_host: Node2D = %ScreenHost
 @onready var _overlay_layer: CanvasLayer = %OverlayLayer
+
+
+func _ready() -> void:
+	if not GameSession.screen_requested.is_connected(_on_screen_requested):
+		var err: Error = GameSession.screen_requested.connect(_on_screen_requested)
+		assert(err == OK)
+	_on_screen_requested(GameSession.Screen.MAIN_MENU)
+
+
+func _exit_tree() -> void:
+	if GameSession.screen_requested.is_connected(_on_screen_requested):
+		GameSession.screen_requested.disconnect(_on_screen_requested)
 
 
 func get_screen_host() -> Node2D:
@@ -20,3 +35,13 @@ func mount_screen(screen_scene: PackedScene) -> Node:
 	var instance: Node = screen_scene.instantiate()
 	_screen_host.add_child(instance)
 	return instance
+
+
+func _on_screen_requested(target_screen: GameSession.Screen) -> void:
+	match target_screen:
+		GameSession.Screen.MAIN_MENU:
+			var _menu: Node = mount_screen(MAIN_MENU_SCENE)
+		GameSession.Screen.INCURSION_ZONE_1:
+			var _incursion: Node = mount_screen(INCURSION_ZONE_1_SCENE)
+		_:
+			pass
