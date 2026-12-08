@@ -512,33 +512,34 @@ func test_us1_tractor_beam_facade_commands_signals_and_pause_contract() -> void:
 	assert_not_null(incursion)
 
 	watch_signals(session)
-	session.call("set_tractor_beam_params", 180.0, 540.0)
-	var beam: RefCounted = incursion.get("beam_state")
+	session.set_tractor_beam_params(180.0, 540.0)
+	var beam: TractorBeamState = incursion.beam_state
 	assert_not_null(beam)
 	if beam != null:
-		assert_almost_eq(float(beam.get("effective_width")), 180.0, 1e-6)
-		assert_almost_eq(float(beam.get("effective_vertical_reach")), 540.0, 1e-6)
+		assert_almost_eq(beam.effective_width, 180.0, 1e-6)
+		assert_almost_eq(beam.effective_vertical_reach, 540.0, 1e-6)
 
 	# Clear fresh press then activate tractor beam
-	session.call("step_incursion_controls", 0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
-	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+	session.step_incursion_controls(0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.step_incursion_controls(0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
 	assert_signal_emitted(session, "tractor_beam_phase_changed")
 	assert_true(incursion.tractor_beam_active)
 
 	if beam != null:
-		beam.call("register_detected_entities", [&"cow_facade_01"])
+		var detected: Array[StringName] = [&"cow_facade_01"]
+		beam.register_detected_entities(detected)
 
 	# Pause emits incursion_pause_changed and releases entities
-	session.call("set_incursion_paused", true)
+	session.set_incursion_paused(true)
 	assert_signal_emitted_with_parameters(session, "incursion_pause_changed", [true])
 	assert_signal_emitted(session, "tractor_beam_entities_released")
 	assert_false(incursion.tractor_beam_active)
 
 	# Unpause and test auto_fire
-	session.call("set_incursion_paused", false)
+	session.set_incursion_paused(false)
 	assert_signal_emitted_with_parameters(session, "incursion_pause_changed", [false])
-	session.call("set_tractor_beam_auto_fire", true)
-	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.set_tractor_beam_auto_fire(true)
+	session.step_incursion_controls(0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
 	assert_true(incursion.tractor_beam_active)
 
 	remove_child(session)
