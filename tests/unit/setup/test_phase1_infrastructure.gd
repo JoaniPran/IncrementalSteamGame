@@ -114,3 +114,62 @@ func test_main_scene_provides_screen_host_and_overlay_layer_without_domain_logic
 
 	remove_child(root_node)
 	root_node.free()
+
+
+func test_project_settings_configure_viewport_main_scene_audio_and_autoloads() -> void:
+	assert_eq(
+		_get_setting_str("display/window/size/viewport_width"),
+		"1920",
+		"Viewport base width must be 1920"
+	)
+	assert_eq(
+		_get_setting_str("display/window/size/viewport_height"),
+		"1080",
+		"Viewport base height must be 1080"
+	)
+	assert_eq(
+		_get_setting_str("display/window/stretch/mode"),
+		"canvas_items",
+		"Stretch mode must be canvas_items"
+	)
+	assert_eq(
+		_get_setting_str("display/window/stretch/aspect"),
+		"keep",
+		"Stretch aspect must be keep for uniform 1x framing"
+	)
+	assert_true(
+		(
+			_get_setting_str("application/run/main_scene").begins_with(
+				"res://scenes/main/Main.tscn"
+			)
+			or _get_setting_str("application/run/main_scene").begins_with("uid://")
+		),
+		"Main scene must be configured in project.godot"
+	)
+	assert_eq(
+		_get_setting_str("audio/buses/default_bus_layout"),
+		"res://default_bus_layout.tres",
+		"Default audio bus layout must point to res://default_bus_layout.tres"
+	)
+	assert_true(
+		ProjectSettings.has_setting("autoload/PlatformService"),
+		"PlatformService Autoload must be registered in project.godot"
+	)
+	assert_true(
+		ProjectSettings.has_setting("autoload/GameSession"),
+		"GameSession Autoload must be registered in project.godot"
+	)
+	assert_not_null(
+		get_tree().root.get_node_or_null("PlatformService"),
+		"PlatformService Autoload node must be mounted in SceneTree root"
+	)
+	assert_not_null(
+		get_tree().root.get_node_or_null("GameSession"),
+		"GameSession Autoload node must be mounted in SceneTree root"
+	)
+
+
+func _get_setting_str(setting_key: String) -> String:
+	if not ProjectSettings.has_setting(setting_key):
+		return ""
+	return str(ProjectSettings.get_setting(setting_key))
