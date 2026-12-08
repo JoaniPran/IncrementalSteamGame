@@ -48,7 +48,7 @@
 
 - [x] CHK022 ¿Están especificados de forma determinista los casos límite aritméticos de `Magnitud Escalable` (identidad única del cero, suma con diferencia abismal de órdenes de magnitud, resta acotada a cero y rechazo/saneamiento de entradas negativas o no finitas)? [Edge Case, Spec §Edge Cases, §FR-001, §FR-002, Data Model §1.1]
 - [ ] CHK023 ¿Contemplan los requisitos el caso en que la sincronización externa en la nube actualice el guardado principal desde otro dispositivo mientras en disco persiste un respaldo local de una sesión anterior? [Edge Case, Gap, Spec §FR-011, §FR-016, §Assumptions]
-- [ ] CHK024 ¿Definen los requisitos de forma inequívoca el comportamiento frente a relojes del sistema atrasados (`now_utc < last_saved_utc`) o adelantados entre sesiones, evitando tanto pérdida de saldos como ganancias desconectadas no previstas? [Edge Case, Spec §FR-018, §SB-003]
+- [x] CHK024 ¿Definen los requisitos de forma inequívoca el comportamiento frente a relojes del sistema atrasados (`now_utc < last_saved_utc`) o adelantados entre sesiones, evitando tanto pérdida de saldos como ganancias desconectadas no previstas? [Edge Case, Spec §FR-018, §SB-003]
 
 ## Non-Functional Requirements, Dependencies & Scope Boundaries
 
