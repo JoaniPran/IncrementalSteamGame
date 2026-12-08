@@ -244,12 +244,7 @@ func test_us2_autosave_contract_across_four_milestones_and_settings_isolation() 
 
 	watch_signals(session)
 	assert_true(_variant_is_true(session.call("start_new_game", false)))
-	assert_signal_emitted_with_parameters(
-		session,
-		"save_completed",
-		[1796683200],
-		"start_new_game must trigger autosave and emit save_completed"
-	)
+	assert_signal_emitted_with_parameters(session, "save_completed", [1796683200])
 
 	if (
 		not session.has_method("complete_incursion")

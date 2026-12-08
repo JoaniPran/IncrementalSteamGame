@@ -30,6 +30,21 @@ func _ready() -> void:
 	if not GameSession.notice_emitted.is_connected(_on_notice_emitted):
 		if GameSession.notice_emitted.connect(_on_notice_emitted) != OK:
 			push_warning("Could not connect GameSession.notice_emitted")
+	_sync_startup_notice()
+
+
+func _sync_startup_notice() -> void:
+	match GameSession.get_startup_save_status():
+		SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP:
+			show_warning_banner("Se recuperó la partida desde el respaldo automático.")
+		SaveEnvelope.StartupSaveStatus.CORRUPT_UNRECOVERABLE:
+			show_warning_banner("Archivo de guardado dañado.")
+		SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED:
+			show_warning_banner(
+				"El archivo de guardado pertenece a una versión más reciente. Actualiza el juego."
+			)
+		_:
+			pass
 
 
 func show_saved_toast() -> void:
@@ -57,8 +72,14 @@ func _on_save_failed(_error_code: Error, user_message: String) -> void:
 
 
 func _on_notice_emitted(kind: GameSession.NoticeKind, user_message: String) -> void:
-	if kind == GameSession.NoticeKind.SAVE_WRITE_FAILED:
-		show_warning_banner(user_message)
+	match kind:
+		GameSession.NoticeKind.SAVE_WRITE_FAILED, \
+		GameSession.NoticeKind.RECOVERED_FROM_BACKUP, \
+		GameSession.NoticeKind.CORRUPT_SAVE_UNRECOVERABLE, \
+		GameSession.NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED:
+			show_warning_banner(user_message)
+		_:
+			pass
 
 
 func _on_toast_timer_timeout() -> void:

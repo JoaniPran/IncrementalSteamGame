@@ -31,6 +31,19 @@ layout_mode = 2
 text = "Incremental Alien Abduction"
 horizontal_alignment = 1
 
+[node name="ContinueButton" type="Button" parent="CenterContainer/MenuVBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(280, 56)
+layout_mode = 2
+disabled = true
+text = "Continuar"
+
+[node name="ContinueSummaryLabel" type="Label" parent="CenterContainer/MenuVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+horizontal_alignment = 1
+
 [node name="NewGameButton" type="Button" parent="CenterContainer/MenuVBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(280, 56)
