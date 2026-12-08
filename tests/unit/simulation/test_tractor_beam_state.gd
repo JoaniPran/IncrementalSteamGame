@@ -158,3 +158,13 @@ func test_captured_entities_released_on_retract_and_block_and_auto_fire() -> voi
 	assert_eq(blocked_released.size(), 1)
 	assert_eq(blocked_released[0], &"cow_03")
 	assert_eq(beam.captured_entity_ids.size(), 0)
+
+	# Direct force_off() contract resets phase, progress, and require_fresh_press
+	beam.step(0.1, false, false, ufo_pos, 0.0, 820.0)
+	beam.register_detected_entities([&"cow_04"])
+	var forced_released: Array[StringName] = beam.force_off()
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
+	assert_true(beam.require_fresh_press)
+	assert_eq(forced_released.size(), 1)
+	assert_eq(forced_released[0], &"cow_04")
