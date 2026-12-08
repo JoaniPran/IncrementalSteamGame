@@ -26,7 +26,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 **Purpose**: Registrar las acciones de entrada configurables en `project.godot` de forma aislada conforme a la regla de «un solo dueño» (`Constitution §VII`).
 
-- [ ] T045 Registrar las acciones de entrada `[input]` en `project.godot` (`move_left` = `A`/`Flecha Izquierda`, `move_right` = `D`/`Flecha Derecha`, `move_up` = `W`/`Flecha Arriba`, `move_down` = `S`/`Flecha Abajo`, y `tractor_beam` = `Clic Izquierdo`/`Espacio`) en un commit atómico dedicado
+- [x] T045 Registrar las acciones de entrada `[input]` en `project.godot` (`move_left` = `A`/`Flecha Izquierda`, `move_right` = `D`/`Flecha Derecha`, `move_up` = `W`/`Flecha Arriba`, `move_down` = `S`/`Flecha Abajo`, y `tractor_beam` = `Clic Izquierdo`/`Espacio`) en un commit atómico dedicado
 
 ---
 
