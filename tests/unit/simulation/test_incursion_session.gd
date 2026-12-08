@@ -70,25 +70,23 @@ func test_incursion_session_step_frame_integrates_tractor_beam_and_releases_enti
 	if not session.has_method("step_frame") or session.get("beam_state") == null:
 		return
 
-	var beam: RefCounted = session.get("beam_state")
+	var beam: TractorBeamState = session.beam_state
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Clear require_fresh_press, then activate beam
-	session.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
 	assert_false(session.tractor_beam_active)
 
-	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
-	assert_true(bool(beam.call("is_suction_enabled")))
+	assert_true(beam.is_suction_enabled())
 
-	beam.call("register_detected_entities", [&"cow_a", &"cow_b"])
-	var released: Variant = session.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
-	assert_true(released is Array)
-	if released is Array:
-		var released_arr: Array = released
-		assert_eq(released_arr.size(), 2)
-		assert_true(released_arr.has(&"cow_a"))
-		assert_true(released_arr.has(&"cow_b"))
+	var detected: Array[StringName] = [&"cow_a", &"cow_b"]
+	beam.register_detected_entities(detected)
+	var released: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	assert_eq(released.size(), 2)
+	assert_true(released.has(&"cow_a"))
+	assert_true(released.has(&"cow_b"))
 	assert_false(session.tractor_beam_active)
 
 
@@ -99,20 +97,21 @@ func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_
 	if not session.has_method("step_frame") or not session.has_method("set_paused"):
 		return
 
-	var beam: RefCounted = session.get("beam_state")
+	var beam: TractorBeamState = session.beam_state
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Activate beam and capture an entity
-	session.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
-	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
-	beam.call("register_detected_entities", [&"cow_pause"])
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	var pause_detected: Array[StringName] = [&"cow_pause"]
+	beam.register_detected_entities(pause_detected)
 	assert_true(session.tractor_beam_active)
 
 	# Pausing forces beam OFF and returns released entities
-	var pause_released: Variant = session.call("set_paused", true)
-	assert_true(bool(session.get("is_paused")))
+	var pause_released: Array[StringName] = session.set_paused(true)
+	assert_true(session.is_paused)
 	assert_false(session.tractor_beam_active)
-	assert_true(pause_released is Array and (pause_released as Array).has(&"cow_pause"))
+	assert_true(pause_released.has(&"cow_pause"))
 
 	# Stepping while paused keeps beam OFF even with beam_held == true
 	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
