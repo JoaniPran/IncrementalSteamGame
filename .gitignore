@@ -51,3 +51,6 @@ __pycache__/
 !*.tres
 !*.uid
 !.gitkeep
+
+# Claude Code local config and skills (copied from .agents/skills, not committed)
+.claude/
