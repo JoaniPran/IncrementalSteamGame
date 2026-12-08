@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="UpgradeDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/upgrade_definition.gd" id="1_upgrade_def"]
+
+[resource]
+script = ExtResource("1_upgrade_def")
+id = &"gen_seed_01"
+display_name = "Mutación Celular Persistente I"
+description = "Mejora genética semilla conservada entre ciclos de Cosecha Total / Prestigio."
+branch = 2
+base_cost_mantissa = 1.0
+base_cost_exponent = 0
+cost_growth_factor = 2.0
+max_level = 5
