@@ -2,7 +2,7 @@ extends Node
 
 signal screen_requested(target_screen: Screen)
 signal state_changed(current_state: GameState)
-signal incursion_started(session: RefCounted)
+signal incursion_started(session: IncursionSession)
 signal incursion_ended(was_aborted: bool)
 signal upgrade_purchased(upgrade_id: StringName, new_level: int)
 signal prestige_completed(total_chromosomes: BigNumber)
@@ -32,6 +32,8 @@ const BUS_SFX: StringName = &"SFX"
 var _settings_store: SettingsStore = null
 var _clock: ClockProvider = null
 var _settings: SettingsState = SettingsState.create_defaults()
+var _game_state: GameState = null
+var _active_incursion: IncursionSession = null
 var _engine: SimulationEngine = SimulationEngine.new()
 var _antimatter_active: bool = false
 var _antimatter_seconds: float = 0.0
@@ -53,6 +55,8 @@ func _process(delta: float) -> void:
 	_antimatter_seconds = SimulationEngine.step_antimatter(
 		_antimatter_seconds, ticks, _antimatter_max_seconds
 	)
+	if _active_incursion != null and not _active_incursion.is_finished:
+		_active_incursion.apply_antimatter_tick(float(ticks) * SimulationEngine.FIXED_TICK_SECONDS)
 
 
 func configure_dependencies(settings_store: SettingsStore, clock: ClockProvider) -> void:
@@ -66,6 +70,37 @@ func is_bootstrap_ready() -> bool:
 
 func get_settings() -> SettingsState:
 	return _settings
+
+
+func get_game_state() -> GameState:
+	if _game_state == null:
+		return null
+	return _game_state.duplicate_state()
+
+
+func get_active_incursion() -> IncursionSession:
+	if _active_incursion == null:
+		return null
+	return _active_incursion.duplicate_state()
+
+
+func requires_new_game_confirmation() -> bool:
+	return _game_state != null
+
+
+func start_new_game(confirmed_overwrite: bool = false) -> bool:
+	_ensure_dependencies()
+	if requires_new_game_confirmation() and not confirmed_overwrite:
+		return false
+	_game_state = GameState.create_new_game(_clock.now_utc())
+	_active_incursion = IncursionSession.create_zone_1()
+	start_antimatter_countdown(
+		_active_incursion.antimatter_seconds, _active_incursion.max_antimatter_seconds
+	)
+	state_changed.emit(_game_state.duplicate_state())
+	incursion_started.emit(_active_incursion.duplicate_state())
+	screen_requested.emit(Screen.INCURSION_ZONE_1)
+	return true
 
 
 func get_clock() -> ClockProvider:
@@ -110,7 +145,7 @@ func notify_state_changed(current_state: GameState) -> void:
 	state_changed.emit(current_state)
 
 
-func notify_incursion_started(session: RefCounted) -> void:
+func notify_incursion_started(session: IncursionSession) -> void:
 	incursion_started.emit(session)
 
 
