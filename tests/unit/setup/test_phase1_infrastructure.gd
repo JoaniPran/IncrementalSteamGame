@@ -76,3 +76,41 @@ func test_gdlintrc_exists_and_configures_canonical_rules() -> void:
 		lint_cfg.contains("class-definitions-order:"),
 		".gdlintrc must enforce canonical class-definitions-order"
 	)
+
+
+func test_main_scene_provides_screen_host_and_overlay_layer_without_domain_logic() -> void:
+	assert_true(
+		FileAccess.file_exists("res://scenes/main/Main.tscn"),
+		"Main.tscn must exist at res://scenes/main/Main.tscn"
+	)
+	assert_true(
+		FileAccess.file_exists("res://scenes/main/main.gd"),
+		"main.gd must exist at res://scenes/main/main.gd"
+	)
+	if not FileAccess.file_exists("res://scenes/main/Main.tscn"):
+		return
+
+	var packed_res: Resource = ResourceLoader.load("res://scenes/main/Main.tscn", "PackedScene")
+	assert_true(packed_res is PackedScene, "Main.tscn must load as a PackedScene")
+	if not (packed_res is PackedScene):
+		return
+
+	var packed: PackedScene = packed_res
+	var root_node: Node = packed.instantiate()
+	add_child(root_node)
+
+	assert_true(root_node is Node2D, "Main root must be a 2D node (Node2D)")
+	var screen_host: Node = root_node.get_node_or_null("%ScreenHost")
+	var overlay_layer: Node = root_node.get_node_or_null("%OverlayLayer")
+	assert_not_null(screen_host, "Main.tscn must expose unique node %ScreenHost")
+	assert_not_null(overlay_layer, "Main.tscn must expose unique node %OverlayLayer")
+	assert_true(overlay_layer is CanvasLayer, "%OverlayLayer must be a CanvasLayer")
+
+	var main_source: String = FileAccess.get_file_as_string("res://scenes/main/main.gd")
+	assert_false(
+		main_source.contains("res://src/core/"),
+		"main.gd must remain a pure shell without direct src/core domain coupling"
+	)
+
+	remove_child(root_node)
+	root_node.free()
