@@ -14,6 +14,8 @@ static func stringify(value: Variant) -> String:
 			var f_val: float = value
 			if is_nan(f_val) or is_inf(f_val):
 				return "null"
+			if floor(f_val) == f_val and absf(f_val) <= 9007199254740991.0:
+				return str(int(f_val))
 			return JSON.stringify(f_val)
 		TYPE_STRING, TYPE_STRING_NAME:
 			return JSON.stringify(str(value))
