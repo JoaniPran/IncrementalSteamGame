@@ -2,6 +2,7 @@ extends Node2D
 
 const MAIN_MENU_SCENE: PackedScene = preload("res://src/ui/main_menu/MainMenu.tscn")
 const INCURSION_ZONE_1_SCENE: PackedScene = preload("res://src/ui/incursion/IncursionZone1.tscn")
+const MOTHERSHIP_SCENE: PackedScene = preload("res://src/ui/mothership/Mothership.tscn")
 
 @onready var _screen_host: Node2D = %ScreenHost
 @onready var _overlay_layer: CanvasLayer = %OverlayLayer
@@ -43,5 +44,7 @@ func _on_screen_requested(target_screen: GameSession.Screen) -> void:
 			var _menu: Node = mount_screen(MAIN_MENU_SCENE)
 		GameSession.Screen.INCURSION_ZONE_1:
 			var _incursion: Node = mount_screen(INCURSION_ZONE_1_SCENE)
+		GameSession.Screen.MOTHERSHIP:
+			var _mothership: Node = mount_screen(MOTHERSHIP_SCENE)
 		_:
 			pass

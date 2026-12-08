@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3 uid="uid://cvf4m45ml1wl1"]
+[gd_scene load_steps=3 format=3 uid="uid://cvf4m45ml1wl1"]
 
 [ext_resource type="Script" uid="uid://uwg27oarfcyn" path="res://scenes/main/main.gd" id="1_u1xfj"]
+[ext_resource type="PackedScene" path="res://src/ui/notifications/SaveNotificationOverlay.tscn" id="2_overlay"]
 
 [node name="Main" type="Node2D"]
 script = ExtResource("1_u1xfj")
@@ -11,3 +12,5 @@ unique_name_in_owner = true
 [node name="OverlayLayer" type="CanvasLayer" parent="."]
 unique_name_in_owner = true
 layer = 100
+
+[node name="SaveNotificationOverlay" parent="OverlayLayer" instance=ExtResource("2_overlay")]
