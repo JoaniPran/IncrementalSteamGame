@@ -38,7 +38,7 @@ description: "Task list for Ciclo de Vida de Partida, Magnitudes Escalables y Pe
 - [x] T001 Integrar el addon GUT compatible con Godot `4.4.1-stable` en `addons/gut/` y definir la configuración de ejecución headless en `.gutconfig.json`
 - [x] T002 [P] Crear el layout de buses de audio (`Master`, `Music` enrutado a `Master`, y `SFX` enrutado a `Master`) en `default_bus_layout.tres`
 - [x] T003 [P] Configurar las reglas de análisis estático y formato canónico de GDScript (`gdlint` y `gdformat`) en `.gdlintrc`
-- [ ] T004 [P] Implementar el verificador automatizado de cobertura 100% sobre clases y métodos públicos de `src/core/` en `tests/tools/verify_core_coverage.gd` y crear el workflow de integración continua headless (compilación estricta Godot `4.4.1-stable`, `gdformat --check`, `gdlint`, suite GUT y bloqueo de CI si `verify_core_coverage.gd` reporta `< 100%`) en `.github/workflows/ci.yml`
+- [x] T004 [P] Implementar el verificador automatizado de cobertura 100% sobre clases y métodos públicos de `src/core/` en `tests/tools/verify_core_coverage.gd` y crear el workflow de integración continua headless (compilación estricta Godot `4.4.1-stable`, `gdformat --check`, `gdlint`, suite GUT y bloqueo de CI si `verify_core_coverage.gd` reporta `< 100%`) en `.github/workflows/ci.yml`
 - [ ] T005 Crear el shell raíz reactivo 2D con contenedores `%ScreenHost` y `%OverlayLayer` (sin lógica de dominio) en `scenes/main/Main.tscn` y `scenes/main/main.gd`
 - [ ] T006 Configurar viewport `1920x1080` (`Forward+`, `stretch/mode="canvas_items"`, `stretch/aspect="keep"`), escena principal `res://scenes/main/Main.tscn`, `default_bus_layout.tres` y registro de Autoloads (`PlatformService`, `GameSession`) en `project.godot`
 

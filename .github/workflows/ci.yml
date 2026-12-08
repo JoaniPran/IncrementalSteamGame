@@ -1,0 +1,58 @@
+name: Godot 4.4.1 Headless CI
+
+on:
+  push:
+    branches:
+      - main
+      - "001-**"
+      - "feature/**"
+      - "fix/**"
+      - "chore/**"
+  pull_request:
+    branches:
+      - main
+
+env:
+  GODOT_VERSION: "4.4.1-stable"
+  GDTOOLKIT_VERSION: "4.5.0"
+
+jobs:
+  verify:
+    name: Format, Lint, Strict Compile, GUT & 100% Core Coverage
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gdtoolkit (gdformat & gdlint)
+        run: python -m pip install "gdtoolkit==${GDTOOLKIT_VERSION}"
+
+      - name: Install Godot ${{ env.GODOT_VERSION }} headless binary
+        run: |
+          curl -fsSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d /tmp
+          sudo install -m 0755 "/tmp/Godot_v${GODOT_VERSION}_linux.x86_64" /usr/local/bin/godot
+          godot --version
+
+      - name: Check canonical GDScript formatting (gdformat --check)
+        run: gdformat --check src/ scenes/ tests/
+
+      - name: Run static GDScript linter (gdlint)
+        run: gdlint src/ scenes/ tests/
+
+      - name: Verify strict GDScript compilation and UID imports
+        run: |
+          godot --headless --import
+          godot --headless --quit
+
+      - name: Run GUT headless unit & contract suite
+        run: godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit
+
+      - name: Enforce 100% src/core/ coverage & pure-domain gate
+        run: godot --headless -s tests/tools/verify_core_coverage.gd
