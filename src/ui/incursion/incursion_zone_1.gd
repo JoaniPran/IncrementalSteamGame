@@ -44,8 +44,12 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var mouse_world_pos: Vector2 = get_global_mouse_position()
+	var keyboard_dir: Vector2 = Input.get_vector(
+		&"move_left", &"move_right", &"move_up", &"move_down"
+	)
 	var beam_held: bool = Input.is_action_pressed(&"tractor_beam")
-	GameSession.step_incursion_controls(delta, Vector2.ZERO, Vector2.ZERO, beam_held)
+	GameSession.step_incursion_controls(delta, mouse_world_pos, keyboard_dir, beam_held)
 	_sync_from_session()
 
 
@@ -59,7 +63,12 @@ func _sync_from_session() -> void:
 		return
 	var scale_val: float = maxf(incursion.framing_scale, 0.1)
 	_zone_camera.zoom = Vector2(scale_val, scale_val)
-	_ufo_node.position = incursion.ufo_spawn_anchor
+	if incursion.flight_state != null:
+		_ufo_node.position = incursion.flight_state.position
+		_ufo_node.rotation = incursion.flight_state.tilt_angle_rad
+	else:
+		_ufo_node.position = incursion.ufo_spawn_anchor
+		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
 	_antimatter_label.text = "Antimateria: %.1f s" % incursion.antimatter_seconds
 	_sync_tractor_beam(incursion.beam_state)
