@@ -7,6 +7,7 @@ var _temp_settings_path: String = ""
 
 func before_each() -> void:
 	_temp_settings_path = "user://test_gs_settings_%d.cfg" % Time.get_ticks_usec()
+	_cleanup_dir(SaveStore.DEFAULT_SAVE_DIR)
 	var layout_res: Resource = ResourceLoader.load(
 		"res://default_bus_layout.tres", "AudioBusLayout"
 	)
@@ -16,6 +17,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	_cleanup_dir(SaveStore.DEFAULT_SAVE_DIR)
 	if FileAccess.file_exists(_temp_settings_path):
 		if DirAccess.remove_absolute(_temp_settings_path) != OK:
 			push_warning("Could not remove temp settings: %s" % _temp_settings_path)

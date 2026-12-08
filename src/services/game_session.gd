@@ -46,12 +46,14 @@ var _engine: SimulationEngine = SimulationEngine.new()
 var _antimatter_active: bool = false
 var _antimatter_seconds: float = 0.0
 var _antimatter_max_seconds: float = 0.0
+var _startup_save_status: SaveEnvelope.StartupSaveStatus = SaveEnvelope.StartupSaveStatus.NO_SAVE
 
 
 func _ready() -> void:
 	_ensure_dependencies()
 	_settings = _settings_store.load_settings()
 	_apply_audio_settings(_settings)
+	_run_boot_save_sequence()
 
 
 func _process(delta: float) -> void:
@@ -102,7 +104,48 @@ func get_active_incursion() -> IncursionSession:
 
 
 func requires_new_game_confirmation() -> bool:
-	return _game_state != null
+	return (
+		_game_state != null
+		or _startup_save_status == SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED
+	)
+
+
+func get_startup_save_status() -> SaveEnvelope.StartupSaveStatus:
+	return _startup_save_status
+
+
+func can_continue() -> bool:
+	return (
+		_game_state != null
+		and (
+			_startup_save_status == SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
+			or _startup_save_status == SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP
+		)
+	)
+
+
+func get_continue_summary() -> Dictionary:
+	if not can_continue():
+		return {}
+	return {
+		"scale_label": "Escala %d" % _game_state.scale_level,
+		"zone_label": _format_zone_label(_game_state.active_zone),
+		"chromosomes_display": _game_state.mutant_chromosomes.format_display(),
+	}
+
+
+func continue_game() -> bool:
+	_ensure_dependencies()
+	if not can_continue():
+		return false
+	stop_antimatter_countdown()
+	_active_incursion = null
+	var _elapsed: int = SimulationEngine.clamp_offline_elapsed(
+		_clock.now_utc(), _game_state.last_saved_utc
+	)
+	state_changed.emit(_game_state.duplicate_state())
+	screen_requested.emit(Screen.MOTHERSHIP)
+	return true
 
 
 func start_new_game(confirmed_overwrite: bool = false) -> bool:
@@ -110,6 +153,7 @@ func start_new_game(confirmed_overwrite: bool = false) -> bool:
 	if requires_new_game_confirmation() and not confirmed_overwrite:
 		return false
 	_game_state = GameState.create_new_game(_clock.now_utc())
+	_startup_save_status = SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
 	_active_incursion = IncursionSession.create_zone_1()
 	start_antimatter_countdown(
 		_active_incursion.antimatter_seconds, _active_incursion.max_antimatter_seconds
@@ -283,6 +327,42 @@ func _ensure_dependencies() -> void:
 		)
 	if _upgrade_catalog.is_empty():
 		_load_upgrade_catalog()
+
+
+func _run_boot_save_sequence() -> void:
+	var boot: Dictionary = _save_store.initialize_on_boot()
+	var status_val: int = boot.get("status", SaveEnvelope.StartupSaveStatus.NO_SAVE)
+	_startup_save_status = status_val as SaveEnvelope.StartupSaveStatus
+	var loaded_state: Variant = boot.get("state", null)
+	if loaded_state is GameState:
+		_game_state = loaded_state
+	else:
+		_game_state = null
+
+	match _startup_save_status:
+		SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP:
+			notify_notice(
+				NoticeKind.RECOVERED_FROM_BACKUP,
+				"Partida recuperada desde respaldo automático."
+			)
+		SaveEnvelope.StartupSaveStatus.CORRUPT_UNRECOVERABLE:
+			notify_notice(
+				NoticeKind.CORRUPT_SAVE_UNRECOVERABLE,
+				"Archivo de guardado dañado."
+			)
+		SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED:
+			notify_notice(
+				NoticeKind.NEWER_SCHEMA_VERSION_BLOCKED,
+				"El archivo de guardado pertenece a una versión más reciente. Actualiza el juego."
+			)
+		_:
+			pass
+
+
+func _format_zone_label(zone_id: StringName) -> String:
+	if zone_id == GameState.ZONE_1_MICRO_GARDEN:
+		return "Zona 1: Micro / Jardín"
+	return String(zone_id)
 
 
 func _load_upgrade_catalog() -> void:
