@@ -5,6 +5,7 @@ const DEFAULT_SAVE_DIR: String = "user://saves"
 const SAVE_FILE_NAME: String = "save.json"
 const BACKUP_FILE_NAME: String = "save.bak"
 const TEMP_FILE_NAME: String = "save.tmp"
+const CORRUPT_FILE_NAME: String = "save.corrupt"
 
 var _save_dir: String = DEFAULT_SAVE_DIR
 var _io_hook: Callable = Callable()
@@ -25,6 +26,95 @@ func get_backup_path() -> String:
 
 func get_temp_path() -> String:
 	return _save_dir.path_join(TEMP_FILE_NAME)
+
+
+func get_corrupt_path() -> String:
+	return _save_dir.path_join(CORRUPT_FILE_NAME)
+
+
+func initialize_on_boot() -> Dictionary:
+	_remove_if_exists(get_temp_path())
+
+	var save_path: String = get_save_path()
+	var bak_path: String = get_backup_path()
+	var has_primary: bool = FileAccess.file_exists(save_path)
+	var has_backup: bool = FileAccess.file_exists(bak_path)
+	if not has_primary and not has_backup:
+		return {
+			"status": SaveEnvelope.StartupSaveStatus.NO_SAVE,
+			"state": null,
+		}
+
+	if has_primary:
+		var primary_result: Dictionary = _try_load_file(save_path)
+		var primary_outcome: String = primary_result["outcome"]
+		if primary_outcome == "newer":
+			return {
+				"status": SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED,
+				"state": null,
+			}
+		if primary_outcome == "ok":
+			return {
+				"status": SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY,
+				"state": primary_result["state"],
+			}
+		_preserve_corrupt_file(save_path)
+
+	if has_backup:
+		var backup_result: Dictionary = _try_load_file(bak_path)
+		var backup_outcome: String = backup_result["outcome"]
+		if backup_outcome == "newer":
+			return {
+				"status": SaveEnvelope.StartupSaveStatus.NEWER_VERSION_BLOCKED,
+				"state": null,
+			}
+		if backup_outcome == "ok":
+			var recovered_state: GameState = backup_result["state"]
+			var tmp_err: Error = _write_temp_envelope(recovered_state)
+			if tmp_err == OK:
+				var _commit_err: Error = DirAccess.rename_absolute(get_temp_path(), save_path)
+			else:
+				_remove_if_exists(get_temp_path())
+			return {
+				"status": SaveEnvelope.StartupSaveStatus.RECOVERED_FROM_BACKUP,
+				"state": recovered_state,
+			}
+
+	return {
+		"status": SaveEnvelope.StartupSaveStatus.CORRUPT_UNRECOVERABLE,
+		"state": null,
+	}
+
+
+func _try_load_file(path: String) -> Dictionary:
+	var raw: String = FileAccess.get_file_as_string(path)
+	var envelope: SaveEnvelope = SaveEnvelope.parse_and_validate(raw)
+	if envelope == null:
+		return {"outcome": "corrupt", "state": null}
+	if envelope.schema_version > SaveEnvelope.CURRENT_SCHEMA_VERSION:
+		return {"outcome": "newer", "state": null}
+
+	var target_envelope: SaveEnvelope = envelope
+	if envelope.schema_version < SaveEnvelope.CURRENT_SCHEMA_VERSION:
+		var migrated_payload: Dictionary[String, Variant] = SaveMigrator.migrate_to_current(
+			envelope.payload, envelope.schema_version
+		)
+		target_envelope = SaveEnvelope.new()
+		target_envelope.schema_version = SaveEnvelope.CURRENT_SCHEMA_VERSION
+		target_envelope.payload = migrated_payload
+
+	var state: GameState = target_envelope.to_game_state()
+	if state == null:
+		return {"outcome": "corrupt", "state": null}
+	state.sanitize_invariants()
+	return {"outcome": "ok", "state": state}
+
+
+func _preserve_corrupt_file(source_path: String) -> void:
+	var corrupt_path: String = get_corrupt_path()
+	_remove_if_exists(corrupt_path)
+	if FileAccess.file_exists(source_path):
+		var _rename_err: Error = DirAccess.rename_absolute(source_path, corrupt_path)
 
 
 func write_cycle_update(state: GameState) -> Error:
