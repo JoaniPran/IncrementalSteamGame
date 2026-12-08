@@ -12,9 +12,9 @@
 
 - [x] CHK001 ¿Están cuantificados todos los límites de la franja aérea segura (`min_altitude_above_ground`, techo superior y márgenes laterales) respecto al viewport base y a la línea del suelo? [Completeness, Spec §FR-001, Data Model §1]
 - [x] CHK002 ¿Está especificado de forma inequívoca el comportamiento de acotamiento (*clamping*) cuando el puntero del mouse sale de la ventana del juego o se posiciona por debajo de la línea del suelo? [Clarity, Spec §FR-001, Spec §Edge Cases]
-- [ ] CHK003 ¿Está formalmente definida la fórmula de interpolación exponencial independiente de FPS y el umbral de parada (`< 2 píxeles`) que fija la velocidad exactamente en `0` sin *jitter*? [Clarity, Spec §FR-002, Spec §FR-003, Research §1]
-- [ ] CHK004 ¿Están cuantificados los criterios de transición dinámica Mouse ↔ Teclado (`WASD` / Flechas), incluyendo la desaceleración en posición actual al soltar teclas y el umbral anti-vibración (`4.5 píxeles`) para retomar el mouse? [Completeness, Spec §FR-004, Data Model §2]
-- [ ] CHK005 ¿Está especificada la relación matemática entre el factor de escala/zoom (`framing_scale`) y el escalado de velocidad para preservar constante el tiempo de cruce horizontal? [Measurability, Spec §FR-005, Spec §SC-004, Research §2]
+- [x] CHK003 ¿Está formalmente definida la fórmula de interpolación exponencial independiente de FPS y el umbral de parada (`< 2 píxeles`) que fija la velocidad exactamente en `0` sin *jitter*? [Clarity, Spec §FR-002, Spec §FR-003, Research §1]
+- [x] CHK004 ¿Están cuantificados los criterios de transición dinámica Mouse ↔ Teclado (`WASD` / Flechas), incluyendo la desaceleración en posición actual al soltar teclas y el umbral anti-vibración (`4.5 píxeles`) para retomar el mouse? [Completeness, Spec §FR-004, Data Model §2]
+- [x] CHK005 ¿Está especificada la relación matemática entre el factor de escala/zoom (`framing_scale`) y el escalado de velocidad para preservar constante el tiempo de cruce horizontal? [Measurability, Spec §FR-005, Spec §SC-004, Research §2]
 
 ## Completitud y Claridad del Rayo Tractor (US 2.2.1)
 
@@ -28,7 +28,7 @@
 
 - [x] CHK011 ¿Son consistentes los requisitos de bloqueo ante `Pausa`, pantalla `Nave Nodriza`, agotamiento de `Antimateria` e `Integridad 0` entre US `2.1.1` y US `2.2.1`? [Consistency, Spec §FR-010, Contract §1]
 - [x] CHK012 ¿Está especificado el requisito `require_fresh_press` tanto al iniciar una incursión desde otra pantalla como al reanudar desde Pausa, evitando activaciones accidentales por clics de UI? [Coverage, Spec §FR-010, Spec §Edge Cases]
-- [ ] CHK013 ¿Están cubiertos en los requisitos los casos borde de pulsación simultánea de clic izquierdo + barra espaciadora, teclas opuestas simultáneas (`A + D`, `W + S`) y picos extremos de tiempo entre cuadros (*alt-tab* / *frame spikes*)? [Edge Cases, Spec §Edge Cases]
+- [x] CHK013 ¿Están cubiertos en los requisitos los casos borde de pulsación simultánea de clic izquierdo + barra espaciadora, teclas opuestas simultáneas (`A + D`, `W + S`) y picos extremos de tiempo entre cuadros (*alt-tab* / *frame spikes*)? [Edge Cases, Spec §Edge Cases]
 - [x] CHK014 ¿Están claramente acotadas las fronteras de alcance frente a historias futuras (`2.1.2`, `3.1.1`/`3.2.2`, `3.2.4`, `5.3.1`, `6.1.1`/`6.1.2`) y documentados sus contratos parametrizados? [Scope, Spec §SB-001, Contract §1, Contract §4]
 
 ## Alineación Arquitectónica y Constitucional

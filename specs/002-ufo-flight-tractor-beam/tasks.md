@@ -80,7 +80,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ### Tests for User Story 2 (TDD — Red First) ⚠️
 
-- [ ] T056 [P] [US2] Escribir tests unitarios GUT (verificando fallo inicial) para `UfoFlightState` cubriendo interpolación exponencial (`30 FPS` vs. `144 FPS` con `< 2%` desviación), acotamiento de `delta` (`MAX_FRAME_DELTA`), zona muerta `< 2 px` con velocidad `0` sin *jitter*, teclado normalizado, teclas opuestas simultáneas (`A+D`, `W+S`), desaceleración sin volver al cursor, umbral `4.5 px` para retomar mouse y escalado proporcional por `framing_scale` en `tests/unit/simulation/test_ufo_flight_state.gd` (commitear junto a su `.uid`)
+- [x] T056 [P] [US2] Escribir tests unitarios GUT (verificando fallo inicial) para `UfoFlightState` cubriendo interpolación exponencial (`30 FPS` vs. `144 FPS` con `< 2%` desviación), acotamiento de `delta` (`MAX_FRAME_DELTA`), zona muerta `< 2 px` con velocidad `0` sin *jitter*, teclado normalizado, teclas opuestas simultáneas (`A+D`, `W+S`), desaceleración sin volver al cursor, umbral `4.5 px` para retomar mouse y escalado proporcional por `framing_scale` en `tests/unit/simulation/test_ufo_flight_state.gd` (commitear junto a su `.uid`)
 - [ ] T057 [P] [US2] Extender tests unitarios GUT en `tests/unit/simulation/test_incursion_session.gd` cubriendo `UfoFlightState` dentro de `IncursionSession.step_frame()` (congelamiento de posición/velocidad en Pausa, fin de ronda y actualización de `tilt_angle_rad` / `framing_scale`)
 - [ ] T058 [P] [US2] Extender tests de contrato GUT en `tests/unit/services/test_game_session_contract.gd` cubriendo bloqueo de vuelo en Pausa/`Mothership` y los comandos futuros `set_ufo_tilt_angle` y `set_incursion_framing_scale`
 
