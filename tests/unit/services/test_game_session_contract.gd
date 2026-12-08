@@ -317,3 +317,160 @@ func test_us2_save_failed_signal_is_emitted_on_persistence_error() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func _make_temp_save_dir(suffix: String) -> String:
+	return "user://test_gs_saves_%s_%d" % [suffix, Time.get_ticks_usec()]
+
+
+func _copy_fixture(fixture_path: String, dest_path: String) -> void:
+	var dir_path: String = dest_path.get_base_dir()
+	if not DirAccess.dir_exists_absolute(dir_path):
+		var _mk_err: Error = DirAccess.make_dir_recursive_absolute(dir_path)
+	var raw: String = FileAccess.get_file_as_string(fixture_path)
+	var file: FileAccess = FileAccess.open(dest_path, FileAccess.WRITE)
+	var _ok: bool = file.store_string(raw)
+	file.close()
+
+
+func _cleanup_dir(dir_path: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return
+	var dir: DirAccess = DirAccess.open(dir_path)
+	if dir != null and dir.list_dir_begin() == OK:
+		var entry: String = dir.get_next()
+		while not entry.is_empty():
+			if entry != "." and entry != "..":
+				var _rm_err: Error = DirAccess.remove_absolute(dir_path.path_join(entry))
+			entry = dir.get_next()
+		dir.list_dir_end()
+	var _dir_rm: Error = DirAccess.remove_absolute(dir_path)
+
+
+func test_us3_boot_loaded_primary_enables_continue_summary_and_utc_clamp() -> void:
+	var save_dir: String = _make_temp_save_dir("primary")
+	var store: SaveStore = SaveStore.new(save_dir)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_valid_zero_scrap_with_floor.json",
+		store.get_save_path()
+	)
+
+	# Clock is earlier than fixture last_saved_utc (1796683200) to verify UTC clamp (elapsed < 0 -> 0)
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1700000000)
+	)
+	session.call("configure_save_store", store)
+	add_child(session)
+
+	assert_true(session.has_method("can_continue"), "GameSession must implement can_continue()")
+	assert_true(
+		session.has_method("get_continue_summary"),
+		"GameSession must implement get_continue_summary()"
+	)
+	assert_true(session.has_method("continue_game"), "GameSession must implement continue_game()")
+
+	if (
+		not session.has_method("can_continue")
+		or not session.has_method("get_continue_summary")
+		or not session.has_method("continue_game")
+	):
+		remove_child(session)
+		session.free()
+		_cleanup_dir(save_dir)
+		return
+
+	assert_true(_variant_is_true(session.call("can_continue")))
+	var summary_var: Variant = session.call("get_continue_summary")
+	assert_true(summary_var is Dictionary)
+	if summary_var is Dictionary:
+		var summary: Dictionary = summary_var
+		assert_eq(summary.get("scale_label", ""), "Escala 1")
+		assert_eq(summary.get("zone_label", ""), "Zona 1: Micro / Jardín")
+		assert_eq(summary.get("chromosomes_display", ""), "2")
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("continue_game")))
+	assert_signal_emitted(session, "state_changed")
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.MOTHERSHIP]
+	)
+	assert_null(
+		session.call("get_active_incursion"),
+		"continue_game must discard any interrupted incursion"
+	)
+
+	remove_child(session)
+	session.free()
+	_cleanup_dir(save_dir)
+
+
+func test_us3_boot_emits_notices_for_backup_corrupt_and_newer_schema() -> void:
+	# 1. RECOVERED_FROM_BACKUP
+	var dir_bak: String = _make_temp_save_dir("bak")
+	var store_bak: SaveStore = SaveStore.new(dir_bak)
+	_copy_fixture("res://tests/fixtures/save_v1_tampered_single_byte.json", store_bak.get_save_path())
+	_copy_fixture("res://tests/fixtures/save_v1_legacy_missing_fields.json", store_bak.get_backup_path())
+
+	var s_bak: GameSessionScript = GameSessionScript.new()
+	s_bak.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	s_bak.call("configure_save_store", store_bak)
+	watch_signals(s_bak)
+	add_child(s_bak)
+	assert_signal_emitted(s_bak, "notice_emitted")
+	if s_bak.has_method("can_continue"):
+		assert_true(_variant_is_true(s_bak.call("can_continue")))
+	remove_child(s_bak)
+	s_bak.free()
+	_cleanup_dir(dir_bak)
+
+	# 2. CORRUPT_SAVE_UNRECOVERABLE
+	var dir_corrupt: String = _make_temp_save_dir("corrupt")
+	var store_corrupt: SaveStore = SaveStore.new(dir_corrupt)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store_corrupt.get_save_path()
+	)
+	_copy_fixture(
+		"res://tests/fixtures/save_v1_tampered_single_byte.json", store_corrupt.get_backup_path()
+	)
+
+	var s_corrupt: GameSessionScript = GameSessionScript.new()
+	s_corrupt.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	s_corrupt.call("configure_save_store", store_corrupt)
+	watch_signals(s_corrupt)
+	add_child(s_corrupt)
+	assert_signal_emitted(s_corrupt, "notice_emitted")
+	if s_corrupt.has_method("can_continue"):
+		assert_false(_variant_is_true(s_corrupt.call("can_continue")))
+	remove_child(s_corrupt)
+	s_corrupt.free()
+	_cleanup_dir(dir_corrupt)
+
+	# 3. NEWER_SCHEMA_VERSION_BLOCKED
+	var dir_future: String = _make_temp_save_dir("future")
+	var store_future: SaveStore = SaveStore.new(dir_future)
+	_copy_fixture(
+		"res://tests/fixtures/save_v99_future_schema.json", store_future.get_save_path()
+	)
+
+	var s_future: GameSessionScript = GameSessionScript.new()
+	s_future.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	s_future.call("configure_save_store", store_future)
+	watch_signals(s_future)
+	add_child(s_future)
+	assert_signal_emitted(s_future, "notice_emitted")
+	if s_future.has_method("can_continue"):
+		assert_false(_variant_is_true(s_future.call("can_continue")))
+	assert_true(
+		_variant_is_true(s_future.call("requires_new_game_confirmation")),
+		"NEWER_VERSION_BLOCKED must require overwrite confirmation (FR-017)"
+	)
+	remove_child(s_future)
+	s_future.free()
+	_cleanup_dir(dir_future)
