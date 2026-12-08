@@ -42,7 +42,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ### Implementation for Foundational Phase (TDD — Green & Refactor)
 
-- [ ] T047 Implementar `SafeAirspaceBounds` (`RefCounted`) en `src/core/simulation/safe_airspace_bounds.gd` (commitear junto a su `.uid`) cumpliendo las restricciones de `data-model.md` para `SafeAirspaceBounds.min_x`, `SafeAirspaceBounds.max_x`, `SafeAirspaceBounds.min_y`, `SafeAirspaceBounds.max_y` y `SafeAirspaceBounds.ground_y` (depende de T046)
+- [x] T047 Implementar `SafeAirspaceBounds` (`RefCounted`) en `src/core/simulation/safe_airspace_bounds.gd` (commitear junto a su `.uid`) cumpliendo las restricciones de `data-model.md` para `SafeAirspaceBounds.min_x`, `SafeAirspaceBounds.max_x`, `SafeAirspaceBounds.min_y`, `SafeAirspaceBounds.max_y` y `SafeAirspaceBounds.ground_y` (depende de T046)
 
 **Checkpoint**: Franja aérea segura verificada al 100% en GUT; las historias `[US1]` y `[US2]` pueden proceder.
 

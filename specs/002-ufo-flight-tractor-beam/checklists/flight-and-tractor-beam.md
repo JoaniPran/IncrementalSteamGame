@@ -10,8 +10,8 @@
 
 ## Completitud y Claridad de Vuelo 2D (US 2.1.1)
 
-- [ ] CHK001 ¿Están cuantificados todos los límites de la franja aérea segura (`min_altitude_above_ground`, techo superior y márgenes laterales) respecto al viewport base y a la línea del suelo? [Completeness, Spec §FR-001, Data Model §1]
-- [ ] CHK002 ¿Está especificado de forma inequívoca el comportamiento de acotamiento (*clamping*) cuando el puntero del mouse sale de la ventana del juego o se posiciona por debajo de la línea del suelo? [Clarity, Spec §FR-001, Spec §Edge Cases]
+- [x] CHK001 ¿Están cuantificados todos los límites de la franja aérea segura (`min_altitude_above_ground`, techo superior y márgenes laterales) respecto al viewport base y a la línea del suelo? [Completeness, Spec §FR-001, Data Model §1]
+- [x] CHK002 ¿Está especificado de forma inequívoca el comportamiento de acotamiento (*clamping*) cuando el puntero del mouse sale de la ventana del juego o se posiciona por debajo de la línea del suelo? [Clarity, Spec §FR-001, Spec §Edge Cases]
 - [ ] CHK003 ¿Está formalmente definida la fórmula de interpolación exponencial independiente de FPS y el umbral de parada (`< 2 píxeles`) que fija la velocidad exactamente en `0` sin *jitter*? [Clarity, Spec §FR-002, Spec §FR-003, Research §1]
 - [ ] CHK004 ¿Están cuantificados los criterios de transición dinámica Mouse ↔ Teclado (`WASD` / Flechas), incluyendo la desaceleración en posición actual al soltar teclas y el umbral anti-vibración (`4.5 píxeles`) para retomar el mouse? [Completeness, Spec §FR-004, Data Model §2]
 - [ ] CHK005 ¿Está especificada la relación matemática entre el factor de escala/zoom (`framing_scale`) y el escalado de velocidad para preservar constante el tiempo de cruce horizontal? [Measurability, Spec §FR-005, Spec §SC-004, Research §2]
