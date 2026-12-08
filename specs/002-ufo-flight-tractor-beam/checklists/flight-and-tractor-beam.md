@@ -26,7 +26,7 @@
 
 ## Consistencia, Bloqueos y Casos Borde
 
-- [ ] CHK011 ¿Son consistentes los requisitos de bloqueo ante `Pausa`, pantalla `Nave Nodriza`, agotamiento de `Antimateria` e `Integridad 0` entre US `2.1.1` y US `2.2.1`? [Consistency, Spec §FR-010, Contract §1]
+- [x] CHK011 ¿Son consistentes los requisitos de bloqueo ante `Pausa`, pantalla `Nave Nodriza`, agotamiento de `Antimateria` e `Integridad 0` entre US `2.1.1` y US `2.2.1`? [Consistency, Spec §FR-010, Contract §1]
 - [x] CHK012 ¿Está especificado el requisito `require_fresh_press` tanto al iniciar una incursión desde otra pantalla como al reanudar desde Pausa, evitando activaciones accidentales por clics de UI? [Coverage, Spec §FR-010, Spec §Edge Cases]
 - [ ] CHK013 ¿Están cubiertos en los requisitos los casos borde de pulsación simultánea de clic izquierdo + barra espaciadora, teclas opuestas simultáneas (`A + D`, `W + S`) y picos extremos de tiempo entre cuadros (*alt-tab* / *frame spikes*)? [Edge Cases, Spec §Edge Cases]
 - [ ] CHK014 ¿Están claramente acotadas las fronteras de alcance frente a historias futuras (`2.1.2`, `3.1.1`/`3.2.2`, `3.2.4`, `5.3.1`, `6.1.1`/`6.1.2`) y documentados sus contratos parametrizados? [Scope, Spec §SB-001, Contract §1, Contract §4]
