@@ -8,6 +8,16 @@
 
 **Input**: User description: "Feature: Abduction Loop & Base HUD (Organic Entity Capture and Processing)"
 
+## Clarifications
+
+### Session 2025-01-01
+
+- Q: ¿Qué define que una entidad "alcanza la zona de captura del hatch inferior"? → A: Radio circular fijo alrededor del centro del hatch (distancia euclidiana ≤ umbral configurable, p. ej. 24 px).
+- Q: ¿Cuál es el umbral de "velocidad lateral moderada" para la fuerza de centrado horizontal? → A: Fracción de la velocidad máxima del UFO (< 50% de BASE_KEYBOARD_MAX_SPEED = 380 px/s); por encima no se aplica centrado.
+- Q: ¿Cuáles son las reglas exactas del formato de sufijos de magnitud? → A: Sufijos K (≥1000) y M (≥1.000.000), siempre con un decimal (ej. +5.0, +120.0, +1.5K, +12.0K, +1.2M).
+- Q: ¿Cuántas voces simultáneas máximo para el SFX "blender" en ráfagas? → A: 4 voces simultáneas.
+- Q: Si el contacto con el hatch y el fin de incursión ocurren en el mismo paso de simulación, ¿se procesa o cae? → A: El fin tiene prioridad: si la incursión ya está finalizada al evaluar el contacto en ese paso, la entidad cae sin procesar.
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Detect and Elevate Organic Entities (Priority: P1)
@@ -71,6 +81,11 @@ As a Steam bio-harvest player, I want every living being that reaches the UFO's 
 - **FR-012**: System MUST grant Biomass exactly once per processing event; duplicate contact MUST result in only the first processing granting Biomass.
 - **FR-013**: System MUST reject the reward and add no Biomass if the Biomass computation would produce a non-finite or negative value.
 - **FR-014**: System MUST release ascending entities into free fall with no Biomass granted if the incursion ends while they are ascending.
+- **FR-015**: System MUST process an entity when it is within a configurable circular radius (e.g., 24 px) of the center of the UFO's lower hatch.
+- **FR-016**: System MUST apply the horizontal centering force only when the UFO's lateral speed is below 50% of its maximum speed (380 px/s); above this threshold, no centering force is applied.
+- **FR-017**: System MUST format the floating numeric indicator with K (≥1,000) and M (≥1,000,000) suffixes, always displaying exactly one decimal place (e.g., +5.0, +120.0, +1.5K).
+- **FR-018**: System MUST limit the blender SFX to a maximum of 4 simultaneous voices during rapid bursts, chaining or modulating shots with slight pitch variation.
+- **FR-019**: If an incursion ends and an entity contacts the hatch in the same simulation step, the system MUST prioritize the incursion end, releasing the entity into free fall with no Biomass granted.
 
 ### Key Entities *(include if feature involves data)*
 
