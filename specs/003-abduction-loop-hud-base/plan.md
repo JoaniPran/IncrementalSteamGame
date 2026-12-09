@@ -60,9 +60,11 @@ src/
 │       ├── tractor_beam_state.gd         # (existente) is_point_in_beam, suction
 │       ├── ufo_flight_state.gd           # (existente) BASE_KEYBOARD_MAX_SPEED = 760 → umbral 380 px/s
 │       ├── organic_entity_state.gd       # NUEVO: RefCounted puro, estado de abducción por entidad
-│       └── hatch_capture_resolver.gd     # NUEVO: distancia euclidiana ≤ radio (24 px) al centro del hatch
+│       ├── hatch_capture_resolver.gd     # NUEVO: distancia euclidiana ≤ radio (24 px) al centro del hatch
+│       └── ground_entity_spawner.gd      # NUEVO: spawner mínimo para hormigas Zona 1 (RefCounted puro)
 ├── data/
 │   ├── organic_entity_definition.gd      # NUEVO: Resource estático (base_biomass, size_multiplier, weight_ratio)
+│   ├── ground_entity_spawner_definition.gd # NUEVO: Resource estático (spawn_interval, max_active, spawn_radius, velocity_variance)
 │   └── upgrades/...                      # (existente)
 ├── services/
 │   ├── game_session.gd                  # (existente) extender: señales tipadas de captura/procesamiento
@@ -72,7 +74,8 @@ src/
         ├── abduction_feedback_controller.gd   # NUEVO: micro-impulso UFO (<0.12s), intensidad si size≥2.0
         ├── particle_jet_emitter.gd            # NUEVO: jet descendente, paleta Gore/verde #39FF14, densidad por size
         ├── floating_reward_indicator.gd       # NUEVO: indicador flotante ascendente con MagnitudeFormatter
-        └── blender_sfx_player.gd             # NUEVO: SFX channel, polifonía ≤4, pitch variation
+        ├── blender_sfx_player.gd             # NUEVO: SFX channel, polifonía ≤4, pitch variation
+        └── ground_entity_spawner_view.gd     # NUEVO: vista del spawner (debug visual de spawn points)
 
 tests/
 ├── unit/
@@ -85,7 +88,8 @@ tests/
 │   └── simulation/
 │       ├── test_incursion_session.gd      # (existente) extender casos 003
 │       ├── test_organic_entity_state.gd  # NUEVO
-│       └── test_hatch_capture_resolver.gd # NUEVO
+│       ├── test_hatch_capture_resolver.gd # NUEVO
+│       └── test_ground_entity_spawner.gd  # NUEVO
 └── fixtures/                             # (sin cambios salvo si se añade estado persistido)
 ```
 
@@ -116,7 +120,7 @@ Objetivo: confirmar dependencias existentes y ausencias.
 
 ## Phase 1 — Design (data-model.md, contracts/, quickstart.md)
 
-- **data-model.md**: `OrganicEntityDefinition` (Resource estático: `base_biomass: BigNumber`, `size_multiplier: float`, `weight_ratio: float`, `entity_type: StringName`); `OrganicEntityState` (RefCounted puro: id, position, velocity, size_multiplier, weight_ratio, base_biomass, state enum [GROUND/ABDUCTING/FALLING/PROCESSED], processed: bool); `HatchCaptureResolver` (radio circular configurable, default 24 px); `BiomassRewardCalculator` (base × size × metabolism, rechazo NaN/INF/neg); `MagnitudeFormatter` (K/M, un decimal).
+- **data-model.md**: `OrganicEntityDefinition` (Resource estático: `base_biomass: BigNumber`, `size_multiplier: float`, `weight_ratio: float`, `entity_type: StringName`); `GroundEntitySpawnerDefinition` (Resource estático: `spawn_interval: float`, `max_active: int`, `spawn_radius: float`, `velocity_variance: float`, `entity_type: StringName`); `OrganicEntityState` (RefCounted puro: id, position, velocity, size_multiplier, weight_ratio, base_biomass, state enum [GROUND/ABDUCTING/FALLING/PROCESSED], processed: bool); `GroundEntitySpawner` (RefCounted puro: spawner_definition, active_entities: Array[OrganicEntityState], timer: float, zone_bounds: Rect2); `HatchCaptureResolver` (radio circular configurable, default 24 px); `BiomassRewardCalculator` (base × size × metabolism, rechazo NaN/INF/neg); `MagnitudeFormatter` (K/M, un decimal).
 - **contracts/**: señales tipadas de `GameSession`:
   - `entity_detected(entity_id: StringName)`
   - `entity_abducted(entity_id: StringName)`
@@ -127,7 +131,9 @@ Objetivo: confirmar dependencias existentes y ausencias.
   - Contrato de `HatchCaptureResolver.is_captured(entity_pos, hatch_center) -> bool`.
   - Contrato de `BiomassRewardCalculator.compute(base, size, metabolism) -> BigNumber` (null si inválido).
   - Contrato de `MagnitudeFormatter.format(value: float) -> String` (siempre un decimal).
-- **quickstart.md**: escenario end-to-end (chicken, detección → elevación → hatch → reward) + casos borde.
+  - Contrato de `GroundEntitySpawner.spawn(dt: float) -> Array[OrganicEntityState]` (devuelve nuevas entidades spawneadas).
+  - Contrato de `GroundEntitySpawner.update_active(dt: float) -> void` (actualiza entidades en suelo, aplica movimiento aleatorio).
+- **quickstart.md**: escenario end-to-end (chicken, detección → elevación → hatch → reward) + casos borde + spawner Zona 1 (hormigas).
 
 ## Phase 2 — Tasks (no ahora)
 

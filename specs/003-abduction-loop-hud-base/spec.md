@@ -62,6 +62,7 @@ As a Steam bio-harvest player, I want every living being that reaches the UFO's 
 - Entity reaching hatch exactly at incursion end: entities fall and grant no Biomass.
 - Duplicate contact processing: only the first processing grants Biomass.
 - Biomass computation producing non-finite or negative value: reward rejected, no Biomass added.
+- Ground entities spawn outside the beam cone and wander into range (Zone 1 ant spawns).
 
 ## Requirements *(mandatory)*
 
@@ -86,6 +87,7 @@ As a Steam bio-harvest player, I want every living being that reaches the UFO's 
 - **FR-017**: System MUST format the floating numeric indicator with K (≥1,000) and M (≥1,000,000) suffixes, always displaying exactly one decimal place (e.g., +5.0, +120.0, +1.5K).
 - **FR-018**: System MUST limit the blender SFX to a maximum of 4 simultaneous voices during rapid bursts, chaining or modulating shots with slight pitch variation.
 - **FR-019**: If an incursion ends and an entity contacts the hatch in the same simulation step, the system MUST prioritize the incursion end, releasing the entity into free fall with no Biomass granted.
+- **FR-020**: System MUST provide a minimal ground entity spawner for Zone 1 that spawns ants at configurable intervals near the beam cone boundary, with configurable spawn rate, max active count, and initial velocity variance, so that entities exist to be abducted without manual placement.
 
 ### Key Entities *(include if feature involves data)*
 
