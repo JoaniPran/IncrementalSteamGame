@@ -38,7 +38,7 @@
 
 > **NOTE: Escribir estos tests PRIMERO y verificar que fallen antes de implementar**
 
-- [ ] T071 Escribir tests unitarios GUT (verificando fallo inicial) para `EntitySpeciesConfig`, `TerrainEntityState` (incluyendo `CycleState`, clamp en `ground_y`, invariantes de patrulla y `reset(...)` pool-ready), `IncursionAbductionParams` y `AbductionFrameEvents` en `tests/unit/simulation/test_terrain_entity_state.gd` (junto a su `.uid`)
+- [x] T071 Escribir tests unitarios GUT (verificando fallo inicial) para `EntitySpeciesConfig`, `TerrainEntityState` (incluyendo `CycleState`, clamp en `ground_y`, invariantes de patrulla y `reset(...)` pool-ready), `IncursionAbductionParams` y `AbductionFrameEvents` en `tests/unit/simulation/test_terrain_entity_state.gd` (junto a su `.uid`)
 
 ### Implementation for Foundational Models (TDD — Green & Refactor)
 
