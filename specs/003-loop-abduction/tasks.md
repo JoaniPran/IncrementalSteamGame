@@ -107,7 +107,7 @@
 ### Tests for User Story 3 (TDD — Red First) ⚠️
 
 - [x] T091 [P] [US3] Extender tests unitarios GUT en `tests/unit/simulation/test_tractor_beam_state.gd` cubriendo `min_suction_effectiveness = 0.20` dentro del haz a máxima altitud del OVNI, `0.0` fuera del OBB y el flag `TractorBeamState.is_overloaded`
-- [ ] T092 [P] [US3] Extender tests unitarios GUT en `tests/unit/simulation/test_abduction_loop_controller.gd` cubriendo patrulla acotada, detección en haz, centrado suave, frontera exacta `weight_ratio == 1.0` vs `1.001` sin bloquear válidas, inmunidad de Chatarra (`is_organic == false`), caída libre al apagar haz/antimateria `0`/integridad `0`/salir del haz, reinicio de `manual_streak` a `0`, y equivalencia `30 FPS` vs `144 FPS` + `MAX_FRAME_DELTA` (`0` penetraciones y `0` capturas omitidas)
+- [x] T092 [P] [US3] Extender tests unitarios GUT en `tests/unit/simulation/test_abduction_loop_controller.gd` cubriendo patrulla acotada, detección en haz, centrado suave, frontera exacta `weight_ratio == 1.0` vs `1.001` sin bloquear válidas, inmunidad de Chatarra (`is_organic == false`), caída libre al apagar haz/antimateria `0`/integridad `0`/salir del haz, reinicio de `manual_streak` a `0`, y equivalencia `30 FPS` vs `144 FPS` + `MAX_FRAME_DELTA` (`0` penetraciones y `0` capturas omitidas)
 
 ### Implementation for User Story 3 (TDD — Green & Refactor)
 
