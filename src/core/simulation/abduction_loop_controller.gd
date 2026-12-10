@@ -5,9 +5,14 @@ const MAX_SUBSTEP_DT: float = 1.0 / 120.0
 const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
 const BLENDER_MIN_PITCH: float = 0.92
 const BLENDER_MAX_PITCH: float = 1.12
+const PANIC_OSCILLATION_SPEED_RAD: float = 14.0
+const MAX_PANIC_ROTATION_RAD: float = deg_to_rad(15.0)
+const PANIC_STRETCH_X: float = 0.88
+const PANIC_STRETCH_Y: float = 1.15
 
 var entities: Array[TerrainEntityState] = []
 var params: IncursionAbductionParams = IncursionAbductionParams.new()
+var polyphony: AbductionPolyphonyTracker = AbductionPolyphonyTracker.new()
 var manual_streak: int = 0
 
 var _blender_pitch_step: int = 0
@@ -23,6 +28,17 @@ func register_entity(entity: TerrainEntityState) -> void:
 		entities.append(entity)
 
 
+func stop_all_vocals() -> AbductionFrameEvents:
+	var events: AbductionFrameEvents = AbductionFrameEvents.new()
+	var stopped: Array[Dictionary] = polyphony.stop_all_vocals()
+	for entry: Dictionary in stopped:
+		events.vocal_stopped.append(entry)
+	for entity: TerrainEntityState in entities:
+		if entity != null:
+			entity.active_voice_slot = -1
+	return events
+
+
 func step(
 	dt: float,
 	_ufo_pos: Vector2,
@@ -34,13 +50,37 @@ func step(
 		return events
 
 	var safe_dt: float = _sanitize_dt(dt)
+	polyphony.step_timers(safe_dt)
 	var hatch_origin: Vector2 = beam_state.hatch_world_origin
 	var capture_radius: float = _sanitize_non_negative(params.hatch_capture_radius)
+	var vocal_threshold: float = _sanitize_non_negative(params.liftoff_vocal_threshold_px)
 
 	for entity: TerrainEntityState in entities:
 		if entity == null or not entity.is_active or entity.config == null:
 			continue
 		if entity.cycle_state != TerrainEntityState.CycleState.ABDUCTING:
+			if entity.active_voice_slot != -1:
+				var freed_slot: int = polyphony.release_voice(entity.entity_id)
+				entity.active_voice_slot = -1
+				if freed_slot >= 0:
+					events.vocal_stopped.append(
+						{"entity_id": entity.entity_id, "slot_index": freed_slot}
+					)
+			if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+				entity.visual_rotation_rad = 0.0
+				entity.visual_scale = Vector2.ONE
+			continue
+
+		if not beam_state.is_suction_enabled():
+			if entity.active_voice_slot != -1:
+				var freed_on_beam_off: int = polyphony.release_voice(entity.entity_id)
+				entity.active_voice_slot = -1
+				if freed_on_beam_off >= 0:
+					events.vocal_stopped.append(
+						{"entity_id": entity.entity_id, "slot_index": freed_on_beam_off}
+					)
+			entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
+			events.released_entity_ids.append(entity.entity_id)
 			continue
 
 		var prev_pos: Vector2 = entity.position
@@ -48,11 +88,31 @@ func step(
 		var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
 		if dist_to_hatch <= capture_radius:
 			_capture_entity(entity, events)
+			continue
+
+		entity.panic_phase_rad += safe_dt * PANIC_OSCILLATION_SPEED_RAD
+		entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
+		entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
+
+		var height_above_ground: float = entity.ground_y - entity.position.y
+		if height_above_ground >= vocal_threshold and entity.active_voice_slot == -1:
+			var acquired: Dictionary = polyphony.try_acquire_voice(
+				entity.entity_id, int(entity.config.species_category)
+			)
+			if not acquired.is_empty():
+				var slot_var: Variant = acquired.get("slot_index", -1)
+				if slot_var is int:
+					entity.active_voice_slot = slot_var
+				events.vocal_started.append(acquired)
 
 	return events
 
 
 func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	var freed_slot: int = polyphony.release_voice(entity.entity_id)
+	if freed_slot >= 0:
+		events.vocal_stopped.append({"entity_id": entity.entity_id, "slot_index": freed_slot})
+
 	entity.cycle_state = TerrainEntityState.CycleState.PROCESSED
 	entity.is_active = false
 	entity.velocity = Vector2.ZERO
@@ -73,12 +133,13 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 			"is_large": size_mult >= LARGE_PREY_SIZE_THRESHOLD,
 		}
 	)
-	events.blender_bursts.append(
-		{
-			"pitch_scale": _next_blender_pitch(),
-			"size_multiplier": size_mult,
-		}
-	)
+	if polyphony.try_acquire_blender_layer():
+		events.blender_bursts.append(
+			{
+				"pitch_scale": _next_blender_pitch(),
+				"size_multiplier": size_mult,
+			}
+		)
 
 
 func _compute_biomass_reward(cfg: EntitySpeciesConfig) -> BigNumber:

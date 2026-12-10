@@ -85,6 +85,7 @@ func set_paused(paused: bool) -> Array[StringName]:
 		flight_state.velocity = Vector2.ZERO
 		released = beam_state.force_off()
 		tractor_beam_active = false
+		last_abduction_events = abduction_controller.stop_all_vocals()
 	return released
 
 
@@ -168,6 +169,7 @@ func finish() -> void:
 	@warning_ignore("return_value_discarded")
 	beam_state.force_off()
 	tractor_beam_active = false
+	last_abduction_events = abduction_controller.stop_all_vocals()
 
 
 func duplicate_state() -> IncursionSession:
