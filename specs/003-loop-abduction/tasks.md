@@ -22,7 +22,7 @@
 - [x] T067 [P] Crear el preset estático de presa estándar `src/data/entities/ant_standard.tres` (junto a su `.uid`) con `is_organic = true`, `base_biomass = 5`, `size_multiplier = 1.0` y `weight_ratio = 0.25` según `data-model.md`
 - [x] T068 [P] Crear el preset estático de presa grande `src/data/entities/cow_large.tres` (junto a su `.uid`) con `is_organic = true`, `base_biomass = 25`, `size_multiplier = 2.0` y `weight_ratio = 1.0` según `data-model.md`
 - [x] T069 [P] Crear el preset estático de presa pesada `src/data/entities/boulder_beast_heavy.tres` (junto a su `.uid`) con `is_organic = true`, `base_biomass = 50`, `size_multiplier = 2.5` y `weight_ratio = 1.25` según `data-model.md`
-- [ ] T070 [P] Crear el preset estático de Chatarra inorgánica `src/data/entities/scrap_pebble.tres` (junto a su `.uid`) con `is_organic = false`, `base_biomass = 0`, `size_multiplier = 1.0` y `weight_ratio = 0.5` según `data-model.md`
+- [x] T070 [P] Crear el preset estático de Chatarra inorgánica `src/data/entities/scrap_pebble.tres` (junto a su `.uid`) con `is_organic = false`, `base_biomass = 0`, `size_multiplier = 1.0` y `weight_ratio = 0.5` según `data-model.md`
 
 **Checkpoint**: Datos estáticos inmutables de Zona 1 listos sin dependencias de escena.
 
