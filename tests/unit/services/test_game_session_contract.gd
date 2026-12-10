@@ -650,3 +650,105 @@ func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> vo
 
 	remove_child(session)
 	session.free()
+
+
+func test_us1_abduction_loop_facade_signals_commands_and_getters_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_signals: Array[String] = [
+		"incursion_biomass_changed",
+		"incursion_streak_changed",
+		"entity_abducted_feedback",
+		"blender_sfx_triggered",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(
+			session.has_signal(sig_name),
+			"GameSession must declare signal %s for SPEC-003 US1" % sig_name
+		)
+
+	var expected_methods: Array[String] = [
+		"spawn_incursion_entity",
+		"get_incursion_entities",
+		"get_incursion_biomass_display",
+		"get_incursion_manual_streak",
+		"set_incursion_abduction_params",
+	]
+	var all_methods_present: bool = true
+	for method_name: String in expected_methods:
+		var has_m: bool = session.has_method(method_name)
+		assert_true(has_m, "GameSession must implement %s() for SPEC-003 US1" % method_name)
+		if not has_m:
+			all_methods_present = false
+
+	if not all_methods_present:
+		remove_child(session)
+		session.free()
+		return
+
+	# Inactive defaults
+	assert_eq(str(session.call("get_incursion_biomass_display")), "0")
+	var raw_inactive_streak: Variant = session.call("get_incursion_manual_streak")
+	assert_true(raw_inactive_streak is int)
+	if raw_inactive_streak is int:
+		var inactive_streak: int = raw_inactive_streak
+		assert_eq(inactive_streak, 0)
+
+	# Start incursion, configure params, spawn cow_large near hatch and capture
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	var params: IncursionAbductionParams = IncursionAbductionParams.new()
+	params.metabolism_multiplier = 2.0
+	session.call("set_incursion_abduction_params", params)
+
+	var cow_res: Resource = ResourceLoader.load(
+		"res://src/data/entities/cow_large.tres", "EntitySpeciesDefinition"
+	)
+	assert_true(cow_res is EntitySpeciesDefinition)
+	if cow_res is EntitySpeciesDefinition:
+		var cow_def: EntitySpeciesDefinition = cow_res
+		var spawned: bool = _variant_is_true(
+			session.call(
+				"spawn_incursion_entity",
+				&"cow_facade_01",
+				cow_def,
+				incursion.ufo_spawn_anchor + Vector2(0.0, 10.0),
+				96.0,
+				1824.0
+			)
+		)
+		assert_true(spawned)
+
+	var raw_entities: Variant = session.call("get_incursion_entities")
+	assert_true(raw_entities is Array)
+	if raw_entities is Array:
+		var entities: Array = raw_entities
+		assert_eq(entities.size(), 1)
+		if entities.size() == 1 and entities[0] is TerrainEntityState:
+			var ent: TerrainEntityState = entities[0]
+			ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+
+	watch_signals(session)
+	session.call("step_incursion_controls", 0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	assert_signal_emitted(session, "incursion_biomass_changed")
+	assert_signal_emitted_with_parameters(session, "incursion_streak_changed", [1])
+	assert_signal_emitted(session, "entity_abducted_feedback")
+	assert_signal_emitted(session, "blender_sfx_triggered")
+	# 25 * 2.0 * 2.0 = 100
+	assert_eq(str(session.call("get_incursion_biomass_display")), "100")
+	var raw_streak: Variant = session.call("get_incursion_manual_streak")
+	assert_true(raw_streak is int)
+	if raw_streak is int:
+		var streak: int = raw_streak
+		assert_eq(streak, 1)
+
+	remove_child(session)
+	session.free()

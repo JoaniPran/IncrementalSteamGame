@@ -61,7 +61,7 @@
 
 - [x] T076 [P] [US1] Crear tests unitarios GUT (verificando fallo inicial) en `tests/unit/simulation/test_abduction_loop_controller.gd` (junto a su `.uid`) cubriendo captura en compuerta (`ABDUCTING -> PROCESSED`), retiro pool-ready (`is_active = false`), fórmula `BiomasaBase * MultiplicadorTamaño * MultiplicadorMetabolismo` en `BigNumber` (`>= 0`, saneado ante `NaN`/`INF`/negativos), formato `< 10^6` vs `>= 10^6` (`+1.25e6`) e incremento de `manual_streak`
 - [x] T077 [P] [US1] Extender tests unitarios GUT en `tests/unit/simulation/test_incursion_session.gd` cubriendo acreditación en `pending_biomass` al procesar en compuerta, `get_last_abduction_events()` y actualización de `manual_streak` dentro de `IncursionSession.step_frame(...)`
-- [ ] T078 [P] [US1] Extender tests de contrato GUT en `tests/unit/services/test_game_session_contract.gd` cubriendo las signals tipadas (`incursion_biomass_changed`, `incursion_streak_changed`, `entity_abducted_feedback`, `blender_sfx_triggered`) y comandos/getters (`spawn_incursion_entity`, `get_incursion_entities`, `get_incursion_biomass_display`, `get_incursion_manual_streak`, `set_incursion_abduction_params`)
+- [x] T078 [P] [US1] Extender tests de contrato GUT en `tests/unit/services/test_game_session_contract.gd` cubriendo las signals tipadas (`incursion_biomass_changed`, `incursion_streak_changed`, `entity_abducted_feedback`, `blender_sfx_triggered`) y comandos/getters (`spawn_incursion_entity`, `get_incursion_entities`, `get_incursion_biomass_display`, `get_incursion_manual_streak`, `set_incursion_abduction_params`)
 
 ### Implementation for User Story 1 (TDD — Green & Refactor)
 
