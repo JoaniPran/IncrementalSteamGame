@@ -14,6 +14,16 @@ signal settings_changed(current_settings: SettingsState)
 signal tractor_beam_phase_changed(phase: int, suction_enabled: bool)
 signal tractor_beam_entities_released(entity_ids: Array[StringName])
 signal incursion_pause_changed(is_paused: bool)
+signal incursion_biomass_changed(pending_biomass: BigNumber, formatted_display: String)
+signal incursion_streak_changed(manual_streak: int)
+signal entity_abducted_feedback(
+	entity_id: StringName,
+	reward_display: String,
+	world_pos: Vector2,
+	size_multiplier: float,
+	gore_enabled: bool
+)
+signal blender_sfx_triggered(pitch_scale: float, size_multiplier: float)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -311,6 +321,7 @@ func step_incursion_controls(
 		_force_active_beam_off()
 		return
 	var prev_phase: int = _active_incursion.beam_state.phase
+	var prev_streak: int = _active_incursion.abduction_controller.manual_streak
 	var released: Array[StringName] = _active_incursion.step_frame(
 		delta, mouse_world_pos, keyboard_dir, beam_held
 	)
@@ -320,6 +331,42 @@ func step_incursion_controls(
 		)
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
+	_emit_abduction_frame_events(prev_streak)
+
+
+func _emit_abduction_frame_events(prev_streak: int) -> void:
+	var events: AbductionFrameEvents = _active_incursion.get_last_abduction_events()
+	if events != null:
+		if not events.captured_events.is_empty():
+			incursion_biomass_changed.emit(
+				_active_incursion.pending_biomass, _active_incursion.pending_biomass.format_display()
+			)
+			for cap: Dictionary in events.captured_events:
+				var ent_id: StringName = cap.get("entity_id", &"")
+				var reward_disp: String = str(cap.get("reward_display", "0"))
+				var w_pos: Vector2 = cap.get("world_pos", Vector2.ZERO)
+				var size_m: float = _variant_to_float(cap.get("size_multiplier", 1.0), 1.0)
+				entity_abducted_feedback.emit(
+					ent_id, reward_disp, w_pos, size_m, _settings.satirical_gore_enabled
+				)
+		for burst: Dictionary in events.blender_bursts:
+			blender_sfx_triggered.emit(
+				_variant_to_float(burst.get("pitch_scale", 1.0), 1.0),
+				_variant_to_float(burst.get("size_multiplier", 1.0), 1.0)
+			)
+	var current_streak: int = _active_incursion.abduction_controller.manual_streak
+	if current_streak != prev_streak:
+		incursion_streak_changed.emit(current_streak)
+
+
+static func _variant_to_float(val: Variant, fallback: float) -> float:
+	if val is float:
+		var f: float = val
+		return f
+	if val is int:
+		var i: int = val
+		return float(i)
+	return fallback
 
 
 func set_incursion_paused(paused: bool) -> void:
@@ -361,6 +408,54 @@ func set_incursion_framing_scale(scale: float) -> void:
 	if _active_incursion == null:
 		return
 	_active_incursion.set_framing_scale(scale)
+
+
+func spawn_incursion_entity(
+	entity_id: StringName,
+	species: EntitySpeciesDefinition,
+	world_pos: Vector2,
+	patrol_min_x: float,
+	patrol_max_x: float
+) -> bool:
+	if _active_incursion == null or _active_incursion.is_finished or species == null:
+		return false
+	var cfg: EntitySpeciesConfig = species.to_config()
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(
+		entity_id,
+		cfg,
+		world_pos,
+		_active_incursion.airspace_bounds.ground_y,
+		patrol_min_x,
+		patrol_max_x,
+		1.0
+	)
+	_active_incursion.abduction_controller.register_entity(entity)
+	return true
+
+
+func get_incursion_entities() -> Array[TerrainEntityState]:
+	if _active_incursion == null:
+		return []
+	return _active_incursion.abduction_controller.entities
+
+
+func get_incursion_biomass_display() -> String:
+	if _active_incursion == null or _active_incursion.pending_biomass == null:
+		return "0"
+	return _active_incursion.pending_biomass.format_display()
+
+
+func get_incursion_manual_streak() -> int:
+	if _active_incursion == null:
+		return 0
+	return _active_incursion.abduction_controller.manual_streak
+
+
+func set_incursion_abduction_params(params: IncursionAbductionParams) -> void:
+	if _active_incursion == null or params == null:
+		return
+	_active_incursion.abduction_controller.set_params(params)
 
 
 func request_screen(target_screen: Screen) -> void:
