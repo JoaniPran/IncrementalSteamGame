@@ -27,6 +27,11 @@ const BEAM_SFX_DURATION_SEC: float = 0.25
 const BEAM_SFX_FREQ_HZ: float = 132.0
 const BLENDER_SFX_DURATION_SEC: float = 0.16
 const BLENDER_SFX_FREQ_HZ: float = 210.0
+const VOCAL_SFX_DURATION_SEC: float = 0.30
+const VOCAL_FREQ_INSECT_HZ: float = 640.0
+const VOCAL_FREQ_BIRD_HZ: float = 820.0
+const VOCAL_FREQ_LIVESTOCK_HZ: float = 175.0
+const VOCAL_FREQ_HUMAN_HZ: float = 340.0
 
 const IMPULSE_DURATION_SEC: float = 0.10
 const IMPULSE_SCALE_SMALL: float = 1.07
@@ -37,6 +42,8 @@ const POPUP_DURATION_SEC: float = 0.65
 
 var _entity_nodes: Dictionary = {}
 var _blender_players: Array[AudioStreamPlayer] = []
+var _panic_voice_players: Array[AudioStreamPlayer] = []
+var _vocal_streams: Dictionary = {}
 var _blender_cursor: int = 0
 var _impulse_tween: Tween = null
 
@@ -88,6 +95,21 @@ func _connect_session_signals() -> void:
 	if not GameSession.blender_sfx_triggered.is_connected(_on_blender_sfx_triggered):
 		var err_sfx: Error = GameSession.blender_sfx_triggered.connect(_on_blender_sfx_triggered)
 		assert(err_sfx == OK)
+	if not GameSession.abduction_vocal_started.is_connected(_on_abduction_vocal_started):
+		var err_vs: Error = GameSession.abduction_vocal_started.connect(
+			_on_abduction_vocal_started
+		)
+		assert(err_vs == OK)
+	if not GameSession.abduction_vocal_stopped.is_connected(_on_abduction_vocal_stopped):
+		var err_vp: Error = GameSession.abduction_vocal_stopped.connect(
+			_on_abduction_vocal_stopped
+		)
+		assert(err_vp == OK)
+	if not GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
+		var err_ps: Error = GameSession.incursion_pause_changed.connect(
+			_on_incursion_pause_changed
+		)
+		assert(err_ps == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -95,10 +117,25 @@ func _disconnect_session_signals() -> void:
 		GameSession.entity_abducted_feedback.disconnect(_on_entity_abducted_feedback)
 	if GameSession.blender_sfx_triggered.is_connected(_on_blender_sfx_triggered):
 		GameSession.blender_sfx_triggered.disconnect(_on_blender_sfx_triggered)
+	if GameSession.abduction_vocal_started.is_connected(_on_abduction_vocal_started):
+		GameSession.abduction_vocal_started.disconnect(_on_abduction_vocal_started)
+	if GameSession.abduction_vocal_stopped.is_connected(_on_abduction_vocal_stopped):
+		GameSession.abduction_vocal_stopped.disconnect(_on_abduction_vocal_stopped)
+	if GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
+		GameSession.incursion_pause_changed.disconnect(_on_incursion_pause_changed)
 
 
 func _setup_audio_pool() -> void:
 	_blender_players.clear()
+	_panic_voice_players.clear()
+	_vocal_streams = {
+		int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT):
+		_create_vocal_stream(VOCAL_FREQ_INSECT_HZ),
+		int(EntitySpeciesConfig.SpeciesCategory.BIRD): _create_vocal_stream(VOCAL_FREQ_BIRD_HZ),
+		int(EntitySpeciesConfig.SpeciesCategory.LIVESTOCK):
+		_create_vocal_stream(VOCAL_FREQ_LIVESTOCK_HZ),
+		int(EntitySpeciesConfig.SpeciesCategory.HUMAN): _create_vocal_stream(VOCAL_FREQ_HUMAN_HZ),
+	}
 	var blender_stream: AudioStreamWAV = _create_blender_burst_stream()
 	for child: Node in _audio_pool.get_children():
 		if child is AudioStreamPlayer:
@@ -108,6 +145,8 @@ func _setup_audio_pool() -> void:
 				if player.stream == null:
 					player.stream = blender_stream
 				_blender_players.append(player)
+			elif player.name.begins_with("PanicVoice"):
+				_panic_voice_players.append(player)
 
 
 func _sync_from_session() -> void:
@@ -291,6 +330,67 @@ func _on_blender_sfx_triggered(pitch_scale: float, _size_multiplier: float) -> v
 	_blender_cursor = (_blender_cursor + 1) % _blender_players.size()
 	player.pitch_scale = clampf(pitch_scale, 0.92, 1.12)
 	player.play()
+
+
+func _on_abduction_vocal_started(
+	_entity_id: StringName, species_category: int, slot_index: int, pitch_scale: float
+) -> void:
+	if slot_index < 0 or slot_index >= _panic_voice_players.size():
+		return
+	var player: AudioStreamPlayer = _panic_voice_players[slot_index]
+	var stream_var: Variant = _vocal_streams.get(
+		species_category, _vocal_streams.get(int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT))
+	)
+	if stream_var is AudioStreamWAV:
+		player.stream = stream_var
+	player.pitch_scale = clampf(
+		pitch_scale,
+		AbductionPolyphonyTracker.MIN_VOCAL_PITCH,
+		AbductionPolyphonyTracker.MAX_VOCAL_PITCH
+	)
+	player.play()
+
+
+func _on_abduction_vocal_stopped(_entity_id: StringName, slot_index: int) -> void:
+	if slot_index < 0 or slot_index >= _panic_voice_players.size():
+		return
+	var player: AudioStreamPlayer = _panic_voice_players[slot_index]
+	if player.playing:
+		player.stop()
+
+
+func _on_incursion_pause_changed(is_paused: bool) -> void:
+	if not is_paused:
+		return
+	for player: AudioStreamPlayer in _panic_voice_players:
+		if player.playing:
+			player.stop()
+	if _tractor_beam_sfx.playing:
+		_tractor_beam_sfx.stop()
+
+
+func _create_vocal_stream(base_freq_hz: float) -> AudioStreamWAV:
+	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * VOCAL_SFX_DURATION_SEC))
+	var pcm_data: PackedByteArray = PackedByteArray()
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
+	for i: int in range(sample_count):
+		var t: float = float(i) / float(BEAM_SFX_SAMPLE_RATE)
+		var vibrato: float = sin(TAU * 11.0 * t) * 18.0
+		var sample_val: float = sin(TAU * (base_freq_hz + vibrato) * t) * 0.14
+		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
+		pcm_data[i * 2] = pcm_i16 & 0xFF
+		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = sample_count
+	wav.data = pcm_data
+	return wav
 
 
 func _create_beam_loop_stream() -> AudioStreamWAV:
