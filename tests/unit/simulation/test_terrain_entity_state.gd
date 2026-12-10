@@ -123,24 +123,22 @@ func test_entity_species_config_sanitizes_invalid_values() -> void:
 	if script == null:
 		return
 
-	var config: RefCounted = script.new()
-	config.set(&"species_id", &"")
-	config.set(&"base_biomass", null)
-	config.set(&"size_multiplier", -2.5)
-	config.set(&"weight_ratio", NAN)
-	config.set(&"resistance_factor", 0.0)
-	config.set(&"patrol_speed", INF)
-	config.call(&"sanitize")
+	var config: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	config.species_id = &""
+	config.base_biomass = null
+	config.size_multiplier = -2.5
+	config.weight_ratio = NAN
+	config.resistance_factor = 0.0
+	config.patrol_speed = INF
+	config.sanitize()
 
-	assert_eq(_get_string_name(config, &"species_id"), &"ant")
-	var base_biomass: BigNumber = _get_big_number(config, &"base_biomass")
-	assert_not_null(base_biomass)
-	if base_biomass != null:
-		assert_true(base_biomass.is_zero())
-	assert_almost_eq(_get_float(config, &"size_multiplier"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(config, &"weight_ratio"), 0.0, 1e-6)
-	assert_gt(_get_float(config, &"resistance_factor"), 0.0)
-	assert_almost_eq(_get_float(config, &"patrol_speed"), 0.0, 1e-6)
+	assert_eq(config.species_id, &"ant")
+	assert_not_null(config.base_biomass)
+	assert_true(config.base_biomass.is_zero())
+	assert_almost_eq(config.size_multiplier, 0.0, 1e-6)
+	assert_almost_eq(config.weight_ratio, 0.0, 1e-6)
+	assert_gt(config.resistance_factor, 0.0)
+	assert_almost_eq(config.patrol_speed, 0.0, 1e-6)
 
 
 func test_entity_species_definition_to_config_produces_valid_config() -> void:
@@ -168,34 +166,34 @@ func test_incursion_abduction_params_defaults_and_sanitization() -> void:
 	if script == null:
 		return
 
-	var params: RefCounted = script.new()
-	assert_almost_eq(_get_float(params, &"suction_power"), 320.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"min_suction_effectiveness"), 0.20, 1e-6)
-	assert_almost_eq(_get_float(params, &"metabolism_multiplier"), 1.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"max_weight_capacity"), 1.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"centering_stiffness"), 8.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"gravity_accel"), 980.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"hatch_capture_radius"), 28.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"liftoff_vocal_threshold_px"), 10.0, 1e-6)
+	var params: IncursionAbductionParams = IncursionAbductionParams.new()
+	assert_almost_eq(params.suction_power, 320.0, 1e-6)
+	assert_almost_eq(params.min_suction_effectiveness, 0.20, 1e-6)
+	assert_almost_eq(params.metabolism_multiplier, 1.0, 1e-6)
+	assert_almost_eq(params.max_weight_capacity, 1.0, 1e-6)
+	assert_almost_eq(params.centering_stiffness, 8.0, 1e-6)
+	assert_almost_eq(params.gravity_accel, 980.0, 1e-6)
+	assert_almost_eq(params.hatch_capture_radius, 28.0, 1e-6)
+	assert_almost_eq(params.liftoff_vocal_threshold_px, 10.0, 1e-6)
 
-	params.set(&"suction_power", -50.0)
-	params.set(&"min_suction_effectiveness", 1.5)
-	params.set(&"metabolism_multiplier", NAN)
-	params.set(&"max_weight_capacity", -1.0)
-	params.set(&"centering_stiffness", INF)
-	params.set(&"gravity_accel", -10.0)
-	params.set(&"hatch_capture_radius", -5.0)
-	params.set(&"liftoff_vocal_threshold_px", -2.0)
-	params.call(&"sanitize")
+	params.suction_power = -50.0
+	params.min_suction_effectiveness = 1.5
+	params.metabolism_multiplier = NAN
+	params.max_weight_capacity = -1.0
+	params.centering_stiffness = INF
+	params.gravity_accel = -10.0
+	params.hatch_capture_radius = -5.0
+	params.liftoff_vocal_threshold_px = -2.0
+	params.sanitize()
 
-	assert_almost_eq(_get_float(params, &"suction_power"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"min_suction_effectiveness"), 1.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"metabolism_multiplier"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"max_weight_capacity"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"centering_stiffness"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"gravity_accel"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"hatch_capture_radius"), 0.0, 1e-6)
-	assert_almost_eq(_get_float(params, &"liftoff_vocal_threshold_px"), 0.0, 1e-6)
+	assert_almost_eq(params.suction_power, 0.0, 1e-6)
+	assert_almost_eq(params.min_suction_effectiveness, 1.0, 1e-6)
+	assert_almost_eq(params.metabolism_multiplier, 0.0, 1e-6)
+	assert_almost_eq(params.max_weight_capacity, 0.0, 1e-6)
+	assert_almost_eq(params.centering_stiffness, 0.0, 1e-6)
+	assert_almost_eq(params.gravity_accel, 0.0, 1e-6)
+	assert_almost_eq(params.hatch_capture_radius, 0.0, 1e-6)
+	assert_almost_eq(params.liftoff_vocal_threshold_px, 0.0, 1e-6)
 
 
 func test_abduction_frame_events_defaults_and_clear() -> void:
