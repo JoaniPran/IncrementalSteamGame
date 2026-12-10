@@ -6,6 +6,7 @@ const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
 const BLENDER_MIN_PITCH: float = 0.92
 const BLENDER_MAX_PITCH: float = 1.12
 const PANIC_OSCILLATION_SPEED_RAD: float = 14.0
+const OVERLOAD_SHAKE_SPEED_RAD: float = 45.0
 const MAX_PANIC_ROTATION_RAD: float = deg_to_rad(15.0)
 const PANIC_STRETCH_X: float = 0.88
 const PANIC_STRETCH_Y: float = 1.15
@@ -53,66 +54,181 @@ func step(
 			_pending_unpause_release = true
 		return events
 
-	var release_after_pause: bool = _pending_unpause_release
+	var _release_after_pause: bool = _pending_unpause_release
 	_pending_unpause_release = false
-	var safe_dt: float = _sanitize_dt(dt)
+	var safe_dt: float = minf(_sanitize_dt(dt), SimulationEngine.MAX_FRAME_DELTA)
 	polyphony.step_timers(safe_dt)
+
+	var substeps: int = 1 if safe_dt <= 0.0 else maxi(1, int(ceilf(safe_dt / MAX_SUBSTEP_DT)))
+	var sub_dt: float = safe_dt / float(substeps)
+	var any_overloaded: bool = false
+
+	for _step_idx: int in range(substeps):
+		var substep_overloaded: bool = _step_substep(sub_dt, beam_state, events)
+		if substep_overloaded:
+			any_overloaded = true
+
+	beam_state.is_overloaded = any_overloaded
+	events.beam_overloaded = any_overloaded
+	return events
+
+
+func _step_substep(
+	sub_dt: float, beam_state: TractorBeamState, events: AbductionFrameEvents
+) -> bool:
 	var hatch_origin: Vector2 = beam_state.hatch_world_origin
+	var beam_dir: Vector2 = beam_state.beam_direction
+	var beam_enabled: bool = beam_state.is_suction_enabled()
 	var capture_radius: float = _sanitize_non_negative(params.hatch_capture_radius)
 	var vocal_threshold: float = _sanitize_non_negative(params.liftoff_vocal_threshold_px)
+	var any_overloaded: bool = false
 
 	for entity: TerrainEntityState in entities:
 		if entity == null or not entity.is_active or entity.config == null:
 			continue
-		if entity.cycle_state != TerrainEntityState.CycleState.ABDUCTING:
-			if entity.active_voice_slot != -1:
-				var freed_slot: int = polyphony.release_voice(entity.entity_id)
-				entity.active_voice_slot = -1
-				if freed_slot >= 0:
-					events.vocal_stopped.append(
-						{"entity_id": entity.entity_id, "slot_index": freed_slot}
-					)
-			if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
-				entity.visual_rotation_rad = 0.0
-				entity.visual_scale = Vector2.ONE
+
+		if not entity.config.is_organic:
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL
+			_step_ground_patrol(entity, sub_dt)
 			continue
 
-		if not beam_state.is_suction_enabled():
-			if entity.active_voice_slot != -1:
-				var freed_on_beam_off: int = polyphony.release_voice(entity.entity_id)
-				entity.active_voice_slot = -1
-				if freed_on_beam_off >= 0:
-					events.vocal_stopped.append(
-						{"entity_id": entity.entity_id, "slot_index": freed_on_beam_off}
-					)
-			if release_after_pause:
-				entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
-				events.released_entity_ids.append(entity.entity_id)
+		var suction_eff: float = (
+			beam_state.get_suction_effectiveness_at(entity.position, params.min_suction_effectiveness)
+			if beam_enabled
+			else 0.0
+		)
+		var in_beam: bool = suction_eff > 0.0
+		var is_heavy: bool = entity.config.weight_ratio > params.max_weight_capacity
+
+		if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			_release_entity_voice(entity, events)
+			if in_beam and is_heavy:
+				entity.is_overloaded = true
+				entity.overload_shake_phase += sub_dt * OVERLOAD_SHAKE_SPEED_RAD
+				entity.velocity = Vector2.ZERO
+				entity.position.y = entity.ground_y
+				any_overloaded = true
+				continue
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			if in_beam and not is_heavy:
+				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+			else:
+				_step_ground_patrol(entity, sub_dt)
+				continue
+
+		if entity.cycle_state == TerrainEntityState.CycleState.FREE_FALL:
+			_release_entity_voice(entity, events)
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			_step_free_fall(entity, sub_dt)
 			continue
 
-		var prev_pos: Vector2 = entity.position
-		var next_pos: Vector2 = entity.position + (entity.velocity * safe_dt)
-		var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
-		if dist_to_hatch <= capture_radius:
-			_capture_entity(entity, events)
-			continue
+		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
+			if beam_enabled and not is_heavy:
+				if entity.position.distance_to(hatch_origin) <= capture_radius:
+					entity.position = hatch_origin
+					_capture_entity(entity, events)
+					continue
+			if not beam_enabled or not in_beam or is_heavy:
+				_release_entity_to_free_fall(entity, events)
+				_step_free_fall(entity, sub_dt)
+				continue
 
-		entity.panic_phase_rad += safe_dt * PANIC_OSCILLATION_SPEED_RAD
-		entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
-		entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
-
-		var height_above_ground: float = entity.ground_y - entity.position.y
-		if height_above_ground >= vocal_threshold and entity.active_voice_slot == -1:
-			var acquired: Dictionary = polyphony.try_acquire_voice(
-				entity.entity_id, int(entity.config.species_category)
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			var prev_pos: Vector2 = entity.position
+			var along: float = (entity.position - hatch_origin).dot(beam_dir)
+			var axis_point: Vector2 = hatch_origin + (beam_dir * along)
+			var lateral_offset: Vector2 = axis_point - entity.position
+			var resistance: float = maxf(entity.config.resistance_factor, 0.1)
+			var lift_speed: float = (params.suction_power * (0.5 + suction_eff)) / resistance
+			var target_vel: Vector2 = (
+				(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
 			)
-			if not acquired.is_empty():
-				var slot_var: Variant = acquired.get("slot_index", -1)
-				if slot_var is int:
-					entity.active_voice_slot = slot_var
-				events.vocal_started.append(acquired)
+			entity.velocity = target_vel
+			var next_pos: Vector2 = entity.position + (entity.velocity * sub_dt)
+			if next_pos.y > entity.ground_y:
+				next_pos.y = entity.ground_y
 
-	return events
+			var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
+			if dist_to_hatch <= capture_radius:
+				entity.position = hatch_origin
+				_capture_entity(entity, events)
+				continue
+
+			entity.position = next_pos
+			entity.panic_phase_rad += sub_dt * PANIC_OSCILLATION_SPEED_RAD
+			entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
+			entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
+
+			var height_above_ground: float = entity.ground_y - entity.position.y
+			if height_above_ground >= vocal_threshold and entity.active_voice_slot == -1:
+				var acquired: Dictionary = polyphony.try_acquire_voice(
+					entity.entity_id, int(entity.config.species_category)
+				)
+				if not acquired.is_empty():
+					var slot_var: Variant = acquired.get("slot_index", -1)
+					if slot_var is int:
+						entity.active_voice_slot = slot_var
+					events.vocal_started.append(acquired)
+
+	return any_overloaded
+
+
+func _step_ground_patrol(entity: TerrainEntityState, sub_dt: float) -> void:
+	var speed: float = _sanitize_non_negative(entity.config.patrol_speed)
+	if speed > 0.0 and entity.patrol_max_x > entity.patrol_min_x:
+		var next_x: float = entity.position.x + (entity.patrol_dir * speed * sub_dt)
+		if next_x >= entity.patrol_max_x:
+			next_x = entity.patrol_max_x
+			entity.patrol_dir = -1.0
+		elif next_x <= entity.patrol_min_x:
+			next_x = entity.patrol_min_x
+			entity.patrol_dir = 1.0
+		entity.position.x = next_x
+		entity.velocity = Vector2(entity.patrol_dir * speed, 0.0)
+	else:
+		entity.velocity = Vector2.ZERO
+	entity.position.y = entity.ground_y
+	entity.visual_rotation_rad = 0.0
+	entity.visual_scale = Vector2.ONE
+
+
+func _step_free_fall(entity: TerrainEntityState, sub_dt: float) -> void:
+	entity.velocity.y += params.gravity_accel * sub_dt
+	entity.position += entity.velocity * sub_dt
+	if entity.position.y >= entity.ground_y:
+		entity.position.y = entity.ground_y
+		entity.velocity = Vector2.ZERO
+		entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL
+		entity.visual_rotation_rad = 0.0
+		entity.visual_scale = Vector2.ONE
+		entity.panic_phase_rad = 0.0
+
+
+func _release_entity_to_free_fall(
+	entity: TerrainEntityState, events: AbductionFrameEvents
+) -> void:
+	_release_entity_voice(entity, events)
+	entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
+	entity.is_overloaded = false
+	entity.overload_shake_phase = 0.0
+	if not events.released_entity_ids.has(entity.entity_id):
+		events.released_entity_ids.append(entity.entity_id)
+	if manual_streak > 0:
+		manual_streak = 0
+		events.streak_reset = true
+
+
+func _release_entity_voice(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	if entity.active_voice_slot != -1:
+		var freed_slot: int = polyphony.release_voice(entity.entity_id)
+		entity.active_voice_slot = -1
+		if freed_slot >= 0:
+			events.vocal_stopped.append({"entity_id": entity.entity_id, "slot_index": freed_slot})
 
 
 func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
