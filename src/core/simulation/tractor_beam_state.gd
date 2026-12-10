@@ -21,6 +21,7 @@ var beam_direction: Vector2 = Vector2.DOWN
 var ground_contact_point: Vector2 = Vector2(960.0, 820.0)
 var beam_length: float = 656.0
 var captured_entity_ids: Array[StringName] = []
+var is_overloaded: bool = false
 
 
 func is_suction_enabled() -> bool:
@@ -31,6 +32,7 @@ func force_off() -> Array[StringName]:
 	phase = BeamPhase.OFF
 	phase_progress = 0.0
 	require_fresh_press = true
+	is_overloaded = false
 	return _release_captured_entities()
 
 
@@ -73,6 +75,7 @@ func step(
 	else:
 		if phase == BeamPhase.DEPLOYING or phase == BeamPhase.ACTIVE:
 			phase = BeamPhase.RETRACTING
+			is_overloaded = false
 			released = _release_captured_entities()
 		if phase == BeamPhase.RETRACTING:
 			phase_progress = maxf(0.0, phase_progress - (safe_dt / RETRACT_DURATION_SEC))
@@ -95,13 +98,12 @@ func is_point_in_beam(world_point: Vector2) -> bool:
 	return lateral <= (effective_width * 0.5)
 
 
-func get_suction_effectiveness_at(world_point: Vector2) -> float:
+func get_suction_effectiveness_at(world_point: Vector2, min_floor: float = 0.20) -> float:
 	if not is_point_in_beam(world_point) or effective_vertical_reach <= 0.0:
 		return 0.0
 	var along: float = (world_point - hatch_world_origin).dot(beam_direction)
-	if along > effective_vertical_reach:
-		return 0.0
-	return clampf(1.0 - (along / effective_vertical_reach), 0.0, 1.0)
+	var clamped_floor: float = clampf(min_floor, 0.0, 1.0)
+	return clampf(1.0 - (along / effective_vertical_reach), clamped_floor, 1.0)
 
 
 func _update_geometry(ufo_pos: Vector2, tilt_angle_rad: float, ground_y: float) -> void:

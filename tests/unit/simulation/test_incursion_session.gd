@@ -190,3 +190,141 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	assert_eq(
 		raw_flight.get("velocity"), Vector2.ZERO, "Velocity must be zero after round finishes"
 	)
+
+
+func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var raw_controller: Variant = session.get("abduction_controller")
+	assert_not_null(raw_controller, "IncursionSession must expose abduction_controller for US1")
+	assert_true(
+		session.has_method("get_last_abduction_events"),
+		"IncursionSession must implement get_last_abduction_events() for US1"
+	)
+	if raw_controller == null or not session.has_method("get_last_abduction_events"):
+		return
+	if not (raw_controller is RefCounted):
+		return
+	var controller: RefCounted = raw_controller
+
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+	# Clear fresh press and activate beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"cow_session_01", cfg, mouse_pos + Vector2(0.0, 10.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.call("register_entity", entity)
+
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+
+	assert_true(
+		session.pending_biomass.eq(BigNumber.from_non_negative(50.0)),
+		"Hatch capture must credit BaseBiomass * SizeMultiplier * MetabolismMultiplier to pending_biomass"
+	)
+	var raw_events: Variant = session.call("get_last_abduction_events")
+	assert_true(raw_events is AbductionFrameEvents)
+	if raw_events is AbductionFrameEvents:
+		var events: AbductionFrameEvents = raw_events
+		assert_eq(events.captured_events.size(), 1)
+		assert_eq(events.blender_bursts.size(), 1)
+
+	var raw_streak: Variant = controller.get("manual_streak")
+	assert_true(raw_streak is int)
+	if raw_streak is int:
+		var streak: int = raw_streak
+		assert_eq(streak, 1, "Hatch capture must increment manual_streak in IncursionSession")
+
+
+func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pause() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var controller: AbductionLoopController = session.abduction_controller
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Clear fresh press and activate tractor beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+
+	# Place entity in ABDUCTING state 12 px above ground_y (exceeds 10 px threshold)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"cow_vocal_01", cfg, Vector2(mouse_pos.x, 820.0 - 12.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(entity)
+
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	var events: AbductionFrameEvents = session.get_last_abduction_events()
+	assert_eq(
+		events.vocal_started.size(),
+		1,
+		"Entity exceeding 10 px above ground_y in ABDUCTING must trigger vocal_started"
+	)
+	if events.vocal_started.size() == 1:
+		var started: Dictionary = events.vocal_started[0]
+		assert_eq(started.get("entity_id", &""), &"cow_vocal_01")
+		var slot_var: Variant = started.get("slot_index", -1)
+		assert_true(slot_var is int)
+		if slot_var is int:
+			var slot_idx: int = slot_var
+			assert_true(slot_idx >= 0 and slot_idx < 3)
+		var pitch_var: Variant = started.get("pitch_scale", 0.0)
+		assert_true(pitch_var is float)
+		if pitch_var is float:
+			var pitch_val: float = pitch_var
+			assert_true(pitch_val >= 0.9 and pitch_val <= 1.15)
+	assert_gt(entity.panic_phase_rad, 0.0, "ABDUCTING entity must advance panic_phase_rad")
+	assert_true(
+		absf(entity.visual_rotation_rad) <= deg_to_rad(15.0) + 1e-4,
+		"Pendulum oscillation must stay within -15..+15 deg"
+	)
+
+	# Pause must immediately stop active vocals and freeze oscillation/motion
+	session.set_paused(true)
+	var pause_events: AbductionFrameEvents = session.get_last_abduction_events()
+	assert_eq(
+		pause_events.vocal_stopped.size(),
+		1,
+		"set_paused(true) must immediately emit vocal_stopped for active voices"
+	)
+	var frozen_phase: float = entity.panic_phase_rad
+	var frozen_rot: float = entity.visual_rotation_rad
+	var frozen_pos: Vector2 = entity.position
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	assert_almost_eq(entity.panic_phase_rad, frozen_phase, 1e-6)
+	assert_almost_eq(entity.visual_rotation_rad, frozen_rot, 1e-6)
+	assert_eq(entity.position, frozen_pos)
+
+	# Resume, re-activate beam, trigger vocal, then capture at hatch -> vocal_stopped
+	session.set_paused(false)
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	entity.position = Vector2(mouse_pos.x, 820.0 - 15.0)
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	assert_gte(entity.active_voice_slot, 0)
+
+	# Move to hatch for capture
+	entity.position = mouse_pos + Vector2(0.0, 10.0)
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+	var cap_events: AbductionFrameEvents = session.get_last_abduction_events()
+	assert_eq(cap_events.captured_events.size(), 1)
+	assert_eq(
+		cap_events.vocal_stopped.size(), 1, "Hatch capture must immediately stop active vocal"
+	)

@@ -1,0 +1,315 @@
+class_name AbductionLoopController
+extends RefCounted
+
+const MAX_SUBSTEP_DT: float = 1.0 / 120.0
+const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
+const BLENDER_MIN_PITCH: float = 0.92
+const BLENDER_MAX_PITCH: float = 1.12
+const PANIC_OSCILLATION_SPEED_RAD: float = 14.0
+const OVERLOAD_SHAKE_SPEED_RAD: float = 45.0
+const MAX_PANIC_ROTATION_RAD: float = deg_to_rad(15.0)
+const PANIC_STRETCH_X: float = 0.88
+const PANIC_STRETCH_Y: float = 1.15
+
+var entities: Array[TerrainEntityState] = []
+var params: IncursionAbductionParams = IncursionAbductionParams.new()
+var polyphony: AbductionPolyphonyTracker = AbductionPolyphonyTracker.new()
+var manual_streak: int = 0
+
+var _blender_pitch_step: int = 0
+var _pending_unpause_release: bool = false
+
+
+func set_params(p_params: IncursionAbductionParams) -> void:
+	if p_params != null:
+		params = p_params
+
+
+func register_entity(entity: TerrainEntityState) -> void:
+	if entity != null:
+		entities.append(entity)
+
+
+func stop_all_vocals() -> AbductionFrameEvents:
+	_pending_unpause_release = true
+	var events: AbductionFrameEvents = AbductionFrameEvents.new()
+	var stopped: Array[Dictionary] = polyphony.stop_all_vocals()
+	for entry: Dictionary in stopped:
+		events.vocal_stopped.append(entry)
+	for entity: TerrainEntityState in entities:
+		if entity != null:
+			entity.active_voice_slot = -1
+	return events
+
+
+func step(
+	dt: float, _ufo_pos: Vector2, beam_state: TractorBeamState, is_paused: bool
+) -> AbductionFrameEvents:
+	var events: AbductionFrameEvents = AbductionFrameEvents.new()
+	if is_paused or beam_state == null:
+		if is_paused:
+			_pending_unpause_release = true
+		return events
+
+	_pending_unpause_release = false
+	var safe_dt: float = minf(_sanitize_dt(dt), SimulationEngine.MAX_FRAME_DELTA)
+	polyphony.step_timers(safe_dt)
+
+	var substeps: int = 1 if safe_dt <= 0.0 else maxi(1, int(ceilf(safe_dt / MAX_SUBSTEP_DT)))
+	var sub_dt: float = safe_dt / float(substeps)
+	var any_overloaded: bool = false
+
+	for _step_idx: int in range(substeps):
+		var substep_overloaded: bool = _step_substep(sub_dt, beam_state, events)
+		if substep_overloaded:
+			any_overloaded = true
+
+	beam_state.is_overloaded = any_overloaded
+	events.beam_overloaded = any_overloaded
+	return events
+
+
+func _step_substep(
+	sub_dt: float, beam_state: TractorBeamState, events: AbductionFrameEvents
+) -> bool:
+	var hatch_origin: Vector2 = beam_state.hatch_world_origin
+	var beam_dir: Vector2 = beam_state.beam_direction
+	var beam_enabled: bool = beam_state.is_suction_enabled()
+	var capture_radius: float = _sanitize_non_negative(params.hatch_capture_radius)
+	var vocal_threshold: float = _sanitize_non_negative(params.liftoff_vocal_threshold_px)
+	var any_overloaded: bool = false
+
+	for entity: TerrainEntityState in entities:
+		if entity == null or not entity.is_active or entity.config == null:
+			continue
+
+		if not entity.config.is_organic:
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL
+			_step_ground_patrol(entity, sub_dt)
+			continue
+
+		var suction_eff: float = (
+			beam_state.get_suction_effectiveness_at(
+				entity.position, params.min_suction_effectiveness
+			)
+			if beam_enabled
+			else 0.0
+		)
+		var in_beam: bool = suction_eff > 0.0
+		var is_heavy: bool = entity.config.weight_ratio > params.max_weight_capacity
+
+		if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			_release_entity_voice(entity, events)
+			if in_beam and is_heavy:
+				entity.is_overloaded = true
+				entity.overload_shake_phase += sub_dt * OVERLOAD_SHAKE_SPEED_RAD
+				entity.velocity = Vector2.ZERO
+				entity.position.y = entity.ground_y
+				any_overloaded = true
+				continue
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			if in_beam and not is_heavy:
+				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+			else:
+				_step_ground_patrol(entity, sub_dt)
+				continue
+
+		if entity.cycle_state == TerrainEntityState.CycleState.FREE_FALL:
+			_release_entity_voice(entity, events)
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			var near_hatch: bool = (
+				beam_enabled and entity.position.distance_to(hatch_origin) <= capture_radius
+			)
+			if (in_beam or near_hatch) and not is_heavy:
+				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+			else:
+				_step_free_fall(entity, sub_dt)
+				continue
+
+		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
+			if beam_enabled and not is_heavy:
+				if entity.position.distance_to(hatch_origin) <= capture_radius:
+					entity.position = hatch_origin
+					_capture_entity(entity, events)
+					continue
+			if not beam_enabled or not in_beam or is_heavy:
+				_release_entity_to_free_fall(entity, events)
+				_step_free_fall(entity, sub_dt)
+				continue
+
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			var prev_pos: Vector2 = entity.position
+			var along: float = (entity.position - hatch_origin).dot(beam_dir)
+			var axis_point: Vector2 = hatch_origin + (beam_dir * along)
+			var lateral_offset: Vector2 = axis_point - entity.position
+			var resistance: float = maxf(entity.config.resistance_factor, 0.1)
+			var lift_speed: float = (params.suction_power * (0.5 + suction_eff)) / resistance
+			var target_vel: Vector2 = (
+				(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
+			)
+			entity.velocity = target_vel
+			var next_pos: Vector2 = entity.position + (entity.velocity * sub_dt)
+			if next_pos.y > entity.ground_y:
+				next_pos.y = entity.ground_y
+
+			var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
+			if dist_to_hatch <= capture_radius:
+				entity.position = hatch_origin
+				_capture_entity(entity, events)
+				continue
+
+			entity.position = next_pos
+			entity.panic_phase_rad += sub_dt * PANIC_OSCILLATION_SPEED_RAD
+			entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
+			entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
+
+			var height_above_ground: float = entity.ground_y - entity.position.y
+			if height_above_ground >= vocal_threshold and entity.active_voice_slot == -1:
+				var acquired: Dictionary = polyphony.try_acquire_voice(
+					entity.entity_id, int(entity.config.species_category)
+				)
+				if not acquired.is_empty():
+					var slot_var: Variant = acquired.get("slot_index", -1)
+					if slot_var is int:
+						entity.active_voice_slot = slot_var
+					events.vocal_started.append(acquired)
+
+	return any_overloaded
+
+
+func _step_ground_patrol(entity: TerrainEntityState, sub_dt: float) -> void:
+	var speed: float = _sanitize_non_negative(entity.config.patrol_speed)
+	if speed > 0.0 and entity.patrol_max_x > entity.patrol_min_x:
+		var next_x: float = entity.position.x + (entity.patrol_dir * speed * sub_dt)
+		if next_x >= entity.patrol_max_x:
+			next_x = entity.patrol_max_x
+			entity.patrol_dir = -1.0
+		elif next_x <= entity.patrol_min_x:
+			next_x = entity.patrol_min_x
+			entity.patrol_dir = 1.0
+		entity.position.x = next_x
+		entity.velocity = Vector2(entity.patrol_dir * speed, 0.0)
+	else:
+		entity.velocity = Vector2.ZERO
+	entity.position.y = entity.ground_y
+	entity.visual_rotation_rad = 0.0
+	entity.visual_scale = Vector2.ONE
+
+
+func _step_free_fall(entity: TerrainEntityState, sub_dt: float) -> void:
+	entity.velocity.y += params.gravity_accel * sub_dt
+	entity.position += entity.velocity * sub_dt
+	if entity.position.y >= entity.ground_y:
+		entity.position.y = entity.ground_y
+		entity.velocity = Vector2.ZERO
+		entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL
+		entity.visual_rotation_rad = 0.0
+		entity.visual_scale = Vector2.ONE
+		entity.panic_phase_rad = 0.0
+
+
+func _release_entity_to_free_fall(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	_release_entity_voice(entity, events)
+	entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
+	entity.is_overloaded = false
+	entity.overload_shake_phase = 0.0
+	if not events.released_entity_ids.has(entity.entity_id):
+		events.released_entity_ids.append(entity.entity_id)
+	if manual_streak > 0:
+		manual_streak = 0
+		events.streak_reset = true
+
+
+func _release_entity_voice(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	if entity.active_voice_slot != -1:
+		var freed_slot: int = polyphony.release_voice(entity.entity_id)
+		entity.active_voice_slot = -1
+		if freed_slot >= 0:
+			events.vocal_stopped.append({"entity_id": entity.entity_id, "slot_index": freed_slot})
+
+
+func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	var freed_slot: int = polyphony.release_voice(entity.entity_id)
+	if freed_slot >= 0:
+		events.vocal_stopped.append({"entity_id": entity.entity_id, "slot_index": freed_slot})
+
+	entity.cycle_state = TerrainEntityState.CycleState.PROCESSED
+	entity.is_active = false
+	entity.velocity = Vector2.ZERO
+	entity.is_overloaded = false
+	entity.active_voice_slot = -1
+
+	var reward: BigNumber = _compute_biomass_reward(entity.config)
+	var size_mult: float = _sanitize_non_negative(entity.config.size_multiplier)
+	manual_streak += 1
+
+	(
+		events
+		. captured_events
+		. append(
+			{
+				"entity_id": entity.entity_id,
+				"reward": reward,
+				"reward_display": reward.format_display(),
+				"world_pos": entity.position,
+				"size_multiplier": size_mult,
+				"is_large": size_mult >= LARGE_PREY_SIZE_THRESHOLD,
+			}
+		)
+	)
+	if polyphony.try_acquire_blender_layer():
+		(
+			events
+			. blender_bursts
+			. append(
+				{
+					"pitch_scale": _next_blender_pitch(),
+					"size_multiplier": size_mult,
+				}
+			)
+		)
+
+
+func _compute_biomass_reward(cfg: EntitySpeciesConfig) -> BigNumber:
+	if cfg == null or cfg.base_biomass == null:
+		return BigNumber.zero()
+	var after_size: BigNumber = cfg.base_biomass.mul_scalar(cfg.size_multiplier)
+	if after_size == null:
+		return BigNumber.zero()
+	var after_metabolism: BigNumber = after_size.mul_scalar(params.metabolism_multiplier)
+	if after_metabolism == null:
+		return BigNumber.zero()
+	return after_metabolism
+
+
+func _next_blender_pitch() -> float:
+	var t: float = float(_blender_pitch_step % 5) / 4.0
+	_blender_pitch_step += 1
+	return lerpf(BLENDER_MIN_PITCH, BLENDER_MAX_PITCH, t)
+
+
+static func _distance_point_to_segment(point: Vector2, seg_a: Vector2, seg_b: Vector2) -> float:
+	var ab: Vector2 = seg_b - seg_a
+	var ab_len_sq: float = ab.length_squared()
+	if ab_len_sq <= 0.000001:
+		return point.distance_to(seg_a)
+	var t: float = clampf((point - seg_a).dot(ab) / ab_len_sq, 0.0, 1.0)
+	var closest: Vector2 = seg_a + (ab * t)
+	return point.distance_to(closest)
+
+
+static func _sanitize_dt(dt: float) -> float:
+	if is_nan(dt) or is_inf(dt) or dt < 0.0:
+		return 0.0
+	return dt
+
+
+static func _sanitize_non_negative(value: float) -> float:
+	if is_nan(value) or is_inf(value) or value < 0.0:
+		return 0.0
+	return value

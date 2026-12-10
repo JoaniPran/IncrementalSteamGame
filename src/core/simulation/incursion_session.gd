@@ -21,6 +21,8 @@ var is_paused: bool = false
 var airspace_bounds: SafeAirspaceBounds = null
 var flight_state: UfoFlightState = null
 var beam_state: TractorBeamState = null
+var abduction_controller: AbductionLoopController = null
+var last_abduction_events: AbductionFrameEvents = null
 
 
 func _init(
@@ -48,6 +50,8 @@ func _init(
 	flight_state = UfoFlightState.new(ufo_spawn_anchor)
 	flight_state.set_framing_scale(framing_scale)
 	beam_state = TractorBeamState.new()
+	abduction_controller = AbductionLoopController.new()
+	last_abduction_events = AbductionFrameEvents.new()
 
 
 static func create_zone_1() -> IncursionSession:
@@ -81,6 +85,7 @@ func set_paused(paused: bool) -> Array[StringName]:
 		flight_state.velocity = Vector2.ZERO
 		released = beam_state.force_off()
 		tractor_beam_active = false
+		last_abduction_events = abduction_controller.stop_all_vocals()
 	return released
 
 
@@ -123,7 +128,23 @@ func step_frame(
 		airspace_bounds.ground_y
 	)
 	tractor_beam_active = beam_state.is_suction_enabled()
+	last_abduction_events = abduction_controller.step(
+		safe_dt, flight_state.position, beam_state, is_paused
+	)
+	if not is_finished:
+		for captured: Dictionary in last_abduction_events.captured_events:
+			var raw_reward: Variant = captured.get("reward", null)
+			if raw_reward is BigNumber:
+				var reward: BigNumber = raw_reward
+				add_pending_loot(reward, null)
+	for rel_id: StringName in last_abduction_events.released_entity_ids:
+		if not released.has(rel_id):
+			released.append(rel_id)
 	return released
+
+
+func get_last_abduction_events() -> AbductionFrameEvents:
+	return last_abduction_events
 
 
 func set_tractor_beam_active(active: bool) -> void:
@@ -148,6 +169,7 @@ func finish() -> void:
 	@warning_ignore("return_value_discarded")
 	beam_state.force_off()
 	tractor_beam_active = false
+	last_abduction_events = abduction_controller.stop_all_vocals()
 
 
 func duplicate_state() -> IncursionSession:

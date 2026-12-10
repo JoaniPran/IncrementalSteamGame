@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EntitySpeciesDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="1_species_def"]
+
+[resource]
+script = ExtResource("1_species_def")
+species_id = &"cow_large"
+species_category = 2
+is_organic = true
+base_biomass = 25.0
+size_multiplier = 2.0
+weight_ratio = 1.0
+resistance_factor = 1.25
+patrol_speed = 32.0
+visual_size = Vector2(36, 22)
+display_color = Color(0.88, 0.85, 0.8, 1)
