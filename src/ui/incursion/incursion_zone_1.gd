@@ -19,6 +19,10 @@ const INITIAL_SCRAP_X: Array[float] = [380.0, 740.0, 1100.0, 1460.0]
 
 const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 0.32)
 const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 0.55)
+const BEAM_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.42)
+const RING_OVERLOAD_COLOR: Color = Color(1.0, 0.30, 0.20, 0.72)
+const OVERLOAD_SHAKE_AMPLITUDE_PX: float = 4.0
+const OVERLOAD_PULSE_SPEED_RAD: float = 16.0
 const GORE_RED_COLOR: Color = Color(0.88, 0.12, 0.14, 1.0)
 const NON_GORE_GREEN_COLOR: Color = Color("#39FF14")
 
@@ -46,6 +50,8 @@ var _panic_voice_players: Array[AudioStreamPlayer] = []
 var _vocal_streams: Dictionary = {}
 var _blender_cursor: int = 0
 var _impulse_tween: Tween = null
+var _beam_overloaded: bool = false
+var _overload_pulse_phase: float = 0.0
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _ufo_node: Node2D = %UfoNode
@@ -83,6 +89,10 @@ func _process(delta: float) -> void:
 	)
 	var beam_held: bool = Input.is_action_pressed(&"tractor_beam")
 	GameSession.step_incursion_controls(delta, mouse_world_pos, keyboard_dir, beam_held)
+	if _beam_overloaded:
+		_overload_pulse_phase += delta * OVERLOAD_PULSE_SPEED_RAD
+	else:
+		_overload_pulse_phase = 0.0
 	_sync_from_session()
 
 
@@ -110,6 +120,13 @@ func _connect_session_signals() -> void:
 			_on_incursion_pause_changed
 		)
 		assert(err_ps == OK)
+	if not GameSession.tractor_beam_overload_changed.is_connected(
+		_on_tractor_beam_overload_changed
+	):
+		var err_ov: Error = GameSession.tractor_beam_overload_changed.connect(
+			_on_tractor_beam_overload_changed
+		)
+		assert(err_ov == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -123,6 +140,12 @@ func _disconnect_session_signals() -> void:
 		GameSession.abduction_vocal_stopped.disconnect(_on_abduction_vocal_stopped)
 	if GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
 		GameSession.incursion_pause_changed.disconnect(_on_incursion_pause_changed)
+	if GameSession.tractor_beam_overload_changed.is_connected(_on_tractor_beam_overload_changed):
+		GameSession.tractor_beam_overload_changed.disconnect(_on_tractor_beam_overload_changed)
+
+
+func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
+	_beam_overloaded = is_overloaded
 
 
 func _setup_audio_pool() -> void:
@@ -199,17 +222,23 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 				current_end - perp,
 			]
 		)
+		var is_ov: bool = beam.is_overloaded or _beam_overloaded
+		var pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
+		var beam_col: Color = BEAM_OVERLOAD_COLOR if is_ov else BEAM_BASE_COLOR
 		_tractor_beam.color = Color(
-			BEAM_BASE_COLOR.r, BEAM_BASE_COLOR.g, BEAM_BASE_COLOR.b, BEAM_BASE_COLOR.a * progress
+			beam_col.r, beam_col.g, beam_col.b, beam_col.a * progress * pulse
 		)
 
 	var suction_active: bool = beam.is_suction_enabled()
 	_beam_ground_ring.visible = suction_active
 	if suction_active:
+		var ring_ov: bool = beam.is_overloaded or _beam_overloaded
+		var ring_pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if ring_ov else 1.0
+		var ring_col: Color = RING_OVERLOAD_COLOR if ring_ov else RING_BASE_COLOR
 		_beam_ground_ring.position = beam.ground_contact_point
 		_beam_ground_ring.scale = Vector2(maxf(beam.effective_width, 0.0), 1.0)
 		_beam_ground_ring.color = Color(
-			RING_BASE_COLOR.r, RING_BASE_COLOR.g, RING_BASE_COLOR.b, RING_BASE_COLOR.a * progress
+			ring_col.r, ring_col.g, ring_col.b, ring_col.a * progress * ring_pulse
 		)
 		if not _tractor_beam_sfx.playing and _tractor_beam_sfx.stream != null:
 			_tractor_beam_sfx.play()
@@ -225,7 +254,12 @@ func _sync_ground_entities() -> void:
 		var visual: Node2D = _get_or_create_entity_visual(entity)
 		visual.visible = entity.is_active
 		if entity.is_active:
-			visual.position = entity.position
+			var shake_x: float = (
+				sin(entity.overload_shake_phase) * OVERLOAD_SHAKE_AMPLITUDE_PX
+				if entity.is_overloaded
+				else 0.0
+			)
+			visual.position = entity.position + Vector2(shake_x, 0.0)
 			visual.rotation = entity.visual_rotation_rad
 			visual.scale = entity.visual_scale
 

@@ -31,6 +31,7 @@ signal abduction_vocal_started(
 	pitch_scale: float
 )
 signal abduction_vocal_stopped(entity_id: StringName, slot_index: int)
+signal tractor_beam_overload_changed(is_overloaded: bool)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -329,6 +330,7 @@ func step_incursion_controls(
 		return
 	var prev_phase: int = _active_incursion.beam_state.phase
 	var prev_streak: int = _active_incursion.abduction_controller.manual_streak
+	var prev_overloaded: bool = _active_incursion.beam_state.is_overloaded
 	var released: Array[StringName] = _active_incursion.step_frame(
 		delta, mouse_world_pos, keyboard_dir, beam_held
 	)
@@ -336,6 +338,8 @@ func step_incursion_controls(
 		tractor_beam_phase_changed.emit(
 			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
 		)
+	if _active_incursion.beam_state.is_overloaded != prev_overloaded:
+		tractor_beam_overload_changed.emit(_active_incursion.beam_state.is_overloaded)
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
 	_emit_abduction_frame_events(prev_streak)
@@ -499,12 +503,16 @@ func _force_active_beam_off() -> void:
 	if _active_incursion == null:
 		return
 	var prev_phase: int = _active_incursion.beam_state.phase
+	var prev_overloaded: bool = _active_incursion.beam_state.is_overloaded
 	var released: Array[StringName] = _active_incursion.beam_state.force_off()
+	_active_incursion.beam_state.is_overloaded = false
 	_active_incursion.tractor_beam_active = false
 	if _active_incursion.beam_state.phase != prev_phase:
 		tractor_beam_phase_changed.emit(
 			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
 		)
+	if prev_overloaded:
+		tractor_beam_overload_changed.emit(false)
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
 

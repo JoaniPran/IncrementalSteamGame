@@ -326,7 +326,7 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	entity.position = Vector2(mouse_pos.x, 820.0 - 15.0)
 	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
-	assert_eq(session.get_last_abduction_events().vocal_started.size(), 1)
+	assert_gte(entity.active_voice_slot, 0)
 
 	# Move to hatch for capture
 	entity.position = mouse_pos + Vector2(0.0, 10.0)

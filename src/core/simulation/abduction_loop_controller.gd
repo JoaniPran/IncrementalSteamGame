@@ -123,8 +123,14 @@ func _step_substep(
 			_release_entity_voice(entity, events)
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
-			_step_free_fall(entity, sub_dt)
-			continue
+			var near_hatch: bool = (
+				beam_enabled and entity.position.distance_to(hatch_origin) <= capture_radius
+			)
+			if (in_beam or near_hatch) and not is_heavy:
+				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+			else:
+				_step_free_fall(entity, sub_dt)
+				continue
 
 		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
 			if beam_enabled and not is_heavy:
