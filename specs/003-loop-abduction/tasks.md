@@ -84,7 +84,7 @@
 ### Tests for User Story 2 (TDD — Red First) ⚠️
 
 - [x] T084 [P] [US2] Crear tests unitarios GUT (verificando fallo inicial) en `tests/unit/simulation/test_abduction_polyphony_tracker.gd` (junto a su `.uid`) cubriendo `<= 3` voces activas bajo política *drop-new* para `8+` entidades cruzando `10 px` en `< 0.25 s`, pitch `0.9x–1.15x`, tope de capas blender (`<= 3`), liberación de cupo en captura/suelta y `stop_all_vocals()` en Pausa
-- [ ] T085 [P] [US2] Extender tests unitarios GUT en `tests/unit/simulation/test_incursion_session.gd` cubriendo disparo vocal al superar `10 px` sobre `ground_y`, detención inmediata al liberar/capturar y congelamiento total de oscilación/voces al invocar `set_paused(true)`
+- [x] T085 [P] [US2] Extender tests unitarios GUT en `tests/unit/simulation/test_incursion_session.gd` cubriendo disparo vocal al superar `10 px` sobre `ground_y`, detención inmediata al liberar/capturar y congelamiento total de oscilación/voces al invocar `set_paused(true)`
 - [ ] T086 [P] [US2] Extender tests de contrato GUT en `tests/unit/services/test_game_session_contract.gd` cubriendo `abduction_vocal_started`, `abduction_vocal_stopped` y silenciamiento inmediato al invocar `set_incursion_paused(true)`
 
 ### Implementation for User Story 2 (TDD — Green & Refactor)
