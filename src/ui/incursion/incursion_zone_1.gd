@@ -294,6 +294,7 @@ func _spawn_species_group(
 		var entity_id: StringName = StringName("%s_%d" % [String(prefix), idx])
 		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
 		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
+		@warning_ignore("return_value_discarded")
 		GameSession.spawn_incursion_entity(
 			entity_id, species, Vector2(x_pos, GROUND_Y), min_x, max_x
 		)
@@ -318,9 +319,13 @@ func _spawn_floating_popup(reward_display: String, world_pos: Vector2) -> void:
 	popup.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	_floating_popup_layer.add_child(popup)
 	var tween: Tween = create_tween()
+	@warning_ignore("return_value_discarded")
 	tween.set_parallel(true)
+	@warning_ignore("return_value_discarded")
 	tween.tween_property(popup, "position:y", world_pos.y - POPUP_RISE_PX, POPUP_DURATION_SEC)
+	@warning_ignore("return_value_discarded")
 	tween.tween_property(popup, "modulate:a", 0.0, POPUP_DURATION_SEC)
+	@warning_ignore("return_value_discarded")
 	tween.chain().tween_callback(popup.queue_free)
 
 
@@ -333,7 +338,9 @@ func _trigger_hull_micro_impulse(size_multiplier: float) -> void:
 	var half_duration: float = IMPULSE_DURATION_SEC * 0.5
 	_ufo_node.scale = Vector2.ONE
 	_impulse_tween = create_tween()
+	@warning_ignore("return_value_discarded")
 	_impulse_tween.tween_property(_ufo_node, "scale", Vector2(peak, peak), half_duration)
+	@warning_ignore("return_value_discarded")
 	_impulse_tween.tween_property(_ufo_node, "scale", Vector2.ONE, half_duration)
 
 

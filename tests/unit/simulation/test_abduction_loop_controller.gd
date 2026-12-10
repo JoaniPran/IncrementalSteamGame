@@ -10,6 +10,7 @@ func _create_controller() -> AbductionLoopController:
 func _make_active_beam(ufo_pos: Vector2) -> TractorBeamState:
 	var beam: TractorBeamState = TractorBeamState.new()
 	beam.require_fresh_press = false
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
 	return beam
 
