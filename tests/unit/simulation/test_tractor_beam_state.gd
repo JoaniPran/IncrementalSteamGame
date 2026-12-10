@@ -115,14 +115,37 @@ func test_uniform_rectangular_column_detection_and_suction_effectiveness() -> vo
 	assert_false(beam.is_point_in_beam(Vector2(960.0, 150.0)))  # Above hatch_world_origin (164.0)
 	assert_false(beam.is_point_in_beam(Vector2(960.0, 825.0)))  # Below ground_y (820.0)
 
-	# Suction effectiveness is in (0.0, 1.0] within effective_vertical_reach and 0.0 beyond it
+	# Suction effectiveness is in [0.20, 1.0] within the beam OBB (clamped to min_floor = 0.20)
 	var near_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 200.0))
 	var mid_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 464.0))
 	var beyond_reach_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 700.0))
+	var outside_obb_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0 + 80.0, 500.0))
 	assert_gt(near_eff, mid_eff)
 	assert_lte(near_eff, 1.0)
-	assert_gt(mid_eff, 0.0)
-	assert_almost_eq(beyond_reach_eff, 0.0, 1e-6)
+	assert_gt(mid_eff, 0.20)
+	assert_almost_eq(beyond_reach_eff, 0.20, 1e-6)
+	assert_almost_eq(outside_obb_eff, 0.0, 1e-6)
+
+
+func test_suction_effectiveness_respects_min_floor_at_max_altitude_and_overload_flag() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_false(beam.is_overloaded)
+	beam.effective_width = 120.0
+	beam.effective_vertical_reach = 720.0
+	# Maximum UFO altitude (y = 80.0) over ground_y = 820.0 -> along = 716.0
+	var max_alt_ufo: Vector2 = Vector2(960.0, 80.0)
+	beam.step(0.016, false, false, max_alt_ufo, 0.0, 820.0)
+	beam.step(0.1, true, false, max_alt_ufo, 0.0, 820.0)
+
+	var ground_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 820.0))
+	assert_almost_eq(ground_eff, 0.20, 1e-6)
+	assert_almost_eq(beam.get_suction_effectiveness_at(Vector2(960.0, 820.0), 0.35), 0.35, 1e-6)
+	assert_almost_eq(beam.get_suction_effectiveness_at(Vector2(960.0 + 70.0, 820.0)), 0.0, 1e-6)
+
+	beam.is_overloaded = true
+	assert_true(beam.is_overloaded)
+	beam.force_off()
+	assert_false(beam.is_overloaded)
 
 
 func test_captured_entities_released_on_retract_and_block_and_auto_fire() -> void:
