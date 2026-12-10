@@ -752,3 +752,62 @@ func test_us1_abduction_loop_facade_signals_commands_and_getters_contract() -> v
 
 	remove_child(session)
 	session.free()
+
+
+func test_us2_abduction_vocal_signals_and_pause_silencing_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_signal("abduction_vocal_started"),
+		"GameSession must declare signal abduction_vocal_started for SPEC-003 US2"
+	)
+	assert_true(
+		session.has_signal("abduction_vocal_stopped"),
+		"GameSession must declare signal abduction_vocal_stopped for SPEC-003 US2"
+	)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	var cow_res: Resource = ResourceLoader.load(
+		"res://src/data/entities/cow_large.tres", "EntitySpeciesDefinition"
+	)
+	assert_true(cow_res is EntitySpeciesDefinition)
+	if cow_res is EntitySpeciesDefinition:
+		var cow_def: EntitySpeciesDefinition = cow_res
+		assert_true(
+			_variant_is_true(
+				session.call(
+					"spawn_incursion_entity",
+					&"cow_vocal_facade_01",
+					cow_def,
+					Vector2(incursion.ufo_spawn_anchor.x, 820.0 - 14.0),
+					96.0,
+					1824.0
+				)
+			)
+		)
+
+	var raw_entities: Variant = session.call("get_incursion_entities")
+	if raw_entities is Array:
+		var entities: Array = raw_entities
+		if entities.size() == 1 and entities[0] is TerrainEntityState:
+			var ent: TerrainEntityState = entities[0]
+			ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+
+	watch_signals(session)
+	session.call("step_incursion_controls", 0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	assert_signal_emitted(session, "abduction_vocal_started")
+
+	session.call("set_incursion_paused", true)
+	assert_signal_emitted(session, "abduction_vocal_stopped")
+
+	remove_child(session)
+	session.free()
