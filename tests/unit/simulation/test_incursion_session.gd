@@ -192,7 +192,7 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	)
 
 
-func test_us1_incursion_session_credits_pending_biomass_events_and_streak_on_hatch_capture() -> void:
+func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var raw_controller: Variant = session.get("abduction_controller")
 	assert_not_null(raw_controller, "IncursionSession must expose abduction_controller for US1")
@@ -265,15 +265,7 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 
 	# Place entity in ABDUCTING state 12 px above ground_y (exceeds 10 px threshold)
 	var entity: TerrainEntityState = TerrainEntityState.new()
-	entity.reset(
-		&"cow_vocal_01",
-		cfg,
-		Vector2(mouse_pos.x, 820.0 - 12.0),
-		820.0,
-		96.0,
-		1824.0,
-		1.0
-	)
+	entity.reset(&"cow_vocal_01", cfg, Vector2(mouse_pos.x, 820.0 - 12.0), 820.0, 96.0, 1824.0, 1.0)
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	controller.register_entity(entity)
 
@@ -334,7 +326,5 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	var cap_events: AbductionFrameEvents = session.get_last_abduction_events()
 	assert_eq(cap_events.captured_events.size(), 1)
 	assert_eq(
-		cap_events.vocal_stopped.size(),
-		1,
-		"Hatch capture must immediately stop active vocal"
+		cap_events.vocal_stopped.size(), 1, "Hatch capture must immediately stop active vocal"
 	)

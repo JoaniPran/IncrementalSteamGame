@@ -106,19 +106,13 @@ func _connect_session_signals() -> void:
 		var err_sfx: Error = GameSession.blender_sfx_triggered.connect(_on_blender_sfx_triggered)
 		assert(err_sfx == OK)
 	if not GameSession.abduction_vocal_started.is_connected(_on_abduction_vocal_started):
-		var err_vs: Error = GameSession.abduction_vocal_started.connect(
-			_on_abduction_vocal_started
-		)
+		var err_vs: Error = GameSession.abduction_vocal_started.connect(_on_abduction_vocal_started)
 		assert(err_vs == OK)
 	if not GameSession.abduction_vocal_stopped.is_connected(_on_abduction_vocal_stopped):
-		var err_vp: Error = GameSession.abduction_vocal_stopped.connect(
-			_on_abduction_vocal_stopped
-		)
+		var err_vp: Error = GameSession.abduction_vocal_stopped.connect(_on_abduction_vocal_stopped)
 		assert(err_vp == OK)
 	if not GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
-		var err_ps: Error = GameSession.incursion_pause_changed.connect(
-			_on_incursion_pause_changed
-		)
+		var err_ps: Error = GameSession.incursion_pause_changed.connect(_on_incursion_pause_changed)
 		assert(err_ps == OK)
 	if not GameSession.tractor_beam_overload_changed.is_connected(
 		_on_tractor_beam_overload_changed
@@ -300,7 +294,7 @@ func _spawn_species_group(
 		var entity_id: StringName = StringName("%s_%d" % [String(prefix), idx])
 		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
 		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
-		var _spawned: bool = GameSession.spawn_incursion_entity(
+		GameSession.spawn_incursion_entity(
 			entity_id, species, Vector2(x_pos, GROUND_Y), min_x, max_x
 		)
 
@@ -324,31 +318,23 @@ func _spawn_floating_popup(reward_display: String, world_pos: Vector2) -> void:
 	popup.modulate = Color(1.0, 1.0, 1.0, 1.0)
 	_floating_popup_layer.add_child(popup)
 	var tween: Tween = create_tween()
-	var _p0: Tween = tween.set_parallel(true)
-	var _p1: PropertyTweener = tween.tween_property(
-		popup, "position:y", world_pos.y - POPUP_RISE_PX, POPUP_DURATION_SEC
-	)
-	var _p2: PropertyTweener = tween.tween_property(popup, "modulate:a", 0.0, POPUP_DURATION_SEC)
-	var _p3: CallbackTweener = tween.chain().tween_callback(popup.queue_free)
+	tween.set_parallel(true)
+	tween.tween_property(popup, "position:y", world_pos.y - POPUP_RISE_PX, POPUP_DURATION_SEC)
+	tween.tween_property(popup, "modulate:a", 0.0, POPUP_DURATION_SEC)
+	tween.chain().tween_callback(popup.queue_free)
 
 
 func _trigger_hull_micro_impulse(size_multiplier: float) -> void:
 	if _impulse_tween != null and _impulse_tween.is_valid():
 		_impulse_tween.kill()
 	var peak: float = (
-		IMPULSE_SCALE_LARGE
-		if size_multiplier >= LARGE_PREY_SIZE_THRESHOLD
-		else IMPULSE_SCALE_SMALL
+		IMPULSE_SCALE_LARGE if size_multiplier >= LARGE_PREY_SIZE_THRESHOLD else IMPULSE_SCALE_SMALL
 	)
 	var half_duration: float = IMPULSE_DURATION_SEC * 0.5
 	_ufo_node.scale = Vector2.ONE
 	_impulse_tween = create_tween()
-	var _t1: PropertyTweener = _impulse_tween.tween_property(
-		_ufo_node, "scale", Vector2(peak, peak), half_duration
-	)
-	var _t2: PropertyTweener = _impulse_tween.tween_property(
-		_ufo_node, "scale", Vector2.ONE, half_duration
-	)
+	_impulse_tween.tween_property(_ufo_node, "scale", Vector2(peak, peak), half_duration)
+	_impulse_tween.tween_property(_ufo_node, "scale", Vector2.ONE, half_duration)
 
 
 func _trigger_hatch_particles(gore_enabled: bool) -> void:

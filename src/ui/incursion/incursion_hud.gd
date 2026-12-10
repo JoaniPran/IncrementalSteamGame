@@ -74,9 +74,7 @@ func _on_incursion_started(session: IncursionSession) -> void:
 	_update_streak(GameSession.get_incursion_manual_streak())
 
 
-func _on_incursion_biomass_changed(
-	_pending_biomass: BigNumber, formatted_display: String
-) -> void:
+func _on_incursion_biomass_changed(_pending_biomass: BigNumber, formatted_display: String) -> void:
 	_update_biomass(formatted_display)
 
 

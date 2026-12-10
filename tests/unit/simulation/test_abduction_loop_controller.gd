@@ -10,15 +10,12 @@ func _create_controller() -> AbductionLoopController:
 func _make_active_beam(ufo_pos: Vector2) -> TractorBeamState:
 	var beam: TractorBeamState = TractorBeamState.new()
 	beam.require_fresh_press = false
-	var _released: Array[StringName] = beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
+	beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
 	return beam
 
 
 func _make_organic_config(
-	p_id: StringName,
-	p_base_biomass: float,
-	p_size_multiplier: float,
-	p_weight_ratio: float = 0.25
+	p_id: StringName, p_base_biomass: float, p_size_multiplier: float, p_weight_ratio: float = 0.25
 ) -> EntitySpeciesConfig:
 	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
 	cfg.species_id = p_id
@@ -167,7 +164,9 @@ func test_abduction_controller_sanitizes_invalid_reward_inputs_to_zero() -> void
 	var reward: BigNumber = _as_big_number(
 		events.captured_events[0].get("reward", BigNumber.from_non_negative(99.0))
 	)
-	assert_true(reward.eq(BigNumber.zero()), "NaN/INF reward inputs must sanitize to BigNumber.zero()")
+	assert_true(
+		reward.eq(BigNumber.zero()), "NaN/INF reward inputs must sanitize to BigNumber.zero()"
+	)
 	assert_eq(str(events.captured_events[0].get("reward_display", "")), "0")
 
 	# Negative multiplier also sanitizes to >= 0

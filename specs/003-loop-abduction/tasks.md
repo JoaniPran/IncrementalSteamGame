@@ -124,7 +124,7 @@
 **Purpose**: Verificación de cobertura `100%` en dominio puro, calidad estática GDScript, auditoría `.uid` y validación integral del quickstart.
 
 - [x] T096 Ejecutar la suite completa GUT headless (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) y verificar `100%` de cobertura en `src/core/` mediante `godot --headless -s tests/tools/verify_core_coverage.gd`
-- [ ] T097 [P] Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` corrigiendo cualquier advertencia o desviación de formato
+- [x] T097 [P] Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` corrigiendo cualquier advertencia o desviación de formato
 - [ ] T098 [P] Auditar que todo archivo `.gd`, `.tscn` y `.tres` nuevo o modificado tenga su `.uid` emparejado en Git (Principio VII) y validar los escenarios de `specs/003-loop-abduction/quickstart.md`
 
 ---

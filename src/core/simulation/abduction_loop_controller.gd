@@ -43,10 +43,7 @@ func stop_all_vocals() -> AbductionFrameEvents:
 
 
 func step(
-	dt: float,
-	_ufo_pos: Vector2,
-	beam_state: TractorBeamState,
-	is_paused: bool
+	dt: float, _ufo_pos: Vector2, beam_state: TractorBeamState, is_paused: bool
 ) -> AbductionFrameEvents:
 	var events: AbductionFrameEvents = AbductionFrameEvents.new()
 	if is_paused or beam_state == null:
@@ -54,7 +51,6 @@ func step(
 			_pending_unpause_release = true
 		return events
 
-	var _release_after_pause: bool = _pending_unpause_release
 	_pending_unpause_release = false
 	var safe_dt: float = minf(_sanitize_dt(dt), SimulationEngine.MAX_FRAME_DELTA)
 	polyphony.step_timers(safe_dt)
@@ -95,7 +91,9 @@ func _step_substep(
 			continue
 
 		var suction_eff: float = (
-			beam_state.get_suction_effectiveness_at(entity.position, params.min_suction_effectiveness)
+			beam_state.get_suction_effectiveness_at(
+				entity.position, params.min_suction_effectiveness
+			)
 			if beam_enabled
 			else 0.0
 		)
@@ -215,9 +213,7 @@ func _step_free_fall(entity: TerrainEntityState, sub_dt: float) -> void:
 		entity.panic_phase_rad = 0.0
 
 
-func _release_entity_to_free_fall(
-	entity: TerrainEntityState, events: AbductionFrameEvents
-) -> void:
+func _release_entity_to_free_fall(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
 	_release_entity_voice(entity, events)
 	entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
 	entity.is_overloaded = false
@@ -252,22 +248,30 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 	var size_mult: float = _sanitize_non_negative(entity.config.size_multiplier)
 	manual_streak += 1
 
-	events.captured_events.append(
-		{
-			"entity_id": entity.entity_id,
-			"reward": reward,
-			"reward_display": reward.format_display(),
-			"world_pos": entity.position,
-			"size_multiplier": size_mult,
-			"is_large": size_mult >= LARGE_PREY_SIZE_THRESHOLD,
-		}
+	(
+		events
+		. captured_events
+		. append(
+			{
+				"entity_id": entity.entity_id,
+				"reward": reward,
+				"reward_display": reward.format_display(),
+				"world_pos": entity.position,
+				"size_multiplier": size_mult,
+				"is_large": size_mult >= LARGE_PREY_SIZE_THRESHOLD,
+			}
+		)
 	)
 	if polyphony.try_acquire_blender_layer():
-		events.blender_bursts.append(
-			{
-				"pitch_scale": _next_blender_pitch(),
-				"size_multiplier": size_mult,
-			}
+		(
+			events
+			. blender_bursts
+			. append(
+				{
+					"pitch_scale": _next_blender_pitch(),
+					"size_multiplier": size_mult,
+				}
+			)
 		)
 
 

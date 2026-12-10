@@ -87,6 +87,8 @@ func get_active_blender_count() -> int:
 
 func _compute_vocal_pitch(entity_id: StringName, species_category: int) -> float:
 	_pitch_step_counter += 1
-	var seed_val: int = absi(int(entity_id.hash()) + species_category * 31 + _pitch_step_counter * 17)
+	var seed_val: int = absi(
+		int(entity_id.hash()) + species_category * 31 + _pitch_step_counter * 17
+	)
 	var t: float = float(seed_val % 101) / 100.0
 	return clampf(lerpf(MIN_VOCAL_PITCH, MAX_VOCAL_PITCH, t), MIN_VOCAL_PITCH, MAX_VOCAL_PITCH)

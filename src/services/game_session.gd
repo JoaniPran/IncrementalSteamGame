@@ -25,10 +25,7 @@ signal entity_abducted_feedback(
 )
 signal blender_sfx_triggered(pitch_scale: float, size_multiplier: float)
 signal abduction_vocal_started(
-	entity_id: StringName,
-	species_category: int,
-	slot_index: int,
-	pitch_scale: float
+	entity_id: StringName, species_category: int, slot_index: int, pitch_scale: float
 )
 signal abduction_vocal_stopped(entity_id: StringName, slot_index: int)
 signal tractor_beam_overload_changed(is_overloaded: bool)
@@ -350,7 +347,8 @@ func _emit_abduction_frame_events(prev_streak: int) -> void:
 	if events != null:
 		if not events.captured_events.is_empty():
 			incursion_biomass_changed.emit(
-				_active_incursion.pending_biomass, _active_incursion.pending_biomass.format_display()
+				_active_incursion.pending_biomass,
+				_active_incursion.pending_biomass.format_display()
 			)
 			for cap: Dictionary in events.captured_events:
 				var ent_id: StringName = cap.get("entity_id", &"")
