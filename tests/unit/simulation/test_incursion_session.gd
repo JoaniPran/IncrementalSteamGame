@@ -190,3 +190,56 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	assert_eq(
 		raw_flight.get("velocity"), Vector2.ZERO, "Velocity must be zero after round finishes"
 	)
+
+
+func test_us1_incursion_session_credits_pending_biomass_events_and_streak_on_hatch_capture() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var raw_controller: Variant = session.get("abduction_controller")
+	assert_not_null(raw_controller, "IncursionSession must expose abduction_controller for US1")
+	assert_true(
+		session.has_method("get_last_abduction_events"),
+		"IncursionSession must implement get_last_abduction_events() for US1"
+	)
+	if raw_controller == null or not session.has_method("get_last_abduction_events"):
+		return
+	if not (raw_controller is RefCounted):
+		return
+	var controller: RefCounted = raw_controller
+
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+	# Clear fresh press and activate beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"cow_session_01", cfg, mouse_pos + Vector2(0.0, 10.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.call("register_entity", entity)
+
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+
+	assert_true(
+		session.pending_biomass.eq(BigNumber.from_non_negative(50.0)),
+		"Hatch capture must credit BaseBiomass * SizeMultiplier * MetabolismMultiplier to pending_biomass"
+	)
+	var raw_events: Variant = session.call("get_last_abduction_events")
+	assert_true(raw_events is AbductionFrameEvents)
+	if raw_events is AbductionFrameEvents:
+		var events: AbductionFrameEvents = raw_events
+		assert_eq(events.captured_events.size(), 1)
+		assert_eq(events.blender_bursts.size(), 1)
+
+	var raw_streak: Variant = controller.get("manual_streak")
+	assert_true(raw_streak is int)
+	if raw_streak is int:
+		var streak: int = raw_streak
+		assert_eq(streak, 1, "Hatch capture must increment manual_streak in IncursionSession")
