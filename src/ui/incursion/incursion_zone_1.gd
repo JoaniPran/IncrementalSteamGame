@@ -1,25 +1,44 @@
 extends Node2D
 
-const INITIAL_ANT_POSITIONS: Array[Vector2] = [
-	Vector2(280.0, 880.0),
-	Vector2(540.0, 910.0),
-	Vector2(860.0, 890.0),
-	Vector2(1240.0, 920.0),
-	Vector2(1580.0, 885.0),
-]
+const GROUND_Y: float = 820.0
+const PATROL_HALF_SPAN: float = 160.0
+const PLAYFIELD_MIN_X: float = 80.0
+const PLAYFIELD_MAX_X: float = 1840.0
 
-const INITIAL_SCRAP_POSITIONS: Array[Vector2] = [
-	Vector2(390.0, 950.0),
-	Vector2(720.0, 965.0),
-	Vector2(1090.0, 945.0),
-	Vector2(1420.0, 970.0),
-]
+const ANT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/ant_standard.tres")
+const COW_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cow_large.tres")
+const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
+	"res://src/data/entities/boulder_beast_heavy.tres"
+)
+const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/scrap_pebble.tres")
+
+const INITIAL_ANT_X: Array[float] = [260.0, 520.0, 840.0, 1220.0, 1560.0]
+const INITIAL_COW_X: Array[float] = [680.0, 1380.0]
+const INITIAL_BOULDER_X: Array[float] = [980.0]
+const INITIAL_SCRAP_X: Array[float] = [380.0, 740.0, 1100.0, 1460.0]
 
 const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 0.32)
 const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 0.55)
+const GORE_RED_COLOR: Color = Color(0.88, 0.12, 0.14, 1.0)
+const NON_GORE_GREEN_COLOR: Color = Color("#39FF14")
+
 const BEAM_SFX_SAMPLE_RATE: int = 22050
 const BEAM_SFX_DURATION_SEC: float = 0.25
 const BEAM_SFX_FREQ_HZ: float = 132.0
+const BLENDER_SFX_DURATION_SEC: float = 0.16
+const BLENDER_SFX_FREQ_HZ: float = 210.0
+
+const IMPULSE_DURATION_SEC: float = 0.10
+const IMPULSE_SCALE_SMALL: float = 1.07
+const IMPULSE_SCALE_LARGE: float = 1.15
+const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
+const POPUP_RISE_PX: float = 48.0
+const POPUP_DURATION_SEC: float = 0.65
+
+var _entity_nodes: Dictionary = {}
+var _blender_players: Array[AudioStreamPlayer] = []
+var _blender_cursor: int = 0
+var _impulse_tween: Tween = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _ufo_node: Node2D = %UfoNode
@@ -27,8 +46,10 @@ const BEAM_SFX_FREQ_HZ: float = 132.0
 @onready var _beam_ground_ring: Polygon2D = %BeamGroundRing
 @onready var _tractor_beam_sfx: AudioStreamPlayer = %TractorBeamSfx
 @onready var _integrity_bar: ProgressBar = %IntegrityBar
-@onready var _antimatter_label: Label = %AntimatterLabel
 @onready var _ground_entities: Node2D = %GroundEntities
+@onready var _floating_popup_layer: Node2D = %FloatingPopupLayer
+@onready var _hatch_particles: CPUParticles2D = %HatchParticles
+@onready var _audio_pool: Node = %AudioPool
 
 
 func _ready() -> void:
@@ -37,10 +58,15 @@ func _ready() -> void:
 	_tractor_beam_sfx.bus = GameSession.BUS_SFX
 	if _tractor_beam_sfx.stream == null:
 		_tractor_beam_sfx.stream = _create_beam_loop_stream()
+	_setup_audio_pool()
 	_integrity_bar.value = 100.0
-	_antimatter_label.text = "Antimateria: 20.0 s"
-	_sync_from_session()
+	_connect_session_signals()
 	_spawn_initial_ground_entities()
+	_sync_from_session()
+
+
+func _exit_tree() -> void:
+	_disconnect_session_signals()
 
 
 func _process(delta: float) -> void:
@@ -51,6 +77,37 @@ func _process(delta: float) -> void:
 	var beam_held: bool = Input.is_action_pressed(&"tractor_beam")
 	GameSession.step_incursion_controls(delta, mouse_world_pos, keyboard_dir, beam_held)
 	_sync_from_session()
+
+
+func _connect_session_signals() -> void:
+	if not GameSession.entity_abducted_feedback.is_connected(_on_entity_abducted_feedback):
+		var err_fb: Error = GameSession.entity_abducted_feedback.connect(
+			_on_entity_abducted_feedback
+		)
+		assert(err_fb == OK)
+	if not GameSession.blender_sfx_triggered.is_connected(_on_blender_sfx_triggered):
+		var err_sfx: Error = GameSession.blender_sfx_triggered.connect(_on_blender_sfx_triggered)
+		assert(err_sfx == OK)
+
+
+func _disconnect_session_signals() -> void:
+	if GameSession.entity_abducted_feedback.is_connected(_on_entity_abducted_feedback):
+		GameSession.entity_abducted_feedback.disconnect(_on_entity_abducted_feedback)
+	if GameSession.blender_sfx_triggered.is_connected(_on_blender_sfx_triggered):
+		GameSession.blender_sfx_triggered.disconnect(_on_blender_sfx_triggered)
+
+
+func _setup_audio_pool() -> void:
+	_blender_players.clear()
+	var blender_stream: AudioStreamWAV = _create_blender_burst_stream()
+	for child: Node in _audio_pool.get_children():
+		if child is AudioStreamPlayer:
+			var player: AudioStreamPlayer = child as AudioStreamPlayer
+			player.bus = GameSession.BUS_SFX
+			if player.name.begins_with("BlenderSfx"):
+				if player.stream == null:
+					player.stream = blender_stream
+				_blender_players.append(player)
 
 
 func _sync_from_session() -> void:
@@ -70,8 +127,8 @@ func _sync_from_session() -> void:
 		_ufo_node.position = incursion.ufo_spawn_anchor
 		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
-	_antimatter_label.text = "Antimateria: %.1f s" % incursion.antimatter_seconds
 	_sync_tractor_beam(incursion.beam_state)
+	_sync_ground_entities()
 
 
 func _sync_tractor_beam(beam: TractorBeamState) -> void:
@@ -121,6 +178,121 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 		_tractor_beam_sfx.stop()
 
 
+func _sync_ground_entities() -> void:
+	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
+	for entity: TerrainEntityState in entities:
+		if entity == null:
+			continue
+		var visual: Node2D = _get_or_create_entity_visual(entity)
+		visual.visible = entity.is_active
+		if entity.is_active:
+			visual.position = entity.position
+			visual.rotation = entity.visual_rotation_rad
+			visual.scale = entity.visual_scale
+
+
+func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
+	var existing: Variant = _entity_nodes.get(entity.entity_id)
+	if existing is Node2D:
+		return existing
+	var holder: Node2D = Node2D.new()
+	holder.name = String(entity.entity_id)
+	var rect: ColorRect = ColorRect.new()
+	var visual_size: Vector2 = (
+		entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
+	)
+	rect.size = visual_size
+	rect.position = Vector2(-visual_size.x * 0.5, -visual_size.y)
+	rect.color = (
+		entity.config.display_color if entity.config != null else Color(0.55, 0.58, 0.62, 1.0)
+	)
+	holder.add_child(rect)
+	_ground_entities.add_child(holder)
+	_entity_nodes[entity.entity_id] = holder
+	return holder
+
+
+func _spawn_initial_ground_entities() -> void:
+	_spawn_species_group(&"ant", ANT_SPECIES, INITIAL_ANT_X)
+	_spawn_species_group(&"cow", COW_SPECIES, INITIAL_COW_X)
+	_spawn_species_group(&"boulder", BOULDER_SPECIES, INITIAL_BOULDER_X)
+	_spawn_species_group(&"scrap", SCRAP_SPECIES, INITIAL_SCRAP_X)
+
+
+func _spawn_species_group(
+	prefix: StringName, species: EntitySpeciesDefinition, positions_x: Array[float]
+) -> void:
+	for idx: int in range(positions_x.size()):
+		var x_pos: float = positions_x[idx]
+		var entity_id: StringName = StringName("%s_%d" % [String(prefix), idx])
+		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
+		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
+		var _spawned: bool = GameSession.spawn_incursion_entity(
+			entity_id, species, Vector2(x_pos, GROUND_Y), min_x, max_x
+		)
+
+
+func _on_entity_abducted_feedback(
+	_entity_id: StringName,
+	reward_display: String,
+	world_pos: Vector2,
+	size_multiplier: float,
+	gore_enabled: bool
+) -> void:
+	_spawn_floating_popup(reward_display, world_pos)
+	_trigger_hull_micro_impulse(size_multiplier)
+	_trigger_hatch_particles(gore_enabled)
+
+
+func _spawn_floating_popup(reward_display: String, world_pos: Vector2) -> void:
+	var popup: Label = Label.new()
+	popup.text = "+%s" % reward_display
+	popup.position = world_pos
+	popup.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	_floating_popup_layer.add_child(popup)
+	var tween: Tween = create_tween()
+	var _p0: Tween = tween.set_parallel(true)
+	var _p1: PropertyTweener = tween.tween_property(
+		popup, "position:y", world_pos.y - POPUP_RISE_PX, POPUP_DURATION_SEC
+	)
+	var _p2: PropertyTweener = tween.tween_property(popup, "modulate:a", 0.0, POPUP_DURATION_SEC)
+	var _p3: CallbackTweener = tween.chain().tween_callback(popup.queue_free)
+
+
+func _trigger_hull_micro_impulse(size_multiplier: float) -> void:
+	if _impulse_tween != null and _impulse_tween.is_valid():
+		_impulse_tween.kill()
+	var peak: float = (
+		IMPULSE_SCALE_LARGE
+		if size_multiplier >= LARGE_PREY_SIZE_THRESHOLD
+		else IMPULSE_SCALE_SMALL
+	)
+	var half_duration: float = IMPULSE_DURATION_SEC * 0.5
+	_ufo_node.scale = Vector2.ONE
+	_impulse_tween = create_tween()
+	var _t1: PropertyTweener = _impulse_tween.tween_property(
+		_ufo_node, "scale", Vector2(peak, peak), half_duration
+	)
+	var _t2: PropertyTweener = _impulse_tween.tween_property(
+		_ufo_node, "scale", Vector2.ONE, half_duration
+	)
+
+
+func _trigger_hatch_particles(gore_enabled: bool) -> void:
+	_hatch_particles.color = GORE_RED_COLOR if gore_enabled else NON_GORE_GREEN_COLOR
+	_hatch_particles.restart()
+	_hatch_particles.emitting = true
+
+
+func _on_blender_sfx_triggered(pitch_scale: float, _size_multiplier: float) -> void:
+	if _blender_players.is_empty():
+		return
+	var player: AudioStreamPlayer = _blender_players[_blender_cursor % _blender_players.size()]
+	_blender_cursor = (_blender_cursor + 1) % _blender_players.size()
+	player.pitch_scale = clampf(pitch_scale, 0.92, 1.12)
+	player.play()
+
+
 func _create_beam_loop_stream() -> AudioStreamWAV:
 	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * BEAM_SFX_DURATION_SEC))
 	var pcm_data: PackedByteArray = PackedByteArray()
@@ -144,19 +316,27 @@ func _create_beam_loop_stream() -> AudioStreamWAV:
 	return wav
 
 
-func _spawn_initial_ground_entities() -> void:
-	for idx: int in range(INITIAL_ANT_POSITIONS.size()):
-		var ant: ColorRect = ColorRect.new()
-		ant.name = "Ant_%d" % idx
-		ant.size = Vector2(18.0, 10.0)
-		ant.position = INITIAL_ANT_POSITIONS[idx]
-		ant.color = Color(0.28, 0.12, 0.08, 1.0)
-		_ground_entities.add_child(ant)
-
-	for idx: int in range(INITIAL_SCRAP_POSITIONS.size()):
-		var scrap: ColorRect = ColorRect.new()
-		scrap.name = "PebbleNut_%d" % idx
-		scrap.size = Vector2(16.0, 14.0)
-		scrap.position = INITIAL_SCRAP_POSITIONS[idx]
-		scrap.color = Color(0.55, 0.58, 0.62, 1.0)
-		_ground_entities.add_child(scrap)
+func _create_blender_burst_stream() -> AudioStreamWAV:
+	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * BLENDER_SFX_DURATION_SEC))
+	var pcm_data: PackedByteArray = PackedByteArray()
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
+	for i: int in range(sample_count):
+		var t: float = float(i) / float(BEAM_SFX_SAMPLE_RATE)
+		var env: float = 1.0 - (float(i) / float(maxi(sample_count, 1)))
+		var sample_val: float = (
+			(sin(TAU * BLENDER_SFX_FREQ_HZ * t) + 0.5 * sin(TAU * BLENDER_SFX_FREQ_HZ * 2.3 * t))
+			* 0.16
+			* env
+		)
+		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
+		pcm_data[i * 2] = pcm_i16 & 0xFF
+		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm_data
+	return wav
