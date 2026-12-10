@@ -3,23 +3,8 @@ extends GutTest
 const CONTROLLER_PATH: String = "res://src/core/simulation/abduction_loop_controller.gd"
 
 
-func _create_controller() -> RefCounted:
-	assert_true(
-		ResourceLoader.exists(CONTROLLER_PATH),
-		"AbductionLoopController script must exist at %s" % CONTROLLER_PATH
-	)
-	if not ResourceLoader.exists(CONTROLLER_PATH):
-		return null
-	var raw_res: Resource = load(CONTROLLER_PATH)
-	assert_true(raw_res is GDScript, "AbductionLoopController script must load as GDScript")
-	if not (raw_res is GDScript):
-		return null
-	var script_res: GDScript = raw_res
-	var instance: Variant = script_res.new()
-	if instance is RefCounted:
-		var ctrl: RefCounted = instance
-		return ctrl
-	return null
+func _create_controller() -> AbductionLoopController:
+	return AbductionLoopController.new()
 
 
 func _make_active_beam(ufo_pos: Vector2) -> TractorBeamState:
@@ -85,9 +70,7 @@ func _as_frame_events(val: Variant) -> AbductionFrameEvents:
 
 
 func test_abduction_controller_captures_entity_at_hatch_and_retires_pool_ready() -> void:
-	var controller: RefCounted = _create_controller()
-	if controller == null:
-		return
+	var controller: AbductionLoopController = _create_controller()
 
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
@@ -96,11 +79,9 @@ func test_abduction_controller_captures_entity_at_hatch_and_retires_pool_ready()
 	var entity: TerrainEntityState = TerrainEntityState.new()
 	entity.reset(&"ant_01", cfg, Vector2(960.0, 210.0), 820.0, 96.0, 1824.0, 1.0)
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
-	controller.call("register_entity", entity)
+	controller.register_entity(entity)
 
-	var events: AbductionFrameEvents = _as_frame_events(
-		controller.call("step", 0.016, ufo_pos, beam, false)
-	)
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
 	assert_not_null(events)
 	assert_eq(entity.cycle_state, TerrainEntityState.CycleState.PROCESSED)
 	assert_false(entity.is_active, "Captured entity must be retired pool-ready (is_active = false)")
@@ -117,13 +98,11 @@ func test_abduction_controller_captures_entity_at_hatch_and_retires_pool_ready()
 
 
 func test_abduction_controller_computes_bignumber_formula_and_scientific_format() -> void:
-	var controller: RefCounted = _create_controller()
-	if controller == null:
-		return
+	var controller: AbductionLoopController = _create_controller()
 
 	var params: IncursionAbductionParams = IncursionAbductionParams.new()
 	params.metabolism_multiplier = 2.5
-	controller.call("set_params", params)
+	controller.set_params(params)
 
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
@@ -133,11 +112,9 @@ func test_abduction_controller_computes_bignumber_formula_and_scientific_format(
 	var cow: TerrainEntityState = TerrainEntityState.new()
 	cow.reset(&"cow_01", cow_cfg, Vector2(960.0, 205.0), 820.0, 96.0, 1824.0, 1.0)
 	cow.cycle_state = TerrainEntityState.CycleState.ABDUCTING
-	controller.call("register_entity", cow)
+	controller.register_entity(cow)
 
-	var events_small: AbductionFrameEvents = _as_frame_events(
-		controller.call("step", 0.016, ufo_pos, beam, false)
-	)
+	var events_small: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
 	assert_eq(events_small.captured_events.size(), 1)
 	var cap_cow: Dictionary = events_small.captured_events[0]
 	var cow_reward: BigNumber = _as_big_number(cap_cow.get("reward", BigNumber.zero()))

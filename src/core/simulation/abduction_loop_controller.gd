@@ -23,11 +23,6 @@ func register_entity(entity: TerrainEntityState) -> void:
 		entities.append(entity)
 
 
-func clear_entities() -> void:
-	entities.clear()
-	manual_streak = 0
-
-
 func step(
 	dt: float,
 	_ufo_pos: Vector2,
