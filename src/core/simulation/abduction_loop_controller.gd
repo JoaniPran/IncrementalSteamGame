@@ -16,6 +16,7 @@ var polyphony: AbductionPolyphonyTracker = AbductionPolyphonyTracker.new()
 var manual_streak: int = 0
 
 var _blender_pitch_step: int = 0
+var _pending_unpause_release: bool = false
 
 
 func set_params(p_params: IncursionAbductionParams) -> void:
@@ -29,6 +30,7 @@ func register_entity(entity: TerrainEntityState) -> void:
 
 
 func stop_all_vocals() -> AbductionFrameEvents:
+	_pending_unpause_release = true
 	var events: AbductionFrameEvents = AbductionFrameEvents.new()
 	var stopped: Array[Dictionary] = polyphony.stop_all_vocals()
 	for entry: Dictionary in stopped:
@@ -47,8 +49,12 @@ func step(
 ) -> AbductionFrameEvents:
 	var events: AbductionFrameEvents = AbductionFrameEvents.new()
 	if is_paused or beam_state == null:
+		if is_paused:
+			_pending_unpause_release = true
 		return events
 
+	var release_after_pause: bool = _pending_unpause_release
+	_pending_unpause_release = false
 	var safe_dt: float = _sanitize_dt(dt)
 	polyphony.step_timers(safe_dt)
 	var hatch_origin: Vector2 = beam_state.hatch_world_origin
@@ -79,8 +85,9 @@ func step(
 					events.vocal_stopped.append(
 						{"entity_id": entity.entity_id, "slot_index": freed_on_beam_off}
 					)
-			entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
-			events.released_entity_ids.append(entity.entity_id)
+			if release_after_pause:
+				entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
+				events.released_entity_ids.append(entity.entity_id)
 			continue
 
 		var prev_pos: Vector2 = entity.position

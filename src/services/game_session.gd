@@ -24,6 +24,13 @@ signal entity_abducted_feedback(
 	gore_enabled: bool
 )
 signal blender_sfx_triggered(pitch_scale: float, size_multiplier: float)
+signal abduction_vocal_started(
+	entity_id: StringName,
+	species_category: int,
+	slot_index: int,
+	pitch_scale: float
+)
+signal abduction_vocal_stopped(entity_id: StringName, slot_index: int)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -354,6 +361,7 @@ func _emit_abduction_frame_events(prev_streak: int) -> void:
 				_variant_to_float(burst.get("pitch_scale", 1.0), 1.0),
 				_variant_to_float(burst.get("size_multiplier", 1.0), 1.0)
 			)
+		_emit_vocal_events(events)
 	var current_streak: int = _active_incursion.abduction_controller.manual_streak
 	if current_streak != prev_streak:
 		incursion_streak_changed.emit(current_streak)
@@ -381,6 +389,28 @@ func set_incursion_paused(paused: bool) -> void:
 		)
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
+	if _active_incursion.is_paused:
+		_emit_vocal_events(_active_incursion.get_last_abduction_events())
+
+
+func _emit_vocal_events(events: AbductionFrameEvents) -> void:
+	if events == null:
+		return
+	for started: Dictionary in events.vocal_started:
+		var ent_id_var: Variant = started.get("entity_id", &"")
+		var ent_id: StringName = ent_id_var if ent_id_var is StringName else &""
+		var cat_var: Variant = started.get("species_category", 0)
+		var cat: int = cat_var if cat_var is int else 0
+		var slot_var: Variant = started.get("slot_index", -1)
+		var slot_idx: int = slot_var if slot_var is int else -1
+		var pitch: float = _variant_to_float(started.get("pitch_scale", 1.0), 1.0)
+		abduction_vocal_started.emit(ent_id, cat, slot_idx, pitch)
+	for stopped: Dictionary in events.vocal_stopped:
+		var stop_id_var: Variant = stopped.get("entity_id", &"")
+		var stop_id: StringName = stop_id_var if stop_id_var is StringName else &""
+		var stop_slot_var: Variant = stopped.get("slot_index", -1)
+		var stop_slot: int = stop_slot_var if stop_slot_var is int else -1
+		abduction_vocal_stopped.emit(stop_id, stop_slot)
 
 
 func set_tractor_beam_auto_fire(enabled: bool) -> void:
