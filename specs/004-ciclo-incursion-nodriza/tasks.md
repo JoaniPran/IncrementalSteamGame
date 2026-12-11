@@ -189,7 +189,7 @@
 
 **Purpose**: Gate final de calidad, cobertura, formato, `.uid` y validación del quickstart.
 
-- [ ] T143 Ejecutar la suite GUT completa headless (`tests/unit` + `tests/integration`) y `tests/tools/verify_core_coverage.gd`, corrigiendo cualquier método público de `src/core/` sin cobertura hasta obtener `100.00 %`
+- [x] T143 Ejecutar la suite GUT completa headless (`tests/unit` + `tests/integration`) y `tests/tools/verify_core_coverage.gd`, corrigiendo cualquier método público de `src/core/` sin cobertura hasta obtener `100.00 %`
 - [ ] T144 [P] Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` corrigiendo advertencias, líneas largas y orden de definiciones sin alterar comportamiento
 - [ ] T145 [P] Auditar el emparejamiento `.uid` de todos los `.gd`/`.tscn`/`.tres` nuevos o modificados: cada `.gd` con su sidecar `.gd.uid` y cada `.tscn`/`.tres` con su atributo `uid` embebido real (generado por Godot 4.4.1 al guardar desde el editor; prohibido crearlos a mano sin `uid`); corregir cualquier archivo sin `uid` y confirmar que `schema_version = 2` permanece sin migración (`data-model.md` §3), usando `git ls-files` y revisión de `src/`
 - [ ] T146 [P] Validar los escenarios de `specs/004-ciclo-incursion-nodriza/quickstart.md`, incluido el guardado real en `user://saves/`, y auditar el historial de la rama `004-ciclo-incursion-nodriza`: commits atómicos 1:1, sin sub-ramas por US y sin cambios accidentales en `project.godot`/`Main.tscn`
