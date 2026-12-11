@@ -179,7 +179,7 @@
 
 ### 4. Tests de integración GUT
 
-- [ ] T142 [US4] Crear `tests/integration/test_metabolism_liquidation_purchase_cycle.gd` (junto a su `.uid`) con `CycleHarness` y el ciclo completo solicitado: incursión → Antimateria `0 %` → liquidación → guardado atómico en `user://test_saves_*` → compra de `metabolism` → segundo guardado atómico → nueva incursión con factor `×2` → recompensa orgánica positiva exacta sin truncar → Chatarra inorgánica intacta → recarga del `save.json` con `schema_version = 2` y niveles persistidos (depende de T101, T102, T141; cita `data-model.md` §3 para `GameState.apply_incursion_liquidation`, `GameState.apply_upgrade_purchase`, `SaveStore.write_cycle_update` y `schema_version`)
+- [x] T142 [US4] Crear `tests/integration/test_metabolism_liquidation_purchase_cycle.gd` (junto a su `.uid`) con `CycleHarness` y el ciclo completo solicitado: incursión → Antimateria `0 %` → liquidación → guardado atómico en `user://test_saves_*` → compra de `metabolism` → segundo guardado atómico → nueva incursión con factor `×2` → recompensa orgánica positiva exacta sin truncar → Chatarra inorgánica intacta → recarga del `save.json` con `schema_version = 2` y niveles persistidos (depende de T101, T102, T141; cita `data-model.md` §3 para `GameState.apply_incursion_liquidation`, `GameState.apply_upgrade_purchase`, `SaveStore.write_cycle_update` y `schema_version`)
 
 **Checkpoint**: US4 completa y el ciclo Incursión → Liquidación → Guardado → Compra queda verificado end-to-end.
 
