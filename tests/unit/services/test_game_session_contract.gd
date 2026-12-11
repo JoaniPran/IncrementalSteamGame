@@ -1024,3 +1024,180 @@ func test_us2_retreat_signals_auto_liquidation_and_incursion_end_on_antimatter_d
 
 	remove_child(session)
 	session.free()
+
+
+func _read_saved_payload() -> Dictionary:
+	var save_path: String = SaveStore.DEFAULT_SAVE_DIR.path_join("save.json")
+	if not FileAccess.file_exists(save_path):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if not (parsed is Dictionary):
+		return {}
+	var root: Dictionary = parsed
+	var payload: Variant = root.get("payload", {})
+	return payload if payload is Dictionary else {}
+
+
+func test_us3_catalog_includes_suction_force_and_exact_balance_purchase_is_atomic() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var ids: Array[StringName] = []
+	for def: UpgradeDefinition in session.get_upgrade_definitions():
+		ids.append(def.id)
+	assert_true(
+		ids.has(&"suction_force"), "Upgrade catalog must include suction_force for US3"
+	)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var definition: UpgradeDefinition = null
+	for def: UpgradeDefinition in session.get_upgrade_definitions():
+		if def.id == &"suction_force":
+			definition = def
+	assert_not_null(definition)
+	if definition == null:
+		remove_child(session)
+		session.free()
+		return
+	var cost: BigNumber = UpgradeCalculator.calculate_cost(definition, 0)
+	# Fund the account with exactly the first upgrade cost (10).
+	assert_true(
+		_variant_is_true(session.call("complete_incursion", cost, BigNumber.zero(), null, false))
+	)
+
+	watch_signals(session)
+	assert_true(
+		_variant_is_true(session.call("purchase_upgrade", &"suction_force")),
+		"Purchase must succeed with a balance exactly equal to the cost"
+	)
+	assert_signal_emitted_with_parameters(session, "upgrade_purchased", [&"suction_force", 1])
+	assert_signal_emitted(session, "save_completed")
+	assert_eq(session.get_game_state().get_upgrade_level(&"suction_force"), 1)
+	assert_true(
+		session.get_game_state().biomass.eq(BigNumber.zero()),
+		"Exact-cost purchase must leave a zero balance"
+	)
+
+	var payload: Dictionary = _read_saved_payload()
+	assert_eq(int(payload.get("last_saved_utc", -1)), 1796683200)
+	var levels: Variant = payload.get("upgrade_levels", {})
+	assert_true(levels is Dictionary)
+	if levels is Dictionary:
+		var levels_dict: Dictionary = levels
+		assert_eq(int(levels_dict.get("suction_force", -1)), 1)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us3_invalid_purchases_by_funds_and_max_level_leave_state_untouched() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+
+	watch_signals(session)
+	assert_false(
+		_variant_is_true(session.call("purchase_upgrade", &"suction_force")),
+		"Purchase must fail with insufficient biomass"
+	)
+	assert_signal_not_emitted(session, "upgrade_purchased")
+	assert_eq(session.get_game_state().get_upgrade_level(&"suction_force"), 0)
+
+	# Fund generously so the max-level boundary is the only blocker.
+	assert_true(
+		_variant_is_true(
+			session.call(
+				"complete_incursion", BigNumber.try_parse(1.0, 12), BigNumber.zero(), null, false
+			)
+		)
+	)
+	for _i: int in range(10):
+		assert_true(_variant_is_true(session.call("purchase_upgrade", &"suction_force")))
+	assert_eq(session.get_game_state().get_upgrade_level(&"suction_force"), 10)
+	var biomass_before: BigNumber = session.get_game_state().biomass
+	assert_signal_emit_count(session, "upgrade_purchased", 10)
+
+	assert_false(
+		_variant_is_true(session.call("purchase_upgrade", &"suction_force")),
+		"Purchase must fail at max level"
+	)
+	assert_signal_emit_count(session, "upgrade_purchased", 10)
+	assert_eq(session.get_game_state().get_upgrade_level(&"suction_force"), 10)
+	assert_true(
+		session.get_game_state().biomass.eq(biomass_before),
+		"Failed max-level purchase must not mutate the balance"
+	)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us3_incursion_snapshot_applies_resolved_suction_params() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+
+	var base_incursion: IncursionSession = session.get_active_incursion()
+	assert_not_null(base_incursion)
+	if base_incursion == null:
+		remove_child(session)
+		session.free()
+		return
+	assert_almost_eq(
+		base_incursion.abduction_controller.params.suction_power,
+		IncursionAbductionParams.BASE_SUCTION_POWER,
+		1e-5,
+		"Level 0 snapshot must keep base suction power"
+	)
+	assert_almost_eq(
+		base_incursion.abduction_controller.params.max_weight_capacity,
+		IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY,
+		1e-5
+	)
+
+	var definition: UpgradeDefinition = null
+	for def: UpgradeDefinition in session.get_upgrade_definitions():
+		if def.id == &"suction_force":
+			definition = def
+	assert_not_null(definition)
+	if definition == null:
+		remove_child(session)
+		session.free()
+		return
+	var cost: BigNumber = UpgradeCalculator.calculate_cost(definition, 0)
+	assert_true(
+		_variant_is_true(session.call("complete_incursion", cost, BigNumber.zero(), null, false))
+	)
+	assert_true(_variant_is_true(session.call("purchase_upgrade", &"suction_force")))
+	assert_true(_variant_is_true(session.call("start_incursion")))
+
+	var incursion: IncursionSession = session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		remove_child(session)
+		session.free()
+		return
+	assert_almost_eq(
+		incursion.abduction_controller.params.suction_power,
+		IncursionAbductionParams.BASE_SUCTION_POWER * 1.25,
+		1e-5,
+		"Level 1 snapshot must scale suction power by 1.25"
+	)
+	assert_almost_eq(
+		incursion.abduction_controller.params.max_weight_capacity,
+		IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY * 1.25,
+		1e-5,
+		"Level 1 snapshot must scale weight capacity by 1.25"
+	)
+
+	remove_child(session)
+	session.free()
