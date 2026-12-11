@@ -167,7 +167,7 @@
 
 ### 2. Lógica pura y determinista en `src/core/` (Green)
 
-- [ ] T138 [US4] Extender `src/core/economy/mothership_upgrade_effects.gd` (junto a su `.uid`) con `MothershipUpgradeEffects.metabolism_factor(level) -> int` (`maxi(level, 0) + 1`) y actualizar `MothershipUpgradeEffects.resolve_params(...)` para fijar `IncursionAbductionParams.metabolism_multiplier`, sin división ni truncamiento, según `data-model.md` §1.3 (depende de T135)
+- [x] T138 [US4] Extender `src/core/economy/mothership_upgrade_effects.gd` (junto a su `.uid`) con `MothershipUpgradeEffects.metabolism_factor(level) -> int` (`maxi(level, 0) + 1`) y actualizar `MothershipUpgradeEffects.resolve_params(...)` para fijar `IncursionAbductionParams.metabolism_multiplier`, sin división ni truncamiento, según `data-model.md` §1.3 (depende de T135)
 
 **Checkpoint**: Fórmulas de Metabolismo y no truncamiento cubiertas en dominio puro.
 
