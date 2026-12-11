@@ -1,6 +1,6 @@
 extends Control
 
-const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force"]
+const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force", &"metabolism"]
 
 @onready var _biomass_value_label: Label = %BiomassValueLabel
 @onready var _scrap_value_label: Label = %ScrapValueLabel

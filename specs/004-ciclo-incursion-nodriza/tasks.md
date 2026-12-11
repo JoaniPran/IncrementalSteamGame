@@ -175,7 +175,7 @@
 
 - [x] T139 [US4] Extender `tests/unit/services/test_game_session_contract.gd` (junto a su `.uid`) con tests Red de catálogo con `metabolism`, compra válida/inválida, guardado atómico y snapshot con `metabolism_multiplier = 2.0` en interno `1` aplicado al iniciar incursión
 - [x] T140 [US4] Actualizar `src/services/game_session.gd` (junto a su `.uid`) para añadir `metabolism.tres` a `UPGRADE_RESOURCE_PATHS` y persistir las claves `upgrade_levels[&"suction_force"]`/`upgrade_levels[&"metabolism"]` dentro del esquema v2 (`data-model.md` §3), reutilizando `purchase_upgrade(...)` y el snapshot genérico ya existente (depende de T138, T139)
-- [ ] T141 [US4] Actualizar `src/ui/mothership/mothership.gd` (junto a su `.uid`) para añadir `&"metabolism"` a `ACTIVE_UPGRADE_IDS`, de modo que la tarjeta de Metabolismo aparezca filtrada junto a Fuerza de Succión con nivel display `+1`, coste formateado y estado deshabilitado por saldo/nivel máximo (depende de T140)
+- [x] T141 [US4] Actualizar `src/ui/mothership/mothership.gd` (junto a su `.uid`) para añadir `&"metabolism"` a `ACTIVE_UPGRADE_IDS`, de modo que la tarjeta de Metabolismo aparezca filtrada junto a Fuerza de Succión con nivel display `+1`, coste formateado y estado deshabilitado por saldo/nivel máximo (depende de T140)
 
 ### 4. Tests de integración GUT
 
