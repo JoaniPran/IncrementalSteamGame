@@ -72,7 +72,7 @@
 
 - [x] T108 [US1] Extender `tests/unit/services/test_game_session_contract.gd` (junto a su `.uid`) con tests Red de `incursion_antimatter_changed(remaining_seconds, max_seconds, percent)`, `incursion_fuel_critical_changed(is_critical)`, `get_tracked_antimatter_seconds()` respaldado por la reserva y emisión en `start_incursion`/`_process`/`set_incursion_paused` según `contracts/incursion-cycle-mothership-contract.md` §1
 - [x] T109 [US1] Consolidar la Antimateria en `src/services/game_session.gd` (junto a su `.uid`): eliminar `_antimatter_seconds`/`_antimatter_max_seconds`, usar `_active_incursion.antimatter`, emitir las dos señales nuevas y mantener `get_tracked_antimatter_seconds()` como alias de la reserva (depende de T107, T108)
-- [ ] T110 [P] [US1] Añadir a `src/ui/incursion/IncursionHud.tscn` (guardado desde el editor para incluir su `uid` real embebido) los nodos `%AntimatterBar: ProgressBar` (`max_value = 100.0`, `value = 100.0`) y `%FuelCriticalLabel: Label` (`visible = false`) bajo `%TopHudHBox`
+- [x] T110 [P] [US1] Añadir a `src/ui/incursion/IncursionHud.tscn` (guardado desde el editor para incluir su `uid` real embebido) los nodos `%AntimatterBar: ProgressBar` (`max_value = 100.0`, `value = 100.0`) y `%FuelCriticalLabel: Label` (`visible = false`) bajo `%TopHudHBox`
 - [ ] T111 [US1] Actualizar `src/ui/incursion/incursion_hud.gd` (junto a su `.uid`) con `@onready` tipados de `%AntimatterBar`/`%FuelCriticalLabel`, sincronización de `AntimatterReserve.percent_100()` e `is_critical()` y conexión/desconexión de `incursion_antimatter_changed`/`incursion_fuel_critical_changed` (depende de T109, T110)
 
 ### 4. Tests de integración GUT
