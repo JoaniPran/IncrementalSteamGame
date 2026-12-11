@@ -77,7 +77,7 @@
 
 ### 4. Tests de integración GUT
 
-- [ ] T112 [US1] Crear `tests/integration/test_antimatter_timer_cycle.gd` (junto a su `.uid`) usando `CycleHarness`: barra al `100 %`, descenso `30 FPS` vs `144 FPS` con spike `0.25 s`, congelación exacta en Pausa, suelo `0`, `0` negativos y señales de crítico emitidas al cruzar `25 %` (depende de T101, T102, T111)
+- [x] T112 [US1] Crear `tests/integration/test_antimatter_timer_cycle.gd` (junto a su `.uid`) usando `CycleHarness`: barra al `100 %`, descenso `30 FPS` vs `144 FPS` con spike `0.25 s`, congelación exacta en Pausa, suelo `0`, `0` negativos y señales de crítico emitidas al cruzar `25 %` (depende de T101, T102, T111)
 
 **Checkpoint**: US1 funcional y verificable de forma independiente (temporizador + HUD + señales).
 
