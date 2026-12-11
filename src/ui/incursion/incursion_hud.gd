@@ -4,6 +4,8 @@ const DEFAULT_ZONE_TEXT: String = "Zona 1: Micro / Jardín (1x)"
 
 @onready var _zone_label: Label = %ZoneLabel
 @onready var _antimatter_label: Label = %AntimatterLabel
+@onready var _antimatter_bar: ProgressBar = %AntimatterBar
+@onready var _fuel_critical_label: Label = %FuelCriticalLabel
 @onready var _integrity_label: Label = %IntegrityLabel
 @onready var _biomass_label: Label = %BiomassLabel
 @onready var _streak_label: Label = %StreakLabel
@@ -28,17 +30,21 @@ func _process(_delta: float) -> void:
 func sync_from_session(incursion: IncursionSession) -> void:
 	if incursion == null:
 		_antimatter_label.text = "Antimateria: 20.0 s"
+		_antimatter_bar.value = 0.0
+		_fuel_critical_label.visible = false
 		_integrity_label.text = "Integridad: 100%"
 		return
 	_antimatter_label.text = "Antimateria: %.1f s" % _antimatter_seconds(incursion)
+	_antimatter_bar.value = clampf(incursion.antimatter.percent_100(), 0.0, 100.0)
+	_fuel_critical_label.visible = incursion.antimatter.is_critical()
+	_integrity_label.text = (
+		"Integridad: %d%%" % int(roundf(clampf(incursion.ufo_integrity_percent, 0.0, 100.0)))
+	)
 
 
 func _antimatter_seconds(incursion: IncursionSession) -> float:
 	var remaining: BigNumber = incursion.antimatter.remaining_seconds
 	return maxf(remaining.mantissa() * pow(10.0, float(remaining.exponent())), 0.0)
-	_integrity_label.text = (
-		"Integridad: %d%%" % int(roundf(clampf(incursion.ufo_integrity_percent, 0.0, 100.0)))
-	)
 
 
 func _connect_session_signals() -> void:
@@ -60,6 +66,20 @@ func _connect_session_signals() -> void:
 			_on_incursion_pause_changed
 		)
 		assert(err_pause == OK)
+	if not GameSession.incursion_antimatter_changed.is_connected(
+		_on_incursion_antimatter_changed
+	):
+		var err_am: Error = GameSession.incursion_antimatter_changed.connect(
+			_on_incursion_antimatter_changed
+		)
+		assert(err_am == OK)
+	if not GameSession.incursion_fuel_critical_changed.is_connected(
+		_on_incursion_fuel_critical_changed
+	):
+		var err_crit: Error = GameSession.incursion_fuel_critical_changed.connect(
+			_on_incursion_fuel_critical_changed
+		)
+		assert(err_crit == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -71,6 +91,16 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_streak_changed.disconnect(_on_incursion_streak_changed)
 	if GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
 		GameSession.incursion_pause_changed.disconnect(_on_incursion_pause_changed)
+	if GameSession.incursion_antimatter_changed.is_connected(
+		_on_incursion_antimatter_changed
+	):
+		GameSession.incursion_antimatter_changed.disconnect(_on_incursion_antimatter_changed)
+	if GameSession.incursion_fuel_critical_changed.is_connected(
+		_on_incursion_fuel_critical_changed
+	):
+		GameSession.incursion_fuel_critical_changed.disconnect(
+			_on_incursion_fuel_critical_changed
+		)
 
 
 func _on_incursion_started(session: IncursionSession) -> void:
@@ -89,6 +119,17 @@ func _on_incursion_streak_changed(manual_streak: int) -> void:
 
 func _on_incursion_pause_changed(_is_paused: bool) -> void:
 	sync_from_session(GameSession.get_active_incursion())
+
+
+func _on_incursion_antimatter_changed(
+	remaining_seconds: float, _max_seconds: float, percent: float
+) -> void:
+	_antimatter_label.text = "Antimateria: %.1f s" % maxf(remaining_seconds, 0.0)
+	_antimatter_bar.value = clampf(percent * 100.0, 0.0, 100.0)
+
+
+func _on_incursion_fuel_critical_changed(is_critical: bool) -> void:
+	_fuel_critical_label.visible = is_critical
 
 
 func _update_biomass(formatted_display: String) -> void:
