@@ -96,7 +96,7 @@
 
 ### 2. Lógica pura y determinista en `src/core/` (Green)
 
-- [ ] T115 [US2] Extender `src/core/simulation/incursion_session.gd` (junto a su `.uid`) con `FinishReason`, `finish_reason`, `is_retreating`, `is_invulnerable`, `retreat_progress` y `RETREAT_DURATION_SECONDS`, implementando `finish(reason)` y `step_retreat(delta)` según `data-model.md` §1.2, incluidos `duplicate_state()` y `delta` `NaN`/`INF`/negativo saneado (depende de T113)
+- [x] T115 [US2] Extender `src/core/simulation/incursion_session.gd` (junto a su `.uid`) con `FinishReason`, `finish_reason`, `is_retreating`, `is_invulnerable`, `retreat_progress` y `RETREAT_DURATION_SECONDS`, implementando `finish(reason)` y `step_retreat(delta)` según `data-model.md` §1.2, incluidos `duplicate_state()` y `delta` `NaN`/`INF`/negativo saneado (depende de T113)
 - [ ] T116 [US2] Ajustar `src/core/simulation/incursion_session.gd` (junto a su `.uid`) para que tras `finish(...)` `step_frame(...)` mantenga el rayo `force_off`, delegue en `AbductionLoopController` la transición `ABDUCTING → FREE_FALL` y devuelva los ids liberados sin acreditar `pending_biomass`/`pending_scrap` (`data-model.md` §1.2; depende de T115)
 
 **Checkpoint**: Cierre de ronda y retirada deterministas en dominio puro, con liberación por gravedad cubierta.

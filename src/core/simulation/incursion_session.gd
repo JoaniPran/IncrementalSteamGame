@@ -1,11 +1,14 @@
 class_name IncursionSession
 extends RefCounted
 
+enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0 }
+
 const ZONE_1_ID: StringName = &"zone_1_micro_garden"
 const ZONE_1_FRAMING_SCALE: float = 1.0
 const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 20.0
 const ZONE_1_UFO_INTEGRITY_PERCENT: float = 100.0
 const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
+const RETREAT_DURATION_SECONDS: float = 1.5
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE
@@ -17,6 +20,10 @@ var pending_biomass: BigNumber = null
 var pending_scrap: BigNumber = null
 var is_finished: bool = false
 var is_paused: bool = false
+var finish_reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA
+var is_retreating: bool = false
+var is_invulnerable: bool = false
+var retreat_progress: float = 0.0
 var airspace_bounds: SafeAirspaceBounds = null
 var flight_state: UfoFlightState = null
 var beam_state: TractorBeamState = null
@@ -69,7 +76,7 @@ func apply_antimatter_tick(dt: float) -> void:
 	@warning_ignore("return_value_discarded")
 	antimatter.apply_drain(dt)
 	if antimatter.is_depleted():
-		finish()
+		finish(FinishReason.AGOTAMIENTO_ANTIMATERIA)
 
 
 func set_ufo_integrity(percent: float) -> void:
@@ -168,13 +175,24 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 		pending_scrap = pending_scrap.add(scrap_delta)
 
 
-func finish() -> void:
+func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void:
 	is_finished = true
+	finish_reason = reason
+	is_retreating = true
+	is_invulnerable = true
 	flight_state.velocity = Vector2.ZERO
 	@warning_ignore("return_value_discarded")
 	beam_state.force_off()
 	tractor_beam_active = false
 	last_abduction_events = abduction_controller.stop_all_vocals()
+
+
+func step_retreat(delta: float) -> void:
+	if not is_retreating or delta <= 0.0 or is_nan(delta) or is_inf(delta):
+		return
+	retreat_progress = clampf(
+		retreat_progress + (delta / RETREAT_DURATION_SECONDS), 0.0, 1.0
+	)
 
 
 func duplicate_state() -> IncursionSession:
@@ -189,6 +207,10 @@ func duplicate_state() -> IncursionSession:
 	copy.pending_scrap = pending_scrap.add(BigNumber.zero())
 	copy.is_finished = is_finished
 	copy.is_paused = is_paused
+	copy.finish_reason = finish_reason
+	copy.is_retreating = is_retreating
+	copy.is_invulnerable = is_invulnerable
+	copy.retreat_progress = retreat_progress
 	return copy
 
 
