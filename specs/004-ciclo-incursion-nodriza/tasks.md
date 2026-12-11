@@ -131,7 +131,7 @@
 
 ### 2. Lógica pura y determinista en `src/core/` (Green)
 
-- [ ] T126 [US3] Añadir a `src/core/simulation/incursion_abduction_params.gd` (junto a su `.uid`) las constantes `IncursionAbductionParams.BASE_SUCTION_POWER = 320.0` y `IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY = 1.0` según `data-model.md` §1.4, conservando `sanitize()` para `IncursionAbductionParams.suction_power` e `IncursionAbductionParams.max_weight_capacity` (depende de T124)
+- [x] T126 [US3] Añadir a `src/core/simulation/incursion_abduction_params.gd` (junto a su `.uid`) las constantes `IncursionAbductionParams.BASE_SUCTION_POWER = 320.0` y `IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY = 1.0` según `data-model.md` §1.4, conservando `sanitize()` para `IncursionAbductionParams.suction_power` e `IncursionAbductionParams.max_weight_capacity` (depende de T124)
 - [ ] T127 [US3] Implementar `MothershipUpgradeEffects` (`RefCounted` puro/estático) en `src/core/economy/mothership_upgrade_effects.gd` (junto a su `.uid`) con `MothershipUpgradeEffects.suction_velocity_factor(level)`, `MothershipUpgradeEffects.weight_capacity_factor(level)` y `MothershipUpgradeEffects.resolve_params(base, suction_level, metabolism_level)` aplicando solo el factor de succión y preservando el `metabolism_multiplier` base como contrato neutro (depende de T126)
 
 **Checkpoint**: Fórmulas de Fuerza de Succión y snapshot de parámetros en verde y 100 % cubiertas.

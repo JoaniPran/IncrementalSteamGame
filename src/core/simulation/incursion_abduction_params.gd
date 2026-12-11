@@ -1,10 +1,13 @@
 class_name IncursionAbductionParams
 extends RefCounted
 
-var suction_power: float = 320.0
+const BASE_SUCTION_POWER: float = 320.0
+const BASE_MAX_WEIGHT_CAPACITY: float = 1.0
+
+var suction_power: float = BASE_SUCTION_POWER
 var min_suction_effectiveness: float = 0.20
 var metabolism_multiplier: float = 1.0
-var max_weight_capacity: float = 1.0
+var max_weight_capacity: float = BASE_MAX_WEIGHT_CAPACITY
 var centering_stiffness: float = 8.0
 var gravity_accel: float = 980.0
 var hatch_capture_radius: float = 28.0
