@@ -14,10 +14,6 @@ config/name="IncrementalSteamGame"
 run/main_scene="res://scenes/main/Main.tscn"
 config/features=PackedStringArray("4.4", "Forward Plus")
 
-[audio]
-
-buses/default_bus_layout="res://default_bus_layout.tres"
-
 [autoload]
 
 PlatformService="*res://src/services/platform_service.gd"
@@ -25,6 +21,7 @@ GameSession="*res://src/services/game_session.gd"
 
 [debug]
 
+gdscript/warnings/unused_signal=2
 gdscript/warnings/untyped_declaration=2
 gdscript/warnings/inferred_declaration=2
 gdscript/warnings/unsafe_property_access=2
@@ -32,14 +29,12 @@ gdscript/warnings/unsafe_method_access=2
 gdscript/warnings/unsafe_cast=2
 gdscript/warnings/unsafe_call_argument=2
 gdscript/warnings/return_value_discarded=2
-gdscript/warnings/unused_signal=2
 
 [display]
 
 window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
 
 [editor_plugins]
 
