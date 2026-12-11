@@ -140,7 +140,7 @@
 
 - [x] T128 [US3] Extender `tests/unit/services/test_game_session_contract.gd` (junto a su `.uid`) con tests Red de catálogo con `suction_force`, compra válida (saldo exacto), compra inválida por saldo/nivel máximo sin mutación, guardado atómico y snapshot `MothershipUpgradeEffects.resolve_params(...)` aplicado en `start_incursion()`/`start_new_game()` según `data-model.md` §1.3 y `contracts/incursion-cycle-mothership-contract.md` §1.2
 - [x] T129 [US3] Actualizar `src/services/game_session.gd` (junto a su `.uid`) para añadir `suction_force.tres` a `UPGRADE_RESOURCE_PATHS` y resolver el snapshot de niveles (`suction_force`) vía `MothershipUpgradeEffects.resolve_params(...)` al crear la incursión, sin re-leer niveles por frame (depende de T127, T128)
-- [ ] T130 [US3] Añadir a `src/ui/mothership/Mothership.tscn` (guardado desde el editor para incluir su `uid` real embebido) el nodo `%NoActiveUpgradesLabel: Label` (`visible = false`) antes de `%UpgradesContainer` para el estado de catálogo filtrado vacío
+- [x] T130 [US3] Añadir a `src/ui/mothership/Mothership.tscn` (guardado desde el editor para incluir su `uid` real embebido) el nodo `%NoActiveUpgradesLabel: Label` (`visible = false`) antes de `%UpgradesContainer` para el estado de catálogo filtrado vacío
 - [ ] T131 [US3] Actualizar `src/ui/mothership/mothership.gd` (junto a su `.uid`) para filtrar las tarjetas por `ACTIVE_UPGRADE_IDS` (inicialmente `[&"suction_force"]`), mostrar `Nivel = get_upgrade_level(id) + 1` (display 1-based), coste siguiente con `BigNumber.format_display()` y botón deshabilitado si `UpgradeCalculator.is_max_level(...)` o `!UpgradeCalculator.can_afford(...)`, alternando `%NoActiveUpgradesLabel` (depende de T129, T130)
 
 ### 4. Tests de integración GUT
