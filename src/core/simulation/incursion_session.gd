@@ -143,16 +143,26 @@ func step_frame(
 	last_abduction_events = abduction_controller.step(
 		safe_dt, flight_state.position, beam_state, is_paused
 	)
-	if not is_finished:
-		for captured: Dictionary in last_abduction_events.captured_events:
-			var raw_reward: Variant = captured.get("reward", null)
-			if raw_reward is BigNumber:
-				var reward: BigNumber = raw_reward
-				add_pending_loot(reward, null)
-	for rel_id: StringName in last_abduction_events.released_entity_ids:
+	if is_finished:
+		# After finish(), only the controller-driven ABDUCTING -> FREE_FALL release
+		# matters: the beam stays force_off and no loot may be credited.
+		_append_released_ids(released, last_abduction_events.released_entity_ids)
+		return released
+	for captured: Dictionary in last_abduction_events.captured_events:
+		var raw_reward: Variant = captured.get("reward", null)
+		if raw_reward is BigNumber:
+			var reward: BigNumber = raw_reward
+			add_pending_loot(reward, null)
+	_append_released_ids(released, last_abduction_events.released_entity_ids)
+	return released
+
+
+func _append_released_ids(
+	released: Array[StringName], entity_ids: Array[StringName]
+) -> void:
+	for rel_id: StringName in entity_ids:
 		if not released.has(rel_id):
 			released.append(rel_id)
-	return released
 
 
 func get_last_abduction_events() -> AbductionFrameEvents:
