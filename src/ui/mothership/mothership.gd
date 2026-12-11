@@ -1,8 +1,11 @@
 extends Control
 
+const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force"]
+
 @onready var _biomass_value_label: Label = %BiomassValueLabel
 @onready var _scrap_value_label: Label = %ScrapValueLabel
 @onready var _chromosomes_value_label: Label = %ChromosomesValueLabel
+@onready var _no_active_upgrades_label: Label = %NoActiveUpgradesLabel
 @onready var _upgrades_container: VBoxContainer = %UpgradesContainer
 @onready var _launch_incursion_button: Button = %LaunchIncursionButton
 @onready var _prestige_button: Button = %PrestigeButton
@@ -62,27 +65,41 @@ func _rebuild_upgrade_cards(state: GameState) -> void:
 		child.queue_free()
 
 	var definitions: Array[UpgradeDefinition] = GameSession.get_upgrade_definitions()
+	var active_count: int = 0
 	for def: UpgradeDefinition in definitions:
+		if not ACTIVE_UPGRADE_IDS.has(def.id):
+			continue
+		active_count += 1
+
 		var row: HBoxContainer = HBoxContainer.new()
 		row.add_theme_constant_override("separation", 16)
 
 		var level: int = state.get_upgrade_level(def.id) if state != null else 0
+		var next_cost: BigNumber = UpgradeCalculator.calculate_cost(def, level)
+		var cost_text: String = next_cost.format_display()
 		var info_label: Label = Label.new()
 		info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		info_label.text = (
-			"%s (Nv. %d/%d) — %s" % [def.display_name, level, def.max_level, def.description]
+			"%s (Nivel %d/%d) — Coste: %s — %s"
+			% [def.display_name, level + 1, def.max_level, cost_text, def.description]
 		)
 		row.add_child(info_label)
 
 		var buy_button: Button = Button.new()
 		buy_button.text = "Comprar"
-		buy_button.disabled = state == null
+		buy_button.disabled = (
+			state == null
+			or UpgradeCalculator.is_max_level(def, level)
+			or not UpgradeCalculator.can_afford(state, def)
+		)
 		var upgrade_id: StringName = def.id
 		if buy_button.pressed.connect(func() -> void: _on_buy_upgrade_pressed(upgrade_id)) != OK:
 			push_warning("Could not connect upgrade button for %s" % String(upgrade_id))
 		row.add_child(buy_button)
 
 		_upgrades_container.add_child(row)
+
+	_no_active_upgrades_label.visible = active_count == 0
 
 
 func _refresh_settings(settings: SettingsState) -> void:
