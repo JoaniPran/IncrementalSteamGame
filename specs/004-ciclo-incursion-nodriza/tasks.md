@@ -40,7 +40,7 @@
 **⚠️ CRITICAL**: Ninguna tarea de integración puede ejecutarse hasta completar T100–T103. Las tareas unitarias de `src/core/` pueden comenzar tras T099.
 
 - [x] T100 [P] Crear el helper GUT `tests/integration/helpers/save_sandbox.gd` (junto a su `.uid`) que gestione un directorio temporal `user://test_saves_<usec>`, exponga `make_store() -> SaveStore`, `get_dir() -> String` y `cleanup() -> void` para validar el guardado atómico sin tocar `user://saves/`
-- [ ] T101 Crear el helper GUT `tests/integration/helpers/cycle_harness.gd` (junto a su `.uid`) que componga `SaveSandbox` + `SettingsStore` temporal + `ClockProvider.MockClockProvider` + una instancia de `GameSession` (`preload("res://src/services/game_session.gd")`), con `attach(parent: Node) -> GameSession` para insertarla en el árbol GUT, `advance(frames: int, delta: float) -> void` y `cleanup() -> void` (depende de T100)
+- [x] T101 Crear el helper GUT `tests/integration/helpers/cycle_harness.gd` (junto a su `.uid`) que componga `SaveSandbox` + `SettingsStore` temporal + `ClockProvider.MockClockProvider` + una instancia de `GameSession` (`preload("res://src/services/game_session.gd")`), con `attach(parent: Node) -> GameSession` para insertarla en el árbol GUT, `advance(frames: int, delta: float) -> void` y `cleanup() -> void` (depende de T100)
 - [x] T102 [P] Añadir `res://tests/integration` a `dirs` en `.gutconfig.json` manteniendo `include_subdirs: true`, `prefix: "test_"` y `should_exit: true`
 - [ ] T103 [P] Actualizar el comando de suite GUT en `specs/004-ciclo-incursion-nodriza/quickstart.md` para incluir `tests/integration` además de `tests/unit`
 
