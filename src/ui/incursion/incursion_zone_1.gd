@@ -43,6 +43,7 @@ const IMPULSE_SCALE_LARGE: float = 1.15
 const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
 const POPUP_RISE_PX: float = 48.0
 const POPUP_DURATION_SEC: float = 0.65
+const RETREAT_OFFSCREEN_Y: float = -320.0
 
 var _entity_nodes: Dictionary = {}
 var _blender_players: Array[AudioStreamPlayer] = []
@@ -52,6 +53,7 @@ var _blender_cursor: int = 0
 var _impulse_tween: Tween = null
 var _beam_overloaded: bool = false
 var _overload_pulse_phase: float = 0.0
+var _retreating: bool = false
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _ufo_node: Node2D = %UfoNode
@@ -83,6 +85,9 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	if _retreating:
+		_sync_from_session()
+		return
 	var mouse_world_pos: Vector2 = get_global_mouse_position()
 	var keyboard_dir: Vector2 = Input.get_vector(
 		&"move_left", &"move_right", &"move_up", &"move_down"
@@ -121,6 +126,11 @@ func _connect_session_signals() -> void:
 			_on_tractor_beam_overload_changed
 		)
 		assert(err_ov == OK)
+	if not GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
+		var err_ret: Error = GameSession.incursion_retreat_started.connect(
+			_on_incursion_retreat_started
+		)
+		assert(err_ret == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -136,10 +146,28 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_pause_changed.disconnect(_on_incursion_pause_changed)
 	if GameSession.tractor_beam_overload_changed.is_connected(_on_tractor_beam_overload_changed):
 		GameSession.tractor_beam_overload_changed.disconnect(_on_tractor_beam_overload_changed)
+	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
+		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
 	_beam_overloaded = is_overloaded
+
+
+func _on_incursion_retreat_started(_reason: int) -> void:
+	_retreating = true
+	_beam_overloaded = false
+	_tractor_beam.visible = false
+	_beam_ground_ring.visible = false
+	if _tractor_beam_sfx.playing:
+		_tractor_beam_sfx.stop()
+	for player: AudioStreamPlayer in _panic_voice_players:
+		if player.playing:
+			player.stop()
+	if _impulse_tween != null and _impulse_tween.is_valid():
+		_impulse_tween.kill()
+		_impulse_tween = null
+	_ufo_node.scale = Vector2.ONE
 
 
 func _setup_audio_pool() -> void:
@@ -177,7 +205,14 @@ func _sync_from_session() -> void:
 	var scale_val: float = maxf(incursion.framing_scale, 0.1)
 	_zone_camera.zoom = Vector2(scale_val, scale_val)
 	if incursion.flight_state != null:
-		_ufo_node.position = incursion.flight_state.position
+		var flight_position: Vector2 = incursion.flight_state.position
+		if incursion.is_retreating or _retreating:
+			var target: Vector2 = Vector2(flight_position.x, RETREAT_OFFSCREEN_Y)
+			_ufo_node.position = flight_position.lerp(
+				target, clampf(incursion.retreat_progress, 0.0, 1.0)
+			)
+		else:
+			_ufo_node.position = flight_position
 		_ufo_node.rotation = incursion.flight_state.tilt_angle_rad
 	else:
 		_ufo_node.position = incursion.ufo_spawn_anchor
