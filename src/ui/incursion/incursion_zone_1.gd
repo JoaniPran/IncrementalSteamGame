@@ -44,6 +44,8 @@ const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
 const POPUP_RISE_PX: float = 48.0
 const POPUP_DURATION_SEC: float = 0.65
 const RETREAT_OFFSCREEN_Y: float = -320.0
+const INVULNERABLE_COLOR: Color = Color(0.62, 0.95, 1.0, 1.0)
+const INVULNERABLE_PULSE_SPEED_RAD: float = 9.0
 
 var _entity_nodes: Dictionary = {}
 var _blender_players: Array[AudioStreamPlayer] = []
@@ -54,6 +56,8 @@ var _impulse_tween: Tween = null
 var _beam_overloaded: bool = false
 var _overload_pulse_phase: float = 0.0
 var _retreating: bool = false
+var _invulnerable: bool = false
+var _invulnerable_pulse_phase: float = 0.0
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _ufo_node: Node2D = %UfoNode
@@ -85,6 +89,7 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
+	_update_invulnerability_visual(delta)
 	if _retreating:
 		_sync_from_session()
 		return
@@ -131,6 +136,13 @@ func _connect_session_signals() -> void:
 			_on_incursion_retreat_started
 		)
 		assert(err_ret == OK)
+	if not GameSession.incursion_invulnerability_changed.is_connected(
+		_on_incursion_invulnerability_changed
+	):
+		var err_inv: Error = GameSession.incursion_invulnerability_changed.connect(
+			_on_incursion_invulnerability_changed
+		)
+		assert(err_inv == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -148,6 +160,12 @@ func _disconnect_session_signals() -> void:
 		GameSession.tractor_beam_overload_changed.disconnect(_on_tractor_beam_overload_changed)
 	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
 		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
+	if GameSession.incursion_invulnerability_changed.is_connected(
+		_on_incursion_invulnerability_changed
+	):
+		GameSession.incursion_invulnerability_changed.disconnect(
+			_on_incursion_invulnerability_changed
+		)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
@@ -168,6 +186,25 @@ func _on_incursion_retreat_started(_reason: int) -> void:
 		_impulse_tween.kill()
 		_impulse_tween = null
 	_ufo_node.scale = Vector2.ONE
+
+
+func _on_incursion_invulnerability_changed(is_invulnerable: bool) -> void:
+	_invulnerable = is_invulnerable
+	_invulnerable_pulse_phase = 0.0
+	if not _invulnerable:
+		_ufo_node.modulate = Color.WHITE
+
+
+func _update_invulnerability_visual(delta: float) -> void:
+	if not _invulnerable:
+		return
+	_invulnerable_pulse_phase = fmod(
+		_invulnerable_pulse_phase + (delta * INVULNERABLE_PULSE_SPEED_RAD), TAU
+	)
+	var pulse: float = 0.55 + (0.45 * (0.5 + (0.5 * sin(_invulnerable_pulse_phase))))
+	_ufo_node.modulate = Color(
+		INVULNERABLE_COLOR.r, INVULNERABLE_COLOR.g, INVULNERABLE_COLOR.b, pulse
+	)
 
 
 func _setup_audio_pool() -> void:
