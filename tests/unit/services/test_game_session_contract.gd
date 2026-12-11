@@ -811,3 +811,138 @@ func test_us2_abduction_vocal_signals_and_pause_silencing_contract() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func _bn_to_float(value: BigNumber) -> float:
+	if value == null:
+		return 0.0
+	return value.mantissa() * pow(10.0, float(value.exponent()))
+
+
+func test_us1_antimatter_signals_declared_and_start_emits_full_reserve() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_signal("incursion_antimatter_changed"),
+		"GameSession must declare incursion_antimatter_changed for SPEC-004 US1"
+	)
+	assert_true(
+		session.has_signal("incursion_fuel_critical_changed"),
+		"GameSession must declare incursion_fuel_critical_changed for SPEC-004 US1"
+	)
+
+	watch_signals(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_signal_emitted_with_parameters(
+		session, "incursion_antimatter_changed", [20.0, 20.0, 1.0]
+	)
+	assert_signal_emitted_with_parameters(session, "incursion_fuel_critical_changed", [false])
+
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	if incursion != null:
+		assert_not_null(incursion.antimatter, "Active incursion must compose AntimatterReserve")
+		assert_almost_eq(
+			session.get_tracked_antimatter_seconds(),
+			_bn_to_float(incursion.antimatter.remaining_seconds),
+			1e-6,
+			"get_tracked_antimatter_seconds() must be backed by the reserve"
+		)
+	assert_almost_eq(session.get_tracked_antimatter_seconds(), 20.0, 1e-6)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_process_emits_antimatter_progress_and_tracks_reserve() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	watch_signals(session)
+
+	session._process(1.0)
+	assert_almost_eq(
+		session.get_tracked_antimatter_seconds(),
+		19.75,
+		1e-5,
+		"Frame spike must be clamped by SimulationEngine MAX_FRAME_DELTA"
+	)
+	assert_signal_emitted(session, "incursion_antimatter_changed")
+	var params: Array = get_signal_parameters(session, "incursion_antimatter_changed")
+	assert_eq(params.size(), 3)
+	if params.size() == 3:
+		assert_almost_eq(float(params[0]), 19.75, 1e-5)
+		assert_almost_eq(float(params[1]), 20.0, 1e-5)
+		assert_almost_eq(float(params[2]), 0.9875, 1e-5)
+
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	if incursion != null:
+		assert_almost_eq(
+			session.get_tracked_antimatter_seconds(),
+			_bn_to_float(incursion.antimatter.remaining_seconds),
+			1e-6
+		)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_pause_freezes_reserve_and_emits_antimatter_signals() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	session._process(1.0)
+
+	watch_signals(session)
+	session.call("set_incursion_paused", true)
+	assert_signal_emitted(session, "incursion_antimatter_changed")
+	assert_signal_emitted(session, "incursion_fuel_critical_changed")
+
+	var frozen: float = session.get_tracked_antimatter_seconds()
+	session._process(1.0)
+	assert_almost_eq(
+		session.get_tracked_antimatter_seconds(), frozen, 1e-6, "Paused reserve must not drain"
+	)
+
+	session.call("set_incursion_paused", false)
+	session._process(0.25)
+	assert_almost_eq(
+		session.get_tracked_antimatter_seconds(),
+		frozen - 0.25,
+		1e-5,
+		"Resuming must not apply delta accumulated while paused"
+	)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_fuel_critical_signal_emitted_when_crossing_threshold() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	watch_signals(session)
+
+	for _i: int in range(80):
+		session._process(1.0)
+
+	assert_signal_emitted_with_parameters(session, "incursion_fuel_critical_changed", [true])
+	assert_between(
+		session.get_tracked_antimatter_seconds(), 0.0, 20.0, "Reserve must stay in bounds"
+	)
+
+	remove_child(session)
+	session.free()
