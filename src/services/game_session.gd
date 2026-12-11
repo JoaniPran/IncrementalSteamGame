@@ -54,6 +54,7 @@ const BUS_MASTER: StringName = &"Master"
 const BUS_MUSIC: StringName = &"Music"
 const BUS_SFX: StringName = &"SFX"
 const UPGRADE_RESOURCE_PATHS: Array[String] = [
+	"res://src/data/upgrades/suction_force.tres",
 	"res://src/data/upgrades/bio_seed_01.tres",
 	"res://src/data/upgrades/eng_seed_01.tres",
 	"res://src/data/upgrades/gen_seed_01.tres",
@@ -210,6 +211,7 @@ func start_new_game(confirmed_overwrite: bool = false) -> bool:
 	_game_state = GameState.create_new_game(_clock.now_utc())
 	_startup_save_status = SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
 	_active_incursion = IncursionSession.create_zone_1()
+	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	_persist_reset(_game_state)
 	state_changed.emit(_game_state.duplicate_state())
@@ -224,6 +226,7 @@ func start_incursion() -> bool:
 	if _game_state == null:
 		return false
 	_active_incursion = IncursionSession.create_zone_1()
+	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
 	_current_screen = Screen.INCURSION_ZONE_1
@@ -363,6 +366,18 @@ func get_tracked_antimatter_seconds() -> float:
 	if reserve == null:
 		return 0.0
 	return _big_number_to_float(reserve.remaining_seconds)
+
+
+func _apply_upgrade_snapshot() -> void:
+	if _active_incursion == null or _game_state == null:
+		return
+	var base: IncursionAbductionParams = _active_incursion.abduction_controller.params
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		base,
+		_game_state.get_upgrade_level(&"suction_force"),
+		_game_state.get_upgrade_level(&"metabolism")
+	)
+	_active_incursion.abduction_controller.set_params(resolved)
 
 
 func _begin_active_antimatter() -> void:
