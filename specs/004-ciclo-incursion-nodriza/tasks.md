@@ -110,7 +110,7 @@
 
 ### 4. Tests de integración GUT
 
-- [ ] T121 [US2] Crear `tests/integration/test_incursion_liquidation_cycle.gd` (junto a su `.uid`) con `CycleHarness`: incursión con presas procesadas y en tránsito → Antimateria a `0` (agotada) → `FinishReason.AGOTAMIENTO_ANTIMATERIA` → rayo apagado/invulnerable → `retreat_progress = 1.0` → `GameState.apply_incursion_liquidation` exacta en `BigNumber` → `SaveStore.write_cycle_update` en `user://test_saves_*` → `save.json` válido con `schema_version = 2`, sin `save.tmp`, `scale_level` conservado y `screen_requested(MOTHERSHIP)` (depende de T101, T102, T120)
+- [x] T121 [US2] Crear `tests/integration/test_incursion_liquidation_cycle.gd` (junto a su `.uid`) con `CycleHarness`: incursión con presas procesadas y en tránsito → Antimateria a `0` (agotada) → `FinishReason.AGOTAMIENTO_ANTIMATERIA` → rayo apagado/invulnerable → `retreat_progress = 1.0` → `GameState.apply_incursion_liquidation` exacta en `BigNumber` → `SaveStore.write_cycle_update` en `user://test_saves_*` → `save.json` válido con `schema_version = 2`, sin `save.tmp`, `scale_level` conservado y `screen_requested(MOTHERSHIP)` (depende de T101, T102, T120)
 
 **Checkpoint**: US2 cierra el ciclo de ronda completo hasta la liquidación y guardado atómico.
 

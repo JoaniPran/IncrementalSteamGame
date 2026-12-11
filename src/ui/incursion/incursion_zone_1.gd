@@ -91,6 +91,9 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_update_invulnerability_visual(delta)
 	if _retreating:
+		# Input is ignored during retreat, but the frame must still reach the domain so
+		# in-transit prey keeps transitioning ABDUCTING -> FREE_FALL.
+		GameSession.step_incursion_controls(delta, _ufo_node.position, Vector2.ZERO, false)
 		_sync_from_session()
 		return
 	var mouse_world_pos: Vector2 = get_global_mouse_position()
