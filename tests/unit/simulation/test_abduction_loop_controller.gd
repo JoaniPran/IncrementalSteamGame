@@ -463,3 +463,88 @@ func test_us3_suction_negative_levels_sanitize_to_base() -> void:
 	var sanitized: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, -3, 0)
 	assert_almost_eq(sanitized.suction_power, 320.0, 1e-6)
 	assert_almost_eq(sanitized.max_weight_capacity, 1.0, 1e-6)
+
+
+func _make_abducting_entity(
+	p_id: StringName, cfg: EntitySpeciesConfig, ufo_pos: Vector2
+) -> TerrainEntityState:
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(p_id, cfg, ufo_pos + Vector2(0.0, 10.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	return entity
+
+
+func test_us4_metabolism_reward_uses_resolved_params_without_truncating_small_values() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 1)
+	assert_almost_eq(
+		resolved.metabolism_multiplier,
+		2.0,
+		1e-6,
+		"Internal metabolism level 1 must resolve to a ×2 multiplier"
+	)
+
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(resolved)
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"micro_organic", 0.0, 1.0, 0.25)
+	cfg.base_biomass = BigNumber.try_parse(1.0, -9)
+	var entity: TerrainEntityState = _make_abducting_entity(&"micro_01", cfg, ufo_pos)
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(events.captured_events.size(), 1)
+	var reward: BigNumber = _as_big_number(
+		events.captured_events[0].get("reward", BigNumber.zero())
+	)
+	assert_false(reward.is_zero(), "Positive metabolism reward must never truncate to 0")
+	assert_true(
+		reward.eq(BigNumber.try_parse(2.0, -9)),
+		"Reward must preserve the exact base_biomass × size × metabolism product"
+	)
+
+
+func test_us4_metabolism_combines_exactly_with_neutral_streak_and_chromosomes() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 2)
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(resolved)
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	# Neutral streak/chromosome multipliers (1.0): 2.5 × 2.0 × 3.0 = 15.0
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"cow_metabolism", 2.5, 2.0, 1.0)
+	var entity: TerrainEntityState = _make_abducting_entity(&"cow_metabolism_01", cfg, ufo_pos)
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(events.captured_events.size(), 1)
+	var reward: BigNumber = _as_big_number(
+		events.captured_events[0].get("reward", BigNumber.zero())
+	)
+	assert_true(reward.eq(BigNumber.try_parse(1.5, 1)), "Reward must equal 2.5 × 2.0 × 3.0 = 15")
+	assert_eq(str(events.captured_events[0].get("reward_display", "")), "15")
+	assert_eq(controller.manual_streak, 1, "Neutral streak multiplier must not alter the reward")
+
+
+func test_us4_inorganic_entities_yield_no_biomass_and_leave_scrap_untouched() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(MothershipUpgradeEffects.resolve_params(base, 0, 2))
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var scrap_cfg: EntitySpeciesConfig = _make_inorganic_config(&"scrap_metabolism", 0.5)
+	var entity: TerrainEntityState = _make_abducting_entity(&"scrap_metabolism_01", scrap_cfg, ufo_pos)
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_true(
+		events.captured_events.is_empty(),
+		"Inorganic entities must not generate a biomass reward event (FR-015)"
+	)
+	assert_ne(entity.cycle_state, TerrainEntityState.CycleState.PROCESSED)
+	assert_true(entity.is_active, "Inorganic entities must remain untouched by metabolism")
+	assert_eq(controller.manual_streak, 0, "Inorganic captures must not advance the streak")
