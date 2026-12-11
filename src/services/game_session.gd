@@ -55,6 +55,7 @@ const BUS_MUSIC: StringName = &"Music"
 const BUS_SFX: StringName = &"SFX"
 const UPGRADE_RESOURCE_PATHS: Array[String] = [
 	"res://src/data/upgrades/suction_force.tres",
+	"res://src/data/upgrades/metabolism.tres",
 	"res://src/data/upgrades/bio_seed_01.tres",
 	"res://src/data/upgrades/eng_seed_01.tres",
 	"res://src/data/upgrades/gen_seed_01.tres",
