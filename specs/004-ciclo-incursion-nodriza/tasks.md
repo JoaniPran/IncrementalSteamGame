@@ -27,7 +27,7 @@
 
 **Purpose**: Preparar la rama activa y confirmar que el baseline actual está verde antes de introducir cambios.
 
-- [ ] T099 Verificar que la rama activa sea `004-ciclo-incursion-nodriza` (crearla desde `sprint-1/develop` si no existe), confirmar baseline GUT verde en `tests/unit/` con `.gutconfig.json` y descartar del staging cambios ajenos como `project.godot`/`index.html`
+- [x] T099 Verificar que la rama activa sea `004-ciclo-incursion-nodriza` (crearla desde `sprint-1/develop` si no existe), confirmar baseline GUT verde en `tests/unit/` con `.gutconfig.json` y descartar del staging cambios ajenos como `project.godot`/`index.html`
 
 **Checkpoint**: Rama correcta y baseline verde.
 
