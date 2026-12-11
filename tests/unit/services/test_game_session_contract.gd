@@ -1201,3 +1201,149 @@ func test_us3_incursion_snapshot_applies_resolved_suction_params() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func test_us4_catalog_includes_metabolism_and_exact_balance_purchase_is_atomic() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var ids: Array[StringName] = []
+	for def: UpgradeDefinition in session.get_upgrade_definitions():
+		ids.append(def.id)
+	assert_true(
+		ids.has(&"metabolism"), "Upgrade catalog must include metabolism for US4"
+	)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var definition: UpgradeDefinition = null
+	for def: UpgradeDefinition in session.get_upgrade_definitions():
+		if def.id == &"metabolism":
+			definition = def
+	assert_not_null(definition)
+	if definition == null:
+		remove_child(session)
+		session.free()
+		return
+	var cost: BigNumber = UpgradeCalculator.calculate_cost(definition, 0)
+	assert_true(
+		_variant_is_true(session.call("complete_incursion", cost, BigNumber.zero(), null, false))
+	)
+
+	watch_signals(session)
+	assert_true(
+		_variant_is_true(session.call("purchase_upgrade", &"metabolism")),
+		"Metabolism purchase must succeed with a balance exactly equal to the cost"
+	)
+	assert_signal_emitted_with_parameters(session, "upgrade_purchased", [&"metabolism", 1])
+	assert_signal_emitted(session, "save_completed")
+	assert_eq(session.get_game_state().get_upgrade_level(&"metabolism"), 1)
+	assert_true(
+		session.get_game_state().biomass.eq(BigNumber.zero()),
+		"Exact-cost metabolism purchase must leave a zero balance"
+	)
+
+	var payload: Dictionary = _read_saved_payload()
+	var levels: Variant = payload.get("upgrade_levels", {})
+	assert_true(levels is Dictionary)
+	if levels is Dictionary:
+		var levels_dict: Dictionary = levels
+		assert_eq(int(levels_dict.get("metabolism", -1)), 1)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_invalid_metabolism_purchases_leave_state_untouched() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+
+	watch_signals(session)
+	assert_false(
+		_variant_is_true(session.call("purchase_upgrade", &"metabolism")),
+		"Metabolism purchase must fail with insufficient biomass"
+	)
+	assert_signal_not_emitted(session, "upgrade_purchased")
+	assert_eq(session.get_game_state().get_upgrade_level(&"metabolism"), 0)
+
+	assert_true(
+		_variant_is_true(
+			session.call(
+				"complete_incursion", BigNumber.try_parse(1.0, 12), BigNumber.zero(), null, false
+			)
+		)
+	)
+	for _i: int in range(10):
+		assert_true(_variant_is_true(session.call("purchase_upgrade", &"metabolism")))
+	assert_eq(session.get_game_state().get_upgrade_level(&"metabolism"), 10)
+	assert_signal_emit_count(session, "upgrade_purchased", 10)
+
+	assert_false(
+		_variant_is_true(session.call("purchase_upgrade", &"metabolism")),
+		"Metabolism purchase must fail at max level"
+	)
+	assert_signal_emit_count(session, "upgrade_purchased", 10)
+	assert_eq(session.get_game_state().get_upgrade_level(&"metabolism"), 10)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_incursion_snapshot_applies_resolved_metabolism_multiplier() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+
+	var base_incursion: IncursionSession = session.get_active_incursion()
+	assert_not_null(base_incursion)
+	if base_incursion == null:
+		remove_child(session)
+		session.free()
+		return
+	assert_almost_eq(
+		base_incursion.abduction_controller.params.metabolism_multiplier,
+		1.0,
+		1e-5,
+		"Internal level 0 must keep a neutral metabolism multiplier"
+	)
+
+	var definition: UpgradeDefinition = null
+	for def: UpgradeDefinition in session.get_upgrade_definitions():
+		if def.id == &"metabolism":
+			definition = def
+	assert_not_null(definition)
+	if definition == null:
+		remove_child(session)
+		session.free()
+		return
+	var cost: BigNumber = UpgradeCalculator.calculate_cost(definition, 0)
+	assert_true(
+		_variant_is_true(session.call("complete_incursion", cost, BigNumber.zero(), null, false))
+	)
+	assert_true(_variant_is_true(session.call("purchase_upgrade", &"metabolism")))
+	assert_true(_variant_is_true(session.call("start_incursion")))
+
+	var incursion: IncursionSession = session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		remove_child(session)
+		session.free()
+		return
+	assert_almost_eq(
+		incursion.abduction_controller.params.metabolism_multiplier,
+		2.0,
+		1e-5,
+		"Internal level 1 (display level 2) must resolve metabolism multiplier to 2.0"
+	)
+
+	remove_child(session)
+	session.free()
