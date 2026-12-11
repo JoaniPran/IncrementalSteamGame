@@ -12,12 +12,17 @@ Juego incremental 2D desarrollado en **Godot Engine 4.4** (GDScript con tipado e
 ### Desde la terminal
 
 ```bash
-# Ejecutar el juego directamente
+# 1. (Primera vez o al cambiar de rama con nuevos class_name) Regenerar caché de clases y recursos
+godot --headless --import --path .
+
+# 2. Ejecutar el juego directamente
 godot --path .
 
 # Abrir el proyecto en el editor de Godot
 godot -e --path .
 ```
+
+> **Nota:** Si al cambiar de rama aparecen errores de parseo indicando que no se encuentra una clase global (`Could not find type "..." in the current scope`), ejecutá `godot --headless --import --path .` (o abrí el editor una vez) para actualizar `.godot/global_script_class_cache.cfg`.
 
 ### Desde el editor de Godot
 

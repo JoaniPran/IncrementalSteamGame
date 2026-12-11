@@ -373,3 +373,180 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	assert_eq(ent_30.cycle_state, TerrainEntityState.CycleState.PROCESSED)
 	assert_eq(ent_144.cycle_state, TerrainEntityState.CycleState.PROCESSED)
 	assert_eq(ent_spike.cycle_state, TerrainEntityState.CycleState.PROCESSED)
+
+
+func _make_heavy_boulder_config() -> EntitySpeciesConfig:
+	return _make_organic_config(&"boulder_beast_heavy", 80.0, 3.0, 1.25)
+
+
+func _run_suction_lift(level: int, frame_dt: float, steps: int) -> float:
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, level, 0)
+	resolved.centering_stiffness = 0.0
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(resolved)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(
+		&"light_lift",
+		_make_organic_config(&"light_lift", 5.0, 1.0, 0.25),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	controller.register_entity(ent)
+	for _i: int in range(steps):
+		controller.step(frame_dt, ufo_pos, beam, false)
+	return ent.position.y
+
+
+func test_us3_suction_upgrade_unlocks_boulder_beast_heavy() -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+
+	var anchored: AbductionLoopController = _create_controller()
+	anchored.set_params(MothershipUpgradeEffects.resolve_params(base, 0, 0))
+	var anchored_ent: TerrainEntityState = TerrainEntityState.new()
+	anchored_ent.reset(
+		&"heavy_0", _make_heavy_boulder_config(), Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
+	anchored.register_entity(anchored_ent)
+	for _i: int in range(15):
+		anchored.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(anchored_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_almost_eq(anchored_ent.position.y, 820.0, 1e-4)
+	assert_true(anchored_ent.is_overloaded)
+
+	var lifted: AbductionLoopController = _create_controller()
+	lifted.set_params(MothershipUpgradeEffects.resolve_params(base, 1, 0))
+	var lifted_ent: TerrainEntityState = TerrainEntityState.new()
+	lifted_ent.reset(
+		&"heavy_1", _make_heavy_boulder_config(), Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
+	lifted.register_entity(lifted_ent)
+	for _i: int in range(15):
+		lifted.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(lifted_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(lifted_ent.position.y, 820.0, "boulder_beast_heavy must lift at internal level 1")
+	assert_false(lifted_ent.is_overloaded)
+
+
+func test_us3_suction_lift_speed_scales_with_level_and_is_fps_independent() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var level_0: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 0)
+	var level_1: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 1, 0)
+
+	assert_almost_eq(level_0.suction_power, 320.0, 1e-6)
+	assert_almost_eq(level_1.suction_power, 320.0 * 1.25, 1e-6)
+
+	var y_30: float = _run_suction_lift(1, 1.0 / 30.0, 15)
+	var y_144: float = _run_suction_lift(1, 1.0 / 144.0, 72)
+	var y_spike: float = _run_suction_lift(1, SimulationEngine.MAX_FRAME_DELTA, 2)
+
+	assert_almost_eq(y_30, y_144, 0.5, "Lift must be frame-rate independent across 30/144 FPS")
+	assert_almost_eq(y_30, y_spike, 0.5, "Lift must be stable under MAX_FRAME_DELTA spikes")
+
+	var y_level_0: float = _run_suction_lift(0, 1.0 / 60.0, 30)
+	var lift_ratio: float = (820.0 - y_30) / (820.0 - y_level_0)
+	assert_almost_eq(lift_ratio, 1.25, 0.01, "Lift speed must scale by 1 + 0.25 per internal level")
+
+
+func test_us3_suction_negative_levels_sanitize_to_base() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var sanitized: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, -3, 0)
+	assert_almost_eq(sanitized.suction_power, 320.0, 1e-6)
+	assert_almost_eq(sanitized.max_weight_capacity, 1.0, 1e-6)
+
+
+func _make_abducting_entity(
+	p_id: StringName, cfg: EntitySpeciesConfig, ufo_pos: Vector2
+) -> TerrainEntityState:
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(p_id, cfg, ufo_pos + Vector2(0.0, 10.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	return entity
+
+
+func test_us4_metabolism_reward_uses_resolved_params_without_truncating_small_values() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 1)
+	assert_almost_eq(
+		resolved.metabolism_multiplier,
+		2.0,
+		1e-6,
+		"Internal metabolism level 1 must resolve to a ×2 multiplier"
+	)
+
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(resolved)
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"micro_organic", 0.0, 1.0, 0.25)
+	cfg.base_biomass = BigNumber.try_parse(1.0, -9)
+	var entity: TerrainEntityState = _make_abducting_entity(&"micro_01", cfg, ufo_pos)
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(events.captured_events.size(), 1)
+	var reward: BigNumber = _as_big_number(
+		events.captured_events[0].get("reward", BigNumber.zero())
+	)
+	assert_false(reward.is_zero(), "Positive metabolism reward must never truncate to 0")
+	assert_true(
+		reward.eq(BigNumber.try_parse(2.0, -9)),
+		"Reward must preserve the exact base_biomass × size × metabolism product"
+	)
+
+
+func test_us4_metabolism_combines_exactly_with_neutral_streak_and_chromosomes() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 2)
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(resolved)
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	# Neutral streak/chromosome multipliers (1.0): 2.5 × 2.0 × 3.0 = 15.0
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"cow_metabolism", 2.5, 2.0, 1.0)
+	var entity: TerrainEntityState = _make_abducting_entity(&"cow_metabolism_01", cfg, ufo_pos)
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(events.captured_events.size(), 1)
+	var reward: BigNumber = _as_big_number(
+		events.captured_events[0].get("reward", BigNumber.zero())
+	)
+	assert_true(reward.eq(BigNumber.try_parse(1.5, 1)), "Reward must equal 2.5 × 2.0 × 3.0 = 15")
+	assert_eq(str(events.captured_events[0].get("reward_display", "")), "15")
+	assert_eq(controller.manual_streak, 1, "Neutral streak multiplier must not alter the reward")
+
+
+func test_us4_inorganic_entities_yield_no_biomass_and_leave_scrap_untouched() -> void:
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(MothershipUpgradeEffects.resolve_params(base, 0, 2))
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var scrap_cfg: EntitySpeciesConfig = _make_inorganic_config(&"scrap_metabolism", 0.5)
+	var entity: TerrainEntityState = _make_abducting_entity(
+		&"scrap_metabolism_01", scrap_cfg, ufo_pos
+	)
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_true(
+		events.captured_events.is_empty(),
+		"Inorganic entities must not generate a biomass reward event (FR-015)"
+	)
+	assert_ne(entity.cycle_state, TerrainEntityState.CycleState.PROCESSED)
+	assert_true(entity.is_active, "Inorganic entities must remain untouched by metabolism")
+	assert_eq(controller.manual_streak, 0, "Inorganic captures must not advance the streak")
