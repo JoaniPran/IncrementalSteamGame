@@ -103,7 +103,7 @@
 
 ### 3. Servicios, escenas y Rayo Tractor
 
-- [ ] T117 [US2] Extender `src/services/game_session.gd` (junto a su `.uid`) con `incursion_retreat_started`/`incursion_invulnerability_changed`, avance de `step_retreat` desde `_process(delta)`, liquidación única vía `GameState.apply_incursion_liquidation` + `SaveStore.write_cycle_update`, `incursion_ended(false)` y refactor de `complete_incursion(...)` para reutilizar el mismo camino sin duplicarlo (depende de T114, T116)
+- [x] T117 [US2] Extender `src/services/game_session.gd` (junto a su `.uid`) con `incursion_retreat_started`/`incursion_invulnerability_changed`, avance de `step_retreat` desde `_process(delta)`, liquidación única vía `GameState.apply_incursion_liquidation` + `SaveStore.write_cycle_update`, `incursion_ended(false)` y refactor de `complete_incursion(...)` para reutilizar el mismo camino sin duplicarlo (depende de T114, T116)
 - [ ] T118 [US2] Actualizar `src/ui/incursion/incursion_hud.gd` (junto a su `.uid`) para ocultar `%FuelCriticalLabel` y cesar la alarma al recibir `incursion_retreat_started`/`incursion_fuel_critical_changed(false)` (depende de T117)
 - [ ] T119 [US2] Actualizar `src/ui/incursion/incursion_zone_1.gd` (junto a su `.uid`) para bloquear el vuelo y animar la retirada de `%UfoNode` fuera de pantalla usando `retreat_progress`, detener `%TractorBeamSfx` y todas las voces, y ocultar rayo/anillo al recibir `incursion_retreat_started` (depende de T117)
 - [ ] T120 [US2] Actualizar `src/ui/incursion/incursion_zone_1.gd` (junto a su `.uid`) para activar/desactivar el indicador visual de invulnerabilidad de `%UfoNode` al recibir `incursion_invulnerability_changed` (tintado/parpadeo, sin lógica de daño) (depende de T119)

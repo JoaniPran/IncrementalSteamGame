@@ -33,6 +33,8 @@ signal incursion_antimatter_changed(
 	remaining_seconds: float, max_seconds: float, percent: float
 )
 signal incursion_fuel_critical_changed(is_critical: bool)
+signal incursion_retreat_started(reason: IncursionSession.FinishReason)
+signal incursion_invulnerability_changed(is_invulnerable: bool)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -69,6 +71,7 @@ var _engine: SimulationEngine = SimulationEngine.new()
 var _antimatter_active: bool = false
 var _standalone_antimatter: AntimatterReserve = null
 var _last_fuel_critical: bool = false
+var _retreat_started_notified: bool = false
 var _startup_save_status: SaveEnvelope.StartupSaveStatus = SaveEnvelope.StartupSaveStatus.NO_SAVE
 var _current_screen: Screen = Screen.MAIN_MENU
 
@@ -104,6 +107,13 @@ func _process(delta: float) -> void:
 				)
 			if not prev_entities.is_empty():
 				tractor_beam_entities_released.emit(prev_entities)
+			_notify_retreat_started()
+	elif _active_incursion != null and _active_incursion.is_retreating:
+		_notify_retreat_started()
+		_active_incursion.step_retreat(tick_seconds)
+		if _active_incursion.retreat_progress >= 1.0:
+			@warning_ignore("return_value_discarded")
+			_close_incursion(_active_incursion, false, null)
 	elif _active_incursion == null:
 		var reserve: AntimatterReserve = _resolve_antimatter_reserve()
 		if reserve == null:
@@ -230,15 +240,30 @@ func complete_incursion(
 	_ensure_dependencies()
 	if _game_state == null:
 		return false
-	stop_antimatter_countdown()
-	_force_active_beam_off()
 	var session: IncursionSession = (
 		_active_incursion if _active_incursion != null else IncursionSession.create_zone_1()
 	)
 	session.pending_biomass = (collected_biomass if collected_biomass != null else BigNumber.zero())
 	session.pending_scrap = collected_scrap if collected_scrap != null else BigNumber.zero()
 	session.finish()
+	return _close_incursion(session, was_aborted, new_scrap_floor)
 
+
+func _notify_retreat_started() -> void:
+	if _retreat_started_notified or _active_incursion == null:
+		return
+	_retreat_started_notified = true
+	incursion_retreat_started.emit(_active_incursion.finish_reason)
+	incursion_invulnerability_changed.emit(true)
+
+
+func _close_incursion(
+	session: IncursionSession, was_aborted: bool, new_scrap_floor: BigNumber
+) -> bool:
+	if _game_state == null or session == null:
+		return false
+	stop_antimatter_countdown()
+	_force_active_beam_off()
 	var next_state: GameState = _game_state.apply_incursion_liquidation(session, _clock.now_utc())
 	if new_scrap_floor != null:
 		next_state.irreversible_scrap_floor = BigNumber.max_val(
@@ -246,8 +271,10 @@ func complete_incursion(
 		)
 	_game_state = next_state
 	_active_incursion = null
+	_retreat_started_notified = false
 
 	_persist_cycle_update(_game_state)
+	incursion_invulnerability_changed.emit(false)
 	incursion_ended.emit(was_aborted)
 	state_changed.emit(_game_state.duplicate_state())
 	_current_screen = Screen.MOTHERSHIP
@@ -340,6 +367,7 @@ func get_tracked_antimatter_seconds() -> float:
 
 func _begin_active_antimatter() -> void:
 	_standalone_antimatter = null
+	_retreat_started_notified = false
 	_engine.reset_accumulator()
 	_antimatter_active = true
 	if _active_incursion != null and _active_incursion.antimatter != null:
