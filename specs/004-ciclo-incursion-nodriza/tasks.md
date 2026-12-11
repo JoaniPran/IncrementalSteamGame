@@ -63,7 +63,7 @@
 
 ### 2. Lógica pura y determinista en `src/core/` (Green)
 
-- [ ] T106 [US1] Implementar `AntimatterReserve` (`RefCounted` puro) en `src/core/simulation/antimatter_reserve.gd` (junto a su `.uid`) cumpliendo `data-model.md` §1.1 para `AntimatterReserve.max_seconds`, `AntimatterReserve.remaining_seconds`, `AntimatterReserve.drain_state`, `AntimatterReserve.is_depleted()`, `AntimatterReserve.percent()`, `AntimatterReserve.percent_100()`, `AntimatterReserve.FUEL_CRITICAL_THRESHOLD_PERCENT` y `AntimatterReserve.is_critical()`; `apply_drain(delta)` retorna `true` solo al alcanzar `BigNumber.zero()` (suelo exacto) y `set_paused(paused)` no acumula tiempo pendiente (depende de T104)
+- [x] T106 [US1] Implementar `AntimatterReserve` (`RefCounted` puro) en `src/core/simulation/antimatter_reserve.gd` (junto a su `.uid`) cumpliendo `data-model.md` §1.1 para `AntimatterReserve.max_seconds`, `AntimatterReserve.remaining_seconds`, `AntimatterReserve.drain_state`, `AntimatterReserve.is_depleted()`, `AntimatterReserve.percent()`, `AntimatterReserve.percent_100()`, `AntimatterReserve.FUEL_CRITICAL_THRESHOLD_PERCENT` y `AntimatterReserve.is_critical()`; `apply_drain(delta)` retorna `true` solo al alcanzar `BigNumber.zero()` (suelo exacto) y `set_paused(paused)` no acumula tiempo pendiente (depende de T104)
 - [ ] T107 [US1] Refactorizar `src/core/simulation/incursion_session.gd` (junto a su `.uid`) para componer `IncursionSession.antimatter` como única fuente de verdad (`data-model.md` §1.2), delegar tick/pausa/duplicado en `AntimatterReserve` y conservar `apply_antimatter_tick(...)`/`set_paused(...)` sin `Node`/`SceneTree` (depende de T105, T106)
 
 **Checkpoint**: Núcleo puro de US1 en verde y con cobertura de caminos de `AntimatterReserve`.
