@@ -59,7 +59,7 @@
 > No hay `.tres` nuevos en US1: el recurso de dominio es la clase pura `AntimatterReserve`. Escribir primero los tests y verificar que fallen.
 
 - [x] T104 [P] [US1] Crear `tests/unit/simulation/test_antimatter_reserve.gd` (junto a su `.uid`) con carga dinámica/guardas para fallar limpiamente antes de existir la clase; cubrir `AntimatterReserve.max_seconds` (`BigNumber` `20`, `<= 0`/`NaN`/`INF` saneados), `remaining_seconds` (`BigNumber.zero() <= remaining <= max_seconds`), `drain_state` (`ACTIVE`/`PAUSED`), `is_depleted()`, `percent()`, `percent_100()`, `FUEL_CRITICAL_THRESHOLD_PERCENT = 25.0` e `is_critical()` según `data-model.md` §1.1; incluir `delta <= 0`, `NaN`, `INF`, pausa exacta, suelo `0` y frontera exacta `25.0 %`
-- [ ] T105 [P] [US1] Extender `tests/unit/simulation/test_incursion_session.gd` (junto a su `.uid`) con tests Red de composición `IncursionSession.antimatter` (`data-model.md` §1.2), delegación de `apply_antimatter_tick(...)`, congelación en `set_paused(true)`, duplicado independiente y eliminación de las fuentes duplicadas `antimatter_seconds`/`max_antimatter_seconds`
+- [x] T105 [P] [US1] Extender `tests/unit/simulation/test_incursion_session.gd` (junto a su `.uid`) con tests Red de composición `IncursionSession.antimatter` (`data-model.md` §1.2), delegación de `apply_antimatter_tick(...)`, congelación en `set_paused(true)`, duplicado independiente y eliminación de las fuentes duplicadas `antimatter_seconds`/`max_antimatter_seconds`
 
 ### 2. Lógica pura y determinista en `src/core/` (Green)
 

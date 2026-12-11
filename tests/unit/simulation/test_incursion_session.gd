@@ -1,13 +1,44 @@
 extends GutTest
 
 
+func _reserve(session: IncursionSession) -> Object:
+	var value: Variant = session.get("antimatter")
+	if value is Object:
+		return value
+	return null
+
+
+func _remaining_seconds(session: IncursionSession) -> BigNumber:
+	var reserve: Object = _reserve(session)
+	assert_not_null(reserve, "IncursionSession must compose an AntimatterReserve")
+	if reserve == null:
+		return BigNumber.zero()
+	var value: Variant = reserve.get("remaining_seconds")
+	if value is BigNumber:
+		return value
+	assert_true(false, "AntimatterReserve must expose remaining_seconds as BigNumber")
+	return BigNumber.zero()
+
+
+func _max_seconds(session: IncursionSession) -> BigNumber:
+	var reserve: Object = _reserve(session)
+	assert_not_null(reserve, "IncursionSession must compose an AntimatterReserve")
+	if reserve == null:
+		return BigNumber.zero()
+	var value: Variant = reserve.get("max_seconds")
+	if value is BigNumber:
+		return value
+	assert_true(false, "AntimatterReserve must expose max_seconds as BigNumber")
+	return BigNumber.zero()
+
+
 func test_incursion_session_zone_1_defaults_match_spec() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	assert_not_null(session)
 	assert_eq(session.zone_id, &"zone_1_micro_garden")
 	assert_almost_eq(session.framing_scale, 1.0, 1e-6)
-	assert_almost_eq(session.max_antimatter_seconds, 20.0, 1e-6)
-	assert_almost_eq(session.antimatter_seconds, 20.0, 1e-6)
+	assert_true(_max_seconds(session).eq(BigNumber.from_non_negative(20.0)))
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(20.0)))
 	assert_almost_eq(session.ufo_integrity_percent, 100.0, 1e-6)
 	assert_eq(session.ufo_spawn_anchor, Vector2(960.0, 140.0))
 	assert_false(session.tractor_beam_active)
@@ -22,14 +53,14 @@ func test_incursion_session_antimatter_tick_clamps_and_finishes_at_zero() -> voi
 	assert_true(session.tractor_beam_active)
 
 	session.apply_antimatter_tick(5.0)
-	assert_almost_eq(session.antimatter_seconds, 15.0, 1e-6)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(15.0)))
 	assert_false(session.is_finished)
 
 	session.apply_antimatter_tick(-3.0)
-	assert_almost_eq(session.antimatter_seconds, 15.0, 1e-6)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(15.0)))
 
 	session.apply_antimatter_tick(25.0)
-	assert_almost_eq(session.antimatter_seconds, 0.0, 1e-6)
+	assert_true(_remaining_seconds(session).is_zero())
 	assert_true(session.is_finished)
 	assert_false(session.tractor_beam_active)
 
@@ -127,7 +158,7 @@ func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_
 	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
 	session.apply_antimatter_tick(25.0)
-	assert_almost_eq(session.antimatter_seconds, 0.0, 1e-6)
+	assert_true(_remaining_seconds(session).is_zero())
 	assert_false(session.tractor_beam_active)
 
 	# New session: integrity == 0 forces beam OFF
@@ -327,4 +358,72 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	assert_eq(cap_events.captured_events.size(), 1)
 	assert_eq(
 		cap_events.vocal_stopped.size(), 1, "Hatch capture must immediately stop active vocal"
+	)
+
+
+func test_incursion_session_antimatter_composition_and_tick_delegation() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var reserve: Object = _reserve(session)
+	assert_not_null(reserve, "IncursionSession.antimatter must exist")
+	if reserve == null:
+		return
+	assert_true(reserve.has_method("apply_drain"))
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(20.0)))
+
+	session.apply_antimatter_tick(5.0)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(15.0)))
+	assert_false(session.is_finished)
+
+	session.apply_antimatter_tick(25.0)
+	assert_true(_remaining_seconds(session).is_zero())
+	assert_true(session.is_finished)
+
+
+func test_incursion_session_pause_freezes_delegated_antimatter_reserve() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.apply_antimatter_tick(4.0)
+	var frozen: BigNumber = _remaining_seconds(session).add(BigNumber.zero())
+
+	session.set_paused(true)
+	assert_eq(session.get("is_paused"), true)
+	session.apply_antimatter_tick(5.0)
+	assert_true(
+		_remaining_seconds(session).eq(frozen),
+		"apply_antimatter_tick must not drain while paused"
+	)
+
+	session.set_paused(false)
+	session.apply_antimatter_tick(1.0)
+	assert_true(
+		_remaining_seconds(session).eq(frozen.sub_clamped(BigNumber.from_non_negative(1.0))),
+		"Resuming must not apply delta accumulated while paused"
+	)
+
+
+func test_incursion_session_duplicate_antimatter_is_independent() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.apply_antimatter_tick(5.0)
+	var copy: IncursionSession = session.duplicate_state()
+	assert_not_null(_reserve(copy), "Duplicate must compose its own AntimatterReserve")
+	if _reserve(copy) == null:
+		return
+	assert_true(_remaining_seconds(copy).eq(BigNumber.from_non_negative(15.0)))
+
+	session.apply_antimatter_tick(3.0)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(12.0)))
+	assert_true(
+		_remaining_seconds(copy).eq(BigNumber.from_non_negative(15.0)),
+		"Duplicate AntimatterReserve must not share state with the original"
+	)
+
+
+func test_incursion_session_removed_duplicate_antimatter_sources() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_null(
+		session.get("antimatter_seconds"),
+		"IncursionSession must not keep the duplicate antimatter_seconds source"
+	)
+	assert_null(
+		session.get("max_antimatter_seconds"),
+		"IncursionSession must not keep the duplicate max_antimatter_seconds source"
 	)
