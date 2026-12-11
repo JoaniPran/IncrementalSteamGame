@@ -15,7 +15,7 @@ Desde la raíz del repositorio:
 
 ```bash
 # 1. Suite GUT completa
-godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit
+godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit,res://tests/integration -ginclude_subdirs -gexit
 
 # 2. Cobertura 100% y pureza en src/core/
 godot --headless -s tests/tools/verify_core_coverage.gd
