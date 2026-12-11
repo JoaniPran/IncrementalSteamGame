@@ -946,3 +946,81 @@ func test_us1_fuel_critical_signal_emitted_when_crossing_threshold() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func test_us2_retreat_signals_auto_liquidation_and_incursion_end_on_antimatter_depletion() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	session.set_process(false)
+
+	var expected_signals: Array[String] = [
+		"incursion_retreat_started",
+		"incursion_invulnerability_changed",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(
+			session.has_signal(sig_name), "GameSession must declare signal %s" % sig_name
+		)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		remove_child(session)
+		session.free()
+		return
+
+	var biomass_gain: BigNumber = BigNumber.try_parse(5.0, 2)
+	var scrap_gain: BigNumber = BigNumber.try_parse(3.0, 1)
+	incursion.add_pending_loot(biomass_gain, scrap_gain)
+	watch_signals(session)
+
+	# Drain the full 20 s reserve; the last tick must close the round.
+	for _i: int in range(80):
+		session._process(0.25)
+	assert_true(incursion.is_finished, "Depleting Antimatter must finish the active incursion")
+	assert_eq(
+		incursion.finish_reason,
+		IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA,
+		"Automatic closure must use AGOTAMIENTO_ANTIMATERIA"
+	)
+	assert_signal_emitted_with_parameters(
+		session,
+		"incursion_retreat_started",
+		[IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA]
+	)
+	assert_signal_emitted_with_parameters(
+		session, "incursion_invulnerability_changed", [true]
+	)
+	assert_signal_emit_count(
+		session,
+		"incursion_retreat_started",
+		1,
+		"Retreat start must be emitted exactly once"
+	)
+
+	# Advance the deterministic retreat to completion.
+	for _i: int in range(8):
+		session._process(0.25)
+	assert_almost_eq(
+		incursion.retreat_progress, 1.0, 1e-6, "Retreat must complete at progress 1.0"
+	)
+	assert_signal_emitted_with_parameters(session, "incursion_ended", [false])
+	assert_signal_emitted_with_parameters(
+		session, "screen_requested", [GameSessionScript.Screen.MOTHERSHIP]
+	)
+
+	var state: GameState = session.get_game_state()
+	assert_true(
+		state.biomass.eq(biomass_gain),
+		"Automatic liquidation must credit pending biomass exactly once"
+	)
+	assert_true(
+		state.scrap.eq(scrap_gain), "Automatic liquidation must credit pending scrap exactly once"
+	)
+
+	remove_child(session)
+	session.free()
