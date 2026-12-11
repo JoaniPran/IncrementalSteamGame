@@ -9,8 +9,7 @@ const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE
-var max_antimatter_seconds: float = ZONE_1_MAX_ANTIMATTER_SECONDS
-var antimatter_seconds: float = ZONE_1_MAX_ANTIMATTER_SECONDS
+var antimatter: AntimatterReserve = null
 var ufo_integrity_percent: float = ZONE_1_UFO_INTEGRITY_PERCENT
 var ufo_spawn_anchor: Vector2 = ZONE_1_UFO_SPAWN_ANCHOR
 var tractor_beam_active: bool = false
@@ -33,12 +32,16 @@ func _init(
 ) -> void:
 	zone_id = p_zone_id if not String(p_zone_id).is_empty() else ZONE_1_ID
 	framing_scale = p_framing_scale if p_framing_scale > 0.0 else ZONE_1_FRAMING_SCALE
-	max_antimatter_seconds = (
+	var sanitized_max_seconds: float = (
 		p_max_antimatter_seconds
-		if p_max_antimatter_seconds > 0.0
+		if (
+			p_max_antimatter_seconds > 0.0
+			and not is_nan(p_max_antimatter_seconds)
+			and not is_inf(p_max_antimatter_seconds)
+		)
 		else ZONE_1_MAX_ANTIMATTER_SECONDS
 	)
-	antimatter_seconds = max_antimatter_seconds
+	antimatter = AntimatterReserve.new(BigNumber.from_non_negative(sanitized_max_seconds))
 	ufo_integrity_percent = ZONE_1_UFO_INTEGRITY_PERCENT
 	ufo_spawn_anchor = p_ufo_spawn_anchor
 	tractor_beam_active = false
@@ -63,8 +66,8 @@ static func create_zone_1() -> IncursionSession:
 func apply_antimatter_tick(dt: float) -> void:
 	if is_finished or dt <= 0.0 or is_nan(dt) or is_inf(dt):
 		return
-	antimatter_seconds = clampf(antimatter_seconds - dt, 0.0, max_antimatter_seconds)
-	if antimatter_seconds <= 0.0:
+	antimatter.apply_drain(dt)
+	if antimatter.is_depleted():
 		finish()
 
 
@@ -80,6 +83,7 @@ func set_ufo_integrity(percent: float) -> void:
 
 func set_paused(paused: bool) -> Array[StringName]:
 	is_paused = paused
+	antimatter.set_paused(paused)
 	var released: Array[StringName] = []
 	if is_paused:
 		flight_state.velocity = Vector2.ZERO
@@ -113,7 +117,7 @@ func step_frame(
 		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
 	)
 	var blocked: bool = (
-		is_finished or is_paused or antimatter_seconds <= 0.0 or ufo_integrity_percent <= 0.0
+		is_finished or is_paused or antimatter.is_depleted() or ufo_integrity_percent <= 0.0
 	)
 	if blocked:
 		flight_state.velocity = Vector2.ZERO
@@ -174,9 +178,10 @@ func finish() -> void:
 
 func duplicate_state() -> IncursionSession:
 	var copy: IncursionSession = IncursionSession.new(
-		zone_id, framing_scale, max_antimatter_seconds, ufo_spawn_anchor
+		zone_id, framing_scale, _big_number_to_float(antimatter.max_seconds), ufo_spawn_anchor
 	)
-	copy.antimatter_seconds = antimatter_seconds
+	copy.antimatter.remaining_seconds = antimatter.remaining_seconds.add(BigNumber.zero())
+	copy.antimatter.drain_state = antimatter.drain_state
 	copy.ufo_integrity_percent = ufo_integrity_percent
 	copy.tractor_beam_active = tractor_beam_active
 	copy.pending_biomass = pending_biomass.add(BigNumber.zero())
@@ -184,3 +189,9 @@ func duplicate_state() -> IncursionSession:
 	copy.is_finished = is_finished
 	copy.is_paused = is_paused
 	return copy
+
+
+static func _big_number_to_float(value: BigNumber) -> float:
+	if value == null:
+		return 0.0
+	return value.mantissa() * pow(10.0, float(value.exponent()))

@@ -30,7 +30,12 @@ func sync_from_session(incursion: IncursionSession) -> void:
 		_antimatter_label.text = "Antimateria: 20.0 s"
 		_integrity_label.text = "Integridad: 100%"
 		return
-	_antimatter_label.text = "Antimateria: %.1f s" % maxf(incursion.antimatter_seconds, 0.0)
+	_antimatter_label.text = "Antimateria: %.1f s" % _antimatter_seconds(incursion)
+
+
+func _antimatter_seconds(incursion: IncursionSession) -> float:
+	var remaining: BigNumber = incursion.antimatter.remaining_seconds
+	return maxf(remaining.mantissa() * pow(10.0, float(remaining.exponent())), 0.0)
 	_integrity_label.text = (
 		"Integridad: %d%%" % int(roundf(clampf(incursion.ufo_integrity_percent, 0.0, 100.0)))
 	)
