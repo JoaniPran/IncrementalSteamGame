@@ -100,3 +100,54 @@ func test_resolve_params_boulder_beast_heavy_boundary() -> void:
 		heavy_weight_ratio <= level_1.max_weight_capacity,
 		"boulder_beast_heavy (1.25) must be abducible at internal level 1"
 	)
+
+
+func test_metabolism_factor_uses_internal_level_plus_one() -> void:
+	assert_eq(
+		MothershipUpgradeEffects.metabolism_factor(0),
+		1,
+		"Internal level 0 (display Nivel 1) must have a neutral factor of 1"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.metabolism_factor(1),
+		2,
+		"Internal level 1 (display Nivel 2) must multiply biomass by 2"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.metabolism_factor(4),
+		5,
+		"Internal level 4 (display Nivel 5) must multiply biomass by 5"
+	)
+
+
+func test_metabolism_factor_sanitizes_negative_levels() -> void:
+	assert_eq(
+		MothershipUpgradeEffects.metabolism_factor(-3),
+		1,
+		"Negative internal levels must sanitize to factor 1"
+	)
+
+
+func test_resolve_params_sets_metabolism_multiplier_from_internal_level() -> void:
+	var base: IncursionAbductionParams = _make_base_params()
+	var level_0: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 0)
+	var level_1: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(base, 0, 1)
+
+	assert_almost_eq(
+		level_0.metabolism_multiplier,
+		1.0,
+		1e-6,
+		"Internal level 0 must resolve metabolism_multiplier to 1.0"
+	)
+	assert_almost_eq(
+		level_1.metabolism_multiplier,
+		2.0,
+		1e-6,
+		"Internal level 1 must resolve metabolism_multiplier to 2.0"
+	)
+	assert_almost_eq(
+		base.metabolism_multiplier,
+		1.0,
+		1e-6,
+		"resolve_params must not mutate the base instance metabolism_multiplier"
+	)
