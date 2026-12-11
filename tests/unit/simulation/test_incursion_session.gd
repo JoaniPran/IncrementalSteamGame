@@ -427,3 +427,179 @@ func test_incursion_session_removed_duplicate_antimatter_sources() -> void:
 		session.get("max_antimatter_seconds"),
 		"IncursionSession must not keep the duplicate max_antimatter_seconds source"
 	)
+
+
+func _make_abducting_entity(
+	session: IncursionSession, entity_id: StringName, position: Vector2
+) -> TerrainEntityState:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(
+		entity_id,
+		cfg,
+		position,
+		820.0,
+		96.0,
+		1824.0,
+		1.0
+	)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	session.abduction_controller.register_entity(entity)
+	return entity
+
+
+func test_us2_finish_reason_retreat_fields_and_duration_contract() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_eq(
+		int(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA),
+		0,
+		"FinishReason.AGOTAMIENTO_ANTIMATERIA must be the zero-valued enum entry"
+	)
+	assert_true(
+		IncursionSession.RETREAT_DURATION_SECONDS > 0.0,
+		"RETREAT_DURATION_SECONDS must be a positive parameterized duration"
+	)
+	assert_false(session.is_retreating, "is_retreating must default to false")
+	assert_false(session.is_invulnerable, "is_invulnerable must default to false")
+	assert_almost_eq(session.retreat_progress, 0.0, 1e-6, "retreat_progress must default to 0.0")
+
+
+func test_us2_finish_antimatter_forces_beam_off_stops_vocals_and_invulnerability() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Activate beam and acquire a vocal so finish() has something to stop.
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.beam_state.is_suction_enabled(), "Beam should be enabled before finish()")
+
+	var entity: TerrainEntityState = _make_abducting_entity(
+		session, &"cow_finish_01", Vector2(mouse_pos.x, 820.0 - 12.0)
+	)
+	var voice: Dictionary = session.abduction_controller.polyphony.try_acquire_voice(
+		entity.entity_id, entity.config.species_category
+	)
+	assert_false(voice.is_empty(), "Setup must acquire an active vocal before finish()")
+	entity.active_voice_slot = int(voice.get("slot_index", -1))
+	session.add_pending_loot(BigNumber.from_non_negative(7.0), BigNumber.from_non_negative(3.0))
+	session.flight_state.velocity = Vector2(120.0, -40.0)
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+
+	assert_true(session.is_finished, "finish() must set is_finished")
+	assert_eq(
+		session.finish_reason,
+		IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA,
+		"finish() must record the typed reason"
+	)
+	assert_true(session.is_retreating, "finish() must start the retreat sequence")
+	assert_true(session.is_invulnerable, "finish() must enable invulnerability")
+	assert_false(
+		session.beam_state.is_suction_enabled(), "finish() must force the tractor beam off"
+	)
+	assert_false(session.tractor_beam_active, "finish() must clear tractor_beam_active")
+	assert_eq(session.flight_state.velocity, Vector2.ZERO, "finish() must zero flight velocity")
+	assert_eq(
+		session.abduction_controller.polyphony.get_active_voice_count(),
+		0,
+		"finish() must stop all active vocals"
+	)
+	assert_true(
+		session.pending_biomass.eq(BigNumber.from_non_negative(7.0)),
+		"finish() must not alter already-credited pending biomass"
+	)
+
+
+func test_us2_step_retreat_clamps_and_sanitizes_invalid_delta() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	assert_almost_eq(session.retreat_progress, 0.0, 1e-6)
+
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 0.5)
+	assert_almost_eq(session.retreat_progress, 0.5, 1e-5, "step_retreat must advance linearly")
+
+	var frozen: float = session.retreat_progress
+	session.step_retreat(-0.5)
+	assert_almost_eq(session.retreat_progress, frozen, 1e-6, "negative delta must be ignored")
+	session.step_retreat(NAN)
+	assert_almost_eq(session.retreat_progress, frozen, 1e-6, "NaN delta must be ignored")
+	session.step_retreat(INF)
+	assert_almost_eq(session.retreat_progress, frozen, 1e-6, "INF delta must be ignored")
+
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 10.0)
+	assert_almost_eq(session.retreat_progress, 1.0, 1e-6, "step_retreat must clamp at 1.0")
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS)
+	assert_almost_eq(
+		session.retreat_progress, 1.0, 1e-6, "step_retreat must stay clamped at 1.0"
+	)
+
+
+func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	var entity: TerrainEntityState = _make_abducting_entity(
+		session, &"cow_release_01", Vector2(mouse_pos.x, 820.0 - 40.0)
+	)
+	var biomass_before: BigNumber = session.pending_biomass.add(BigNumber.zero())
+	var scrap_before: BigNumber = session.pending_scrap.add(BigNumber.zero())
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	var released: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, true
+	)
+
+	assert_eq(
+		entity.cycle_state,
+		TerrainEntityState.CycleState.FREE_FALL,
+		"ABDUCTING entities must be released to FREE_FALL after finish()"
+	)
+	assert_true(released.has(&"cow_release_01"), "Released entity id must be returned")
+	assert_false(
+		session.beam_state.is_suction_enabled(),
+		"step_frame must keep the beam force_off after finish()"
+	)
+	assert_true(
+		session.pending_biomass.eq(biomass_before),
+		"Released prey must not credit pending biomass"
+	)
+	assert_true(
+		session.pending_scrap.eq(scrap_before), "Released prey must not credit pending scrap"
+	)
+	assert_false(
+		session.get_last_abduction_events().captured_events.size() > 0,
+		"No capture events may occur after finish()"
+	)
+
+
+func test_us2_duplicate_state_copies_finish_and_retreat_fields_independently() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 0.25)
+
+	var copy: IncursionSession = session.duplicate_state()
+	assert_true(copy.is_finished, "duplicate_state must copy is_finished")
+	assert_eq(
+		copy.finish_reason,
+		IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA,
+		"duplicate_state must copy finish_reason"
+	)
+	assert_true(copy.is_retreating, "duplicate_state must copy is_retreating")
+	assert_true(copy.is_invulnerable, "duplicate_state must copy is_invulnerable")
+	assert_almost_eq(
+		copy.retreat_progress, session.retreat_progress, 1e-6, "duplicate_state must copy retreat_progress"
+	)
+
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS)
+	assert_true(
+		not is_equal_approx(copy.retreat_progress, session.retreat_progress),
+		"Duplicate retreat progress must be independent from the original"
+	)

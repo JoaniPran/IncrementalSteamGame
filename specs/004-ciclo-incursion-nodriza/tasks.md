@@ -91,7 +91,7 @@
 
 ### 1. Recursos de datos y tests unitarios (Red)
 
-- [ ] T113 [P] [US2] Extender `tests/unit/simulation/test_incursion_session.gd` (junto a su `.uid`) con tests Red de `IncursionSession.FinishReason`, `finish_reason`, `is_retreating`, `is_invulnerable`, `retreat_progress`, `RETREAT_DURATION_SECONDS` (`data-model.md` §1.2), `finish(AGOTAMIENTO_ANTIMATERIA)` (rayo `force_off`, vocales detenidas, velocidad cero), `step_retreat(delta)` con clamp `0..1`, `delta` inválido y liberación `ABDUCTING → FREE_FALL` sin acreditar botín
+- [x] T113 [P] [US2] Extender `tests/unit/simulation/test_incursion_session.gd` (junto a su `.uid`) con tests Red de `IncursionSession.FinishReason`, `finish_reason`, `is_retreating`, `is_invulnerable`, `retreat_progress`, `RETREAT_DURATION_SECONDS` (`data-model.md` §1.2), `finish(AGOTAMIENTO_ANTIMATERIA)` (rayo `force_off`, vocales detenidas, velocidad cero), `step_retreat(delta)` con clamp `0..1`, `delta` inválido y liberación `ABDUCTING → FREE_FALL` sin acreditar botín
 - [ ] T114 [P] [US2] Extender `tests/unit/services/test_game_session_contract.gd` (junto a su `.uid`) con tests Red de `incursion_retreat_started(reason)`, `incursion_invulnerability_changed(is_invulnerable)`, auto-liquidación al completar `retreat_progress >= 1.0`, `incursion_ended(false)` y `screen_requested(MOTHERSHIP)` según `contracts/incursion-cycle-mothership-contract.md` §1.3
 
 ### 2. Lógica pura y determinista en `src/core/` (Green)
