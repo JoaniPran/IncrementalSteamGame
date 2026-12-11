@@ -66,6 +66,7 @@ static func create_zone_1() -> IncursionSession:
 func apply_antimatter_tick(dt: float) -> void:
 	if is_finished or dt <= 0.0 or is_nan(dt) or is_inf(dt):
 		return
+	@warning_ignore("return_value_discarded")
 	antimatter.apply_drain(dt)
 	if antimatter.is_depleted():
 		finish()

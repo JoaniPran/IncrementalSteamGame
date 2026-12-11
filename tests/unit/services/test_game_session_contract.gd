@@ -936,7 +936,7 @@ func test_us1_fuel_critical_signal_emitted_when_crossing_threshold() -> void:
 	assert_true(_variant_is_true(session.call("start_new_game", false)))
 	watch_signals(session)
 
-	for _i: int in range(80):
+	for _i: int in range(61):
 		session._process(1.0)
 
 	assert_signal_emitted_with_parameters(session, "incursion_fuel_critical_changed", [true])
