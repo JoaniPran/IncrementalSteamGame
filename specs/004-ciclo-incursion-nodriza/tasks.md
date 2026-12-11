@@ -145,7 +145,7 @@
 
 ### 4. Tests de integración GUT
 
-- [ ] T132 [US3] Crear `tests/integration/test_suction_upgrade_cycle.gd` (junto a su `.uid`) con `CycleHarness`: compra válida de `suction_force` (descuento exacto, nivel `+1`, coste siguiente `15`, guardado atómico), rechazo por saldo insuficiente/nivel máximo sin mutación, recarga del `save.json` con `upgrade_levels[&"suction_force"]` persistido y nueva incursión con `suction_power = 400.0` en interno `1` que levanta `boulder_beast_heavy` (depende de T101, T102, T131; cita `data-model.md` §3 para `GameState.apply_upgrade_purchase`, `SaveStore.write_cycle_update` y `schema_version = 2`)
+- [x] T132 [US3] Crear `tests/integration/test_suction_upgrade_cycle.gd` (junto a su `.uid`) con `CycleHarness`: compra válida de `suction_force` (descuento exacto, nivel `+1`, coste siguiente `15`, guardado atómico), rechazo por saldo insuficiente/nivel máximo sin mutación, recarga del `save.json` con `upgrade_levels[&"suction_force"]` persistido y nueva incursión con `suction_power = 400.0` en interno `1` que levanta `boulder_beast_heavy` (depende de T101, T102, T131; cita `data-model.md` §3 para `GameState.apply_upgrade_purchase`, `SaveStore.write_cycle_update` y `schema_version = 2`)
 
 **Checkpoint**: US3 comprable, persistida y con efecto real en la incursión.
 
