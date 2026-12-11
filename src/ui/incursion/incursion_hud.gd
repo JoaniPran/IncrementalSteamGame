@@ -80,6 +80,11 @@ func _connect_session_signals() -> void:
 			_on_incursion_fuel_critical_changed
 		)
 		assert(err_crit == OK)
+	if not GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
+		var err_retreat: Error = GameSession.incursion_retreat_started.connect(
+			_on_incursion_retreat_started
+		)
+		assert(err_retreat == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -101,6 +106,8 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_fuel_critical_changed.disconnect(
 			_on_incursion_fuel_critical_changed
 		)
+	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
+		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
 
 
 func _on_incursion_started(session: IncursionSession) -> void:
@@ -130,6 +137,10 @@ func _on_incursion_antimatter_changed(
 
 func _on_incursion_fuel_critical_changed(is_critical: bool) -> void:
 	_fuel_critical_label.visible = is_critical
+
+
+func _on_incursion_retreat_started(_reason: int) -> void:
+	_fuel_critical_label.visible = false
 
 
 func _update_biomass(formatted_display: String) -> void:
