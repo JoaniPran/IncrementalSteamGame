@@ -388,8 +388,7 @@ func test_incursion_session_pause_freezes_delegated_antimatter_reserve() -> void
 	assert_eq(session.get("is_paused"), true)
 	session.apply_antimatter_tick(5.0)
 	assert_true(
-		_remaining_seconds(session).eq(frozen),
-		"apply_antimatter_tick must not drain while paused"
+		_remaining_seconds(session).eq(frozen), "apply_antimatter_tick must not drain while paused"
 	)
 
 	session.set_paused(false)
@@ -440,15 +439,7 @@ func _make_abducting_entity(
 	cfg.size_multiplier = 2.0
 	cfg.weight_ratio = 1.0
 	var entity: TerrainEntityState = TerrainEntityState.new()
-	entity.reset(
-		entity_id,
-		cfg,
-		position,
-		820.0,
-		96.0,
-		1824.0,
-		1.0
-	)
+	entity.reset(entity_id, cfg, position, 820.0, 96.0, 1824.0, 1.0)
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	session.abduction_controller.register_entity(entity)
 	return entity
@@ -535,9 +526,7 @@ func test_us2_step_retreat_clamps_and_sanitizes_invalid_delta() -> void:
 	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 10.0)
 	assert_almost_eq(session.retreat_progress, 1.0, 1e-6, "step_retreat must clamp at 1.0")
 	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS)
-	assert_almost_eq(
-		session.retreat_progress, 1.0, 1e-6, "step_retreat must stay clamped at 1.0"
-	)
+	assert_almost_eq(session.retreat_progress, 1.0, 1e-6, "step_retreat must stay clamped at 1.0")
 
 
 func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot() -> void:
@@ -553,9 +542,7 @@ func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot(
 	var scrap_before: BigNumber = session.pending_scrap.add(BigNumber.zero())
 
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
-	var released: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, true
-	)
+	var released: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
 
 	assert_eq(
 		entity.cycle_state,
@@ -568,8 +555,7 @@ func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot(
 		"step_frame must keep the beam force_off after finish()"
 	)
 	assert_true(
-		session.pending_biomass.eq(biomass_before),
-		"Released prey must not credit pending biomass"
+		session.pending_biomass.eq(biomass_before), "Released prey must not credit pending biomass"
 	)
 	assert_true(
 		session.pending_scrap.eq(scrap_before), "Released prey must not credit pending scrap"
@@ -595,7 +581,10 @@ func test_us2_duplicate_state_copies_finish_and_retreat_fields_independently() -
 	assert_true(copy.is_retreating, "duplicate_state must copy is_retreating")
 	assert_true(copy.is_invulnerable, "duplicate_state must copy is_invulnerable")
 	assert_almost_eq(
-		copy.retreat_progress, session.retreat_progress, 1e-6, "duplicate_state must copy retreat_progress"
+		copy.retreat_progress,
+		session.retreat_progress,
+		1e-6,
+		"duplicate_state must copy retreat_progress"
 	)
 
 	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS)

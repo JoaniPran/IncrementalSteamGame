@@ -145,8 +145,6 @@ func test_us1_critical_signal_fires_when_crossing_twenty_five_percent() -> void:
 		remaining = _session.get_tracked_antimatter_seconds()
 		guard += 1
 
-	assert_signal_emitted_with_parameters(
-		_session, "incursion_fuel_critical_changed", [true]
-	)
+	assert_signal_emitted_with_parameters(_session, "incursion_fuel_critical_changed", [true])
 	assert_true(_critical_label().visible, "Critical label must show after crossing 25%")
 	assert_between(_bar().value, 0.0, 25.0, "Critical bar must stay under the threshold")

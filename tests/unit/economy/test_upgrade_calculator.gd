@@ -1,5 +1,8 @@
 extends GutTest
 
+const SUCTION_FORCE_PATH: String = "res://src/data/upgrades/suction_force.tres"
+const METABOLISM_PATH: String = "res://src/data/upgrades/metabolism.tres"
+
 
 func _make_upgrade(
 	id: StringName,
@@ -68,7 +71,7 @@ func test_upgrade_calculator_can_afford_checks_branch_currency_and_cap() -> void
 
 
 func test_suction_force_resource_matches_data_model_definition() -> void:
-	var def: UpgradeDefinition = load("res://src/data/upgrades/suction_force.tres")
+	var def: UpgradeDefinition = load(SUCTION_FORCE_PATH)
 	assert_not_null(def, "suction_force.tres must exist and load as UpgradeDefinition")
 	if def == null:
 		return
@@ -86,7 +89,7 @@ func test_suction_force_resource_matches_data_model_definition() -> void:
 
 
 func test_suction_force_cost_curve_matches_internal_levels() -> void:
-	var def: UpgradeDefinition = load("res://src/data/upgrades/suction_force.tres")
+	var def: UpgradeDefinition = load(SUCTION_FORCE_PATH)
 	assert_not_null(def, "suction_force.tres must exist")
 	if def == null:
 		return
@@ -101,7 +104,7 @@ func test_suction_force_cost_curve_matches_internal_levels() -> void:
 
 
 func test_suction_force_can_afford_exact_balance_and_max_level() -> void:
-	var def: UpgradeDefinition = load("res://src/data/upgrades/suction_force.tres")
+	var def: UpgradeDefinition = load(SUCTION_FORCE_PATH)
 	assert_not_null(def, "suction_force.tres must exist")
 	if def == null:
 		return
@@ -115,8 +118,7 @@ func test_suction_force_can_afford_exact_balance_and_max_level() -> void:
 
 	state.biomass = BigNumber.try_parse(9.9, 0)
 	assert_false(
-		UpgradeCalculator.can_afford(state, def),
-		"Balance below cost (9.9) must not be affordable"
+		UpgradeCalculator.can_afford(state, def), "Balance below cost (9.9) must not be affordable"
 	)
 
 	state.biomass = BigNumber.try_parse(1.0, 3)
@@ -129,7 +131,7 @@ func test_suction_force_can_afford_exact_balance_and_max_level() -> void:
 
 
 func test_metabolism_resource_matches_data_model_definition() -> void:
-	var def: UpgradeDefinition = load("res://src/data/upgrades/metabolism.tres")
+	var def: UpgradeDefinition = load(METABOLISM_PATH)
 	assert_not_null(def, "metabolism.tres must exist and load as UpgradeDefinition")
 	if def == null:
 		return
@@ -147,7 +149,7 @@ func test_metabolism_resource_matches_data_model_definition() -> void:
 
 
 func test_metabolism_cost_curve_matches_internal_levels() -> void:
-	var def: UpgradeDefinition = load("res://src/data/upgrades/metabolism.tres")
+	var def: UpgradeDefinition = load(METABOLISM_PATH)
 	assert_not_null(def, "metabolism.tres must exist")
 	if def == null:
 		return
@@ -162,7 +164,7 @@ func test_metabolism_cost_curve_matches_internal_levels() -> void:
 
 
 func test_metabolism_can_afford_exact_balance_and_max_level() -> void:
-	var def: UpgradeDefinition = load("res://src/data/upgrades/metabolism.tres")
+	var def: UpgradeDefinition = load(METABOLISM_PATH)
 	assert_not_null(def, "metabolism.tres must exist")
 	if def == null:
 		return
@@ -176,6 +178,5 @@ func test_metabolism_can_afford_exact_balance_and_max_level() -> void:
 
 	state.biomass = BigNumber.try_parse(9.9, 0)
 	assert_false(
-		UpgradeCalculator.can_afford(state, def),
-		"Balance below cost (9.9) must not be affordable"
+		UpgradeCalculator.can_afford(state, def), "Balance below cost (9.9) must not be affordable"
 	)

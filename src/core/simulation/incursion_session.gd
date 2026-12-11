@@ -157,9 +157,7 @@ func step_frame(
 	return released
 
 
-func _append_released_ids(
-	released: Array[StringName], entity_ids: Array[StringName]
-) -> void:
+func _append_released_ids(released: Array[StringName], entity_ids: Array[StringName]) -> void:
 	for rel_id: StringName in entity_ids:
 		if not released.has(rel_id):
 			released.append(rel_id)
@@ -200,9 +198,7 @@ func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void
 func step_retreat(delta: float) -> void:
 	if not is_retreating or delta <= 0.0 or is_nan(delta) or is_inf(delta):
 		return
-	retreat_progress = clampf(
-		retreat_progress + (delta / RETREAT_DURATION_SECONDS), 0.0, 1.0
-	)
+	retreat_progress = clampf(retreat_progress + (delta / RETREAT_DURATION_SECONDS), 0.0, 1.0)
 
 
 func duplicate_state() -> IncursionSession:

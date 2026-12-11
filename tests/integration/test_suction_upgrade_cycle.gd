@@ -35,8 +35,8 @@ func _grant_biomass(mantissa: float, exponent: int = 0) -> void:
 
 
 func _read_save() -> String:
-	var save_path: String = (
-		_harness.get_save_sandbox().get_dir().path_join(SaveStore.SAVE_FILE_NAME)
+	var save_path: String = _harness.get_save_sandbox().get_dir().path_join(
+		SaveStore.SAVE_FILE_NAME
 	)
 	return FileAccess.get_file_as_string(save_path)
 
@@ -93,11 +93,11 @@ func test_valid_purchase_discounts_exactly_and_persists_atomically() -> void:
 		"Next level cost must be 15"
 	)
 
-	var save_path: String = (
-		_harness.get_save_sandbox().get_dir().path_join(SaveStore.SAVE_FILE_NAME)
+	var save_path: String = _harness.get_save_sandbox().get_dir().path_join(
+		SaveStore.SAVE_FILE_NAME
 	)
-	var temp_path: String = (
-		_harness.get_save_sandbox().get_dir().path_join(SaveStore.TEMP_FILE_NAME)
+	var temp_path: String = _harness.get_save_sandbox().get_dir().path_join(
+		SaveStore.TEMP_FILE_NAME
 	)
 	assert_true(FileAccess.file_exists(save_path), "save.json must exist after the purchase")
 	assert_false(FileAccess.file_exists(temp_path), "save.tmp must not remain after commit")
@@ -115,9 +115,7 @@ func test_valid_purchase_discounts_exactly_and_persists_atomically() -> void:
 	assert_not_null(persisted)
 	if persisted == null:
 		return
-	assert_eq(
-		persisted.get_upgrade_level(&"suction_force"), 1, "Purchased level must be persisted"
-	)
+	assert_eq(persisted.get_upgrade_level(&"suction_force"), 1, "Purchased level must be persisted")
 	assert_true(persisted.biomass.is_zero(), "Persisted balance must match the exact discount")
 
 
@@ -151,17 +149,14 @@ func test_max_level_rejection_does_not_mutate_state_or_save() -> void:
 	var maxed: GameState = _session.get_game_state()
 	assert_eq(maxed.get_upgrade_level(&"suction_force"), definition.max_level)
 	assert_true(
-		UpgradeCalculator.is_max_level(
-			definition, maxed.get_upgrade_level(&"suction_force")
-		),
+		UpgradeCalculator.is_max_level(definition, maxed.get_upgrade_level(&"suction_force")),
 		"Definition must report max level"
 	)
 
 	var save_before: String = _read_save()
 	var biomass_before: BigNumber = maxed.biomass
 	assert_false(
-		_session.purchase_upgrade(&"suction_force"),
-		"Purchase at max level must be rejected"
+		_session.purchase_upgrade(&"suction_force"), "Purchase at max level must be rejected"
 	)
 	var after: GameState = _session.get_game_state()
 	assert_eq(
@@ -188,7 +183,7 @@ func test_reload_snapshots_suction_power_and_lifts_boulder_beast_heavy() -> void
 	assert_eq(
 		reloaded_state.get_upgrade_level(&"suction_force"),
 		1,
-		"upgrade_levels[&\"suction_force\"] must survive a save reload"
+		'upgrade_levels[&"suction_force"] must survive a save reload'
 	)
 
 	assert_true(reloaded.start_incursion(), "Reloaded session must start a new incursion")

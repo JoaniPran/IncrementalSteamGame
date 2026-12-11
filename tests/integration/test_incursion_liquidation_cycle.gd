@@ -72,9 +72,7 @@ func test_us2_full_liquidation_cycle_after_antimatter_depletion() -> void:
 	)
 	assert_true(incursion.is_invulnerable, "Round closure must enable invulnerability")
 	assert_eq(retreat_reasons.size(), 1, "Retreat must be announced exactly once")
-	assert_signal_emitted_with_parameters(
-		_session, "incursion_invulnerability_changed", [true]
-	)
+	assert_signal_emitted_with_parameters(_session, "incursion_invulnerability_changed", [true])
 
 	# In-transit prey must be released by gravity without crediting extra loot.
 	var released: Array[StringName] = incursion.step_frame(
@@ -87,8 +85,7 @@ func test_us2_full_liquidation_cycle_after_antimatter_depletion() -> void:
 	)
 	assert_true(released.has(&"cow_liquidate_01"))
 	assert_true(
-		incursion.pending_biomass.eq(biomass_gain),
-		"Released prey must not change pending biomass"
+		incursion.pending_biomass.eq(biomass_gain), "Released prey must not change pending biomass"
 	)
 	assert_true(
 		incursion.pending_scrap.eq(scrap_gain), "Released prey must not change pending scrap"

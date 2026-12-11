@@ -18,8 +18,8 @@ func after_each() -> void:
 
 
 func _read_save() -> String:
-	var save_path: String = (
-		_harness.get_save_sandbox().get_dir().path_join(SaveStore.SAVE_FILE_NAME)
+	var save_path: String = _harness.get_save_sandbox().get_dir().path_join(
+		SaveStore.SAVE_FILE_NAME
 	)
 	return FileAccess.get_file_as_string(save_path)
 
@@ -96,7 +96,7 @@ func _assert_valid_save(expected_level: int) -> void:
 	assert_eq(
 		persisted.get_upgrade_level(&"metabolism"),
 		expected_level,
-		"upgrade_levels[&\"metabolism\"] must be persisted"
+		'upgrade_levels[&"metabolism"] must be persisted'
 	)
 
 
@@ -126,8 +126,7 @@ func test_full_metabolism_liquidation_purchase_cycle() -> void:
 	if liquidated == null:
 		return
 	assert_true(
-		liquidated.biomass.eq(seed_biomass),
-		"Liquidation must credit the pending biomass exactly"
+		liquidated.biomass.eq(seed_biomass), "Liquidation must credit the pending biomass exactly"
 	)
 	assert_eq(liquidated.get_upgrade_level(&"metabolism"), 0, "Metabolism must start at level 0")
 	_assert_valid_save(0)
@@ -138,7 +137,9 @@ func test_full_metabolism_liquidation_purchase_cycle() -> void:
 	)
 	var after_purchase: GameState = _session.get_game_state()
 	assert_eq(
-		after_purchase.get_upgrade_level(&"metabolism"), 1, "Purchase must increase the level by one"
+		after_purchase.get_upgrade_level(&"metabolism"),
+		1,
+		"Purchase must increase the level by one"
 	)
 	assert_true(after_purchase.biomass.is_zero(), "Biomass must be discounted exactly")
 	_assert_valid_save(1)

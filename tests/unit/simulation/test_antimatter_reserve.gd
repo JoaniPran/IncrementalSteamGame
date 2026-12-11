@@ -130,7 +130,9 @@ func test_apply_drain_clamps_at_exact_zero_and_returns_true_only_at_floor() -> v
 	assert_true(_as_bool(reserve.call("is_depleted")))
 	assert_almost_eq(_as_float(reserve.call("percent")), 0.0, 1e-6)
 	assert_almost_eq(_as_float(reserve.call("percent_100")), 0.0, 1e-6)
-	assert_false(_as_bool(reserve.call("is_critical")), "Depleted reserve is not 'critical', it is empty")
+	assert_false(
+		_as_bool(reserve.call("is_critical")), "Depleted reserve is not 'critical', it is empty"
+	)
 
 
 func test_paused_reserve_freezes_exactly_without_pending_delta() -> void:
@@ -141,12 +143,16 @@ func test_paused_reserve_freezes_exactly_without_pending_delta() -> void:
 	var frozen: BigNumber = _remaining(reserve).add(BigNumber.zero())
 
 	reserve.call("set_paused", true)
-	assert_eq(_as_int(reserve.get("drain_state")), 1, "Pausing must switch drain_state to PAUSED (1)")
+	assert_eq(
+		_as_int(reserve.get("drain_state")), 1, "Pausing must switch drain_state to PAUSED (1)"
+	)
 	assert_false(_as_bool(reserve.call("apply_drain", 5.0)))
 	assert_true(_remaining(reserve).eq(frozen), "Paused reserve must not drain")
 
 	reserve.call("set_paused", false)
-	assert_eq(_as_int(reserve.get("drain_state")), 0, "Resuming must switch drain_state to ACTIVE (0)")
+	assert_eq(
+		_as_int(reserve.get("drain_state")), 0, "Resuming must switch drain_state to ACTIVE (0)"
+	)
 	assert_true(_remaining(reserve).eq(frozen), "Resuming must not apply accumulated pending delta")
 	assert_false(_as_bool(reserve.call("apply_drain", 0.1)))
 	assert_true(
@@ -169,9 +175,7 @@ func test_critical_threshold_is_inclusive_at_twenty_five_percent() -> void:
 	reserve.call("apply_drain", 14.99)
 	assert_false(_as_bool(reserve.call("is_critical")), "Just above 25 % must not be critical")
 	reserve.call("apply_drain", 0.01)
-	assert_almost_eq(
-		_as_float(reserve.call("percent_100")), CRITICAL_THRESHOLD_PERCENT, 1e-4
-	)
+	assert_almost_eq(_as_float(reserve.call("percent_100")), CRITICAL_THRESHOLD_PERCENT, 1e-4)
 	assert_true(_as_bool(reserve.call("is_critical")), "Exactly 25 % must be critical")
 	reserve.call("apply_drain", 0.01)
 	assert_true(_as_bool(reserve.call("is_critical")), "Below 25 % must remain critical")

@@ -50,8 +50,7 @@ func percent() -> float:
 
 	var exponent_diff: int = remaining_seconds.exponent() - max_seconds.exponent()
 	var ratio: float = (
-		(remaining_seconds.mantissa() / max_seconds.mantissa())
-		* pow(10.0, float(exponent_diff))
+		(remaining_seconds.mantissa() / max_seconds.mantissa()) * pow(10.0, float(exponent_diff))
 	)
 	if is_nan(ratio):
 		return 0.0

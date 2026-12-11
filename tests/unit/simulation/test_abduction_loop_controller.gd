@@ -537,7 +537,9 @@ func test_us4_inorganic_entities_yield_no_biomass_and_leave_scrap_untouched() ->
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 
 	var scrap_cfg: EntitySpeciesConfig = _make_inorganic_config(&"scrap_metabolism", 0.5)
-	var entity: TerrainEntityState = _make_abducting_entity(&"scrap_metabolism_01", scrap_cfg, ufo_pos)
+	var entity: TerrainEntityState = _make_abducting_entity(
+		&"scrap_metabolism_01", scrap_cfg, ufo_pos
+	)
 	controller.register_entity(entity)
 
 	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)

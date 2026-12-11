@@ -29,9 +29,7 @@ signal abduction_vocal_started(
 )
 signal abduction_vocal_stopped(entity_id: StringName, slot_index: int)
 signal tractor_beam_overload_changed(is_overloaded: bool)
-signal incursion_antimatter_changed(
-	remaining_seconds: float, max_seconds: float, percent: float
-)
+signal incursion_antimatter_changed(remaining_seconds: float, max_seconds: float, percent: float)
 signal incursion_fuel_critical_changed(is_critical: bool)
 signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
@@ -344,7 +342,9 @@ func start_antimatter_countdown(current_seconds: float, max_seconds: float) -> v
 	var remaining_value: BigNumber = BigNumber.from_non_negative(
 		clampf(current_seconds, 0.0, safe_max)
 	)
-	var reserve: AntimatterReserve = _active_incursion.antimatter if _active_incursion != null else null
+	var reserve: AntimatterReserve = (
+		_active_incursion.antimatter if _active_incursion != null else null
+	)
 	if reserve == null:
 		_standalone_antimatter = AntimatterReserve.new(max_value)
 		reserve = _standalone_antimatter

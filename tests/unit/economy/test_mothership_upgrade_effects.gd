@@ -79,10 +79,7 @@ func test_resolve_params_returns_new_instance_with_scaled_values() -> void:
 		"max_weight_capacity must scale with the weight capacity factor"
 	)
 	assert_almost_eq(
-		base.suction_power,
-		320.0,
-		1e-6,
-		"resolve_params must not mutate the base instance"
+		base.suction_power, 320.0, 1e-6, "resolve_params must not mutate the base instance"
 	)
 
 

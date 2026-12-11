@@ -66,9 +66,7 @@ func _connect_session_signals() -> void:
 			_on_incursion_pause_changed
 		)
 		assert(err_pause == OK)
-	if not GameSession.incursion_antimatter_changed.is_connected(
-		_on_incursion_antimatter_changed
-	):
+	if not GameSession.incursion_antimatter_changed.is_connected(_on_incursion_antimatter_changed):
 		var err_am: Error = GameSession.incursion_antimatter_changed.connect(
 			_on_incursion_antimatter_changed
 		)
@@ -96,16 +94,12 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_streak_changed.disconnect(_on_incursion_streak_changed)
 	if GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
 		GameSession.incursion_pause_changed.disconnect(_on_incursion_pause_changed)
-	if GameSession.incursion_antimatter_changed.is_connected(
-		_on_incursion_antimatter_changed
-	):
+	if GameSession.incursion_antimatter_changed.is_connected(_on_incursion_antimatter_changed):
 		GameSession.incursion_antimatter_changed.disconnect(_on_incursion_antimatter_changed)
 	if GameSession.incursion_fuel_critical_changed.is_connected(
 		_on_incursion_fuel_critical_changed
 	):
-		GameSession.incursion_fuel_critical_changed.disconnect(
-			_on_incursion_fuel_critical_changed
-		)
+		GameSession.incursion_fuel_critical_changed.disconnect(_on_incursion_fuel_critical_changed)
 	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
 		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
 
