@@ -79,7 +79,7 @@
 - [x] T165 [US2] Implement `toggle_debug_panel()`, `is_debug_panel_visible()`, and `get_debug_telemetry_snapshot(fps: float)` in `src/services/game_session.gd`
 - [x] T166 [US2] Create `src/ui/debug/DebugOverlay.tscn` (`CanvasLayer` `layer = 120`, `PROCESS_MODE_ALWAYS`, panel anchored to bottom-left corner and hidden by default, `MOUSE_FILTER_IGNORE` on root `Control` and all children, unique-name `%` labels) (+ `.uid`)
 - [x] T167 [US2] Implement `src/ui/debug/debug_overlay.gd` capturing `KEY_F1` and `KEY_QUOTELEFT` (`~`) in `_input()`, reacting to `GameSession.debug_panel_toggled`, and refreshing telemetry in `_process()` only while visible (+ `.uid`)
-- [ ] T168 [US2] Run GUT tests for `test_debug_telemetry_snapshot.gd` and `test_game_session_debug_contract.gd`, plus `tests/tools/verify_core_coverage.gd`
+- [x] T168 [US2] Run GUT tests for `test_debug_telemetry_snapshot.gd` and `test_game_session_debug_contract.gd`, plus `tests/tools/verify_core_coverage.gd`
 
 **Checkpoint**: US2 complete — HUD toggles cleanly on all screens and renders live canonical telemetry at 60 FPS.
 
