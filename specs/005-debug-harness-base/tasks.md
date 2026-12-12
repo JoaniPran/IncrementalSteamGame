@@ -77,7 +77,7 @@
 
 - [ ] T164 [US2] Implement pure `RefCounted` `DebugTelemetrySnapshot` (`data-model.md`: `DebugTelemetrySnapshot.fps`, `active_entities_count`, `scale_level`, `framing_scale`, `antimatter_remaining_seconds`, `antimatter_max_seconds`, `biomass_display`, `scrap_display`, `chromosomes_display`, `irreversible_scrap_floor_display`, `ufo_position`, `ufo_velocity`, `tractor_beam_active`, `has_active_incursion`) in `src/core/debug/debug_telemetry_snapshot.gd` (+ `.uid`)
 - [ ] T165 [US2] Implement `toggle_debug_panel()`, `is_debug_panel_visible()`, and `get_debug_telemetry_snapshot(fps: float)` in `src/services/game_session.gd`
-- [ ] T166 [US2] Create `src/ui/debug/DebugOverlay.tscn` (`CanvasLayer` `layer = 120`, `PROCESS_MODE_ALWAYS`, panel hidden by default, `MOUSE_FILTER_IGNORE` on root `Control` and all children, unique-name `%` labels) (+ `.uid`)
+- [ ] T166 [US2] Create `src/ui/debug/DebugOverlay.tscn` (`CanvasLayer` `layer = 120`, `PROCESS_MODE_ALWAYS`, panel anchored to bottom-left corner and hidden by default, `MOUSE_FILTER_IGNORE` on root `Control` and all children, unique-name `%` labels) (+ `.uid`)
 - [ ] T167 [US2] Implement `src/ui/debug/debug_overlay.gd` capturing `KEY_F1` and `KEY_QUOTELEFT` (`~`) in `_input()`, reacting to `GameSession.debug_panel_toggled`, and refreshing telemetry in `_process()` only while visible (+ `.uid`)
 - [ ] T168 [US2] Run GUT tests for `test_debug_telemetry_snapshot.gd` and `test_game_session_debug_contract.gd`, plus `tests/tools/verify_core_coverage.gd`
 
