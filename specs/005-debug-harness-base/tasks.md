@@ -93,7 +93,7 @@
 
 ### Tests for User Story 3 (Write FIRST — Ensure FAIL Before Implementation)
 
-- [ ] T169 [P] [US3] Create unit tests for `DebugHarnessController` (`Action.INJECT_BIOMASS`, `INJECT_SCRAP` preserving `irreversible_scrap_floor`, `INJECT_CHROMOSOMES`, `REFILL_ANTIMATTER` within `[0, max_seconds]`, `ADVANCE_SCALE` capped at `MAX_SCALE_LEVEL`, `BigNumber` non-negativity / no `NaN`/`INF`, and all context-blocked states) in `tests/unit/debug/test_debug_harness_controller.gd` (+ `.uid`)
+- [x] T169 [P] [US3] Create unit tests for `DebugHarnessController` (`Action.INJECT_BIOMASS`, `INJECT_SCRAP` preserving `irreversible_scrap_floor`, `INJECT_CHROMOSOMES`, `REFILL_ANTIMATTER` within `[0, max_seconds]`, `ADVANCE_SCALE` capped at `MAX_SCALE_LEVEL`, `BigNumber` non-negativity / no `NaN`/`INF`, and all context-blocked states) in `tests/unit/debug/test_debug_harness_controller.gd` (+ `.uid`)
 - [ ] T170 [P] [US3] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `execute_debug_action()` tests verifying `state_changed`, `incursion_antimatter_changed`, `debug_action_executed`, and zero `SaveStore`/`SettingsStore` calls per keypress
 - [ ] T171 [P] [US3] Extend `tests/integration/test_debug_harness_isolation_and_persistence.gd` with end-to-end tests for in-memory-only debug mutations, atomic `user://saves/` persistence on `complete_incursion`/`purchase_upgrade`/`perform_prestige`, and byte-identical `user://settings.cfg`
 
