@@ -38,7 +38,7 @@ func test_in_incursion_snapshot_captures_live_kinematics_antimatter_and_entities
 	state.scale_level = 2
 
 	var incursion: IncursionSession = IncursionSession.new(IncursionSession.ZONE_1_ID, 1.35, 45.0)
-	incursion.antimatter.apply_drain(12.5)
+	var _drained: bool = incursion.antimatter.apply_drain(12.5)
 	incursion.flight_state.position = Vector2(140.0, -85.0)
 	incursion.flight_state.velocity = Vector2(22.5, -11.0)
 	incursion.tractor_beam_active = true
