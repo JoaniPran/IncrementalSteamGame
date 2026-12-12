@@ -55,7 +55,7 @@
 
 - [x] T158 [US1] Add `ENABLE_DEBUG_TOOLS` reading (`ProjectSettings`), `configure_debug_tools_enabled()`, `is_debug_tools_enabled()`, `get_current_screen()`, `is_incursion_paused()`, `_active_modal_count` (`set_modal_active()`, `is_modal_active()`), and `debug_panel_toggled` signal to `src/services/game_session.gd`
 - [x] T159 [P] [US1] Report modal open/close state via `GameSession.set_modal_active(true/false)` around `_overwrite_modal` in `src/ui/main_menu/main_menu.gd`
-- [ ] T160 [US1] Add conditional post-boot `DebugOverlay.tscn` instantiation in `_ready()` when `GameSession.is_debug_tools_enabled()` is `true` in `scenes/main/main.gd`
+- [x] T160 [US1] Add conditional post-boot `DebugOverlay.tscn` instantiation in `_ready()` when `GameSession.is_debug_tools_enabled()` is `true` in `scenes/main/main.gd`
 - [ ] T161 [US1] Run GUT tests for `test_game_session_debug_contract.gd` and isolation cases in `test_debug_harness_isolation_and_persistence.gd` to confirm US1 passes
 
 **Checkpoint**: US1 MVP complete — commercial builds (`ENABLE_DEBUG_TOOLS = false`) are 100% isolated.

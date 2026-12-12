@@ -3,9 +3,11 @@ extends Node2D
 const MAIN_MENU_SCENE: PackedScene = preload("res://src/ui/main_menu/MainMenu.tscn")
 const INCURSION_ZONE_1_SCENE: PackedScene = preload("res://src/ui/incursion/IncursionZone1.tscn")
 const MOTHERSHIP_SCENE: PackedScene = preload("res://src/ui/mothership/Mothership.tscn")
+const DEBUG_OVERLAY_SCENE_PATH: String = "res://src/ui/debug/DebugOverlay.tscn"
 
 @onready var _screen_host: Node2D = %ScreenHost
 @onready var _overlay_layer: CanvasLayer = %OverlayLayer
+var _debug_overlay: Node = null
 
 
 func _ready() -> void:
@@ -13,6 +15,26 @@ func _ready() -> void:
 		var err: Error = GameSession.screen_requested.connect(_on_screen_requested)
 		assert(err == OK)
 	_on_screen_requested(GameSession.Screen.MAIN_MENU)
+	if GameSession.is_debug_tools_enabled():
+		_mount_debug_overlay()
+
+
+func _mount_debug_overlay() -> void:
+	if _debug_overlay != null:
+		return
+	if ResourceLoader.exists(DEBUG_OVERLAY_SCENE_PATH):
+		var debug_scene: PackedScene = load(DEBUG_OVERLAY_SCENE_PATH) as PackedScene
+		if debug_scene != null:
+			_debug_overlay = debug_scene.instantiate()
+			add_child(_debug_overlay)
+			return
+	var placeholder: CanvasLayer = CanvasLayer.new()
+	placeholder.name = "DebugOverlay"
+	placeholder.layer = 120
+	placeholder.process_mode = Node.PROCESS_MODE_ALWAYS
+	placeholder.visible = false
+	_debug_overlay = placeholder
+	add_child(_debug_overlay)
 
 
 func _exit_tree() -> void:
