@@ -1,0 +1,128 @@
+extends GutTest
+
+const GameSessionScript = preload("res://src/services/game_session.gd")
+
+var _temp_settings_path: String = ""
+
+
+func before_each() -> void:
+	_temp_settings_path = "user://test_gs_debug_settings_%d.cfg" % Time.get_ticks_usec()
+	_cleanup_dir(SaveStore.DEFAULT_SAVE_DIR)
+
+
+func after_each() -> void:
+	_cleanup_dir(SaveStore.DEFAULT_SAVE_DIR)
+	if FileAccess.file_exists(_temp_settings_path):
+		if DirAccess.remove_absolute(_temp_settings_path) != OK:
+			push_warning("Could not remove temp settings: %s" % _temp_settings_path)
+
+
+func _create_session() -> GameSessionScript:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+	return session
+
+
+func _destroy_session(session: GameSessionScript) -> void:
+	remove_child(session)
+	session.free()
+
+
+func test_debug_tools_disabled_by_default_and_configurable() -> void:
+	var session: GameSessionScript = _create_session()
+
+	assert_false(
+		session.is_debug_tools_enabled(),
+		"ENABLE_DEBUG_TOOLS must default to false from project.godot"
+	)
+	assert_true(
+		session.has_signal("debug_panel_toggled"),
+		"GameSession must declare debug_panel_toggled signal"
+	)
+
+	session.configure_debug_tools_enabled(true)
+	assert_true(session.is_debug_tools_enabled())
+
+	session.configure_debug_tools_enabled(false)
+	assert_false(session.is_debug_tools_enabled())
+
+	_destroy_session(session)
+
+
+func test_modal_active_refcount_tracks_nested_modals_and_clamps_at_zero() -> void:
+	var session: GameSessionScript = _create_session()
+
+	assert_false(session.is_modal_active())
+
+	session.set_modal_active(true)
+	assert_true(session.is_modal_active())
+
+	session.set_modal_active(true)
+	assert_true(session.is_modal_active())
+
+	session.set_modal_active(false)
+	assert_true(session.is_modal_active(), "Still active while one modal remains open")
+
+	session.set_modal_active(false)
+	assert_false(session.is_modal_active())
+
+	session.set_modal_active(false)
+	assert_false(session.is_modal_active(), "Refcount must clamp at 0")
+
+	session.set_modal_active(true)
+	assert_true(session.is_modal_active(), "Opening after clamped 0 must immediately be active")
+
+	_destroy_session(session)
+
+
+func test_get_current_screen_and_is_incursion_paused_track_session_lifecycle() -> void:
+	var session: GameSessionScript = _create_session()
+
+	assert_eq(session.get_current_screen(), GameSessionScript.Screen.MAIN_MENU)
+	assert_false(session.is_incursion_paused())
+
+	session.start_new_game()
+	assert_eq(session.get_current_screen(), GameSessionScript.Screen.INCURSION_ZONE_1)
+	assert_false(session.is_incursion_paused())
+
+	session.set_incursion_paused(true)
+	assert_true(session.is_incursion_paused())
+
+	session.set_incursion_paused(false)
+	assert_false(session.is_incursion_paused())
+
+	_destroy_session(session)
+
+
+func test_toggle_debug_panel_is_blocked_when_debug_tools_disabled() -> void:
+	var session: GameSessionScript = _create_session()
+	session.configure_debug_tools_enabled(false)
+	watch_signals(session)
+
+	var toggled: bool = session.toggle_debug_panel()
+	assert_false(toggled, "toggle_debug_panel must return false when disabled")
+	assert_false(session.is_debug_panel_visible())
+	assert_signal_not_emitted(session, "debug_panel_toggled")
+
+	_destroy_session(session)
+
+
+func _cleanup_dir(dir_path: String) -> void:
+	var abs_path: String = ProjectSettings.globalize_path(dir_path)
+	if not DirAccess.dir_exists_absolute(abs_path):
+		return
+	var dir: DirAccess = DirAccess.open(abs_path)
+	if dir == null:
+		return
+	@warning_ignore("return_value_discarded")
+	dir.list_dir_begin()
+	var file_name: String = dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir():
+			@warning_ignore("return_value_discarded")
+			dir.remove(file_name)
+		file_name = dir.get_next()
+	dir.list_dir_end()
