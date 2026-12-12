@@ -10,7 +10,11 @@ const DEPTH_LANES_Z: Array[float] = [600.0, 680.0, 760.0, 840.0, 920.0]
 const Y_SORT_BASE_Z_INDEX: int = 100
 const PATROL_HALF_SPAN: float = 160.0
 const PLAYFIELD_MIN_X: float = 80.0
-const PLAYFIELD_MAX_X: float = 1840.0
+const PLAYFIELD_MAX_X: float = 3760.0
+const WORLD_MIN_X: float = 0.0
+const WORLD_MAX_X: float = 3840.0
+const CAMERA_VIEWPORT_HALF_WIDTH: float = 960.0
+const CAMERA_FOLLOW_SMOOTHNESS: float = 8.0
 
 const ANT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/ant_standard.tres")
 const COW_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cow_large.tres")
@@ -41,10 +45,10 @@ const SHADOW_MAX_SCALE: float = 1.15
 const SHADOW_MIN_ALPHA: float = 0.42
 const SHADOW_MAX_ALPHA: float = 0.90
 
-const INITIAL_ANT_X: Array[float] = [260.0, 520.0, 840.0, 1220.0, 1560.0]
-const INITIAL_COW_X: Array[float] = [680.0, 1380.0]
-const INITIAL_BOULDER_X: Array[float] = [980.0]
-const INITIAL_SCRAP_X: Array[float] = [380.0, 740.0, 1100.0, 1460.0]
+const INITIAL_ANT_X: Array[float] = [320.0, 920.0, 1680.0, 2480.0, 3260.0]
+const INITIAL_COW_X: Array[float] = [740.0, 1980.0, 3040.0]
+const INITIAL_BOULDER_X: Array[float] = [1320.0, 2740.0]
+const INITIAL_SCRAP_X: Array[float] = [480.0, 1180.0, 2180.0, 3440.0]
 
 const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 0.32)
 const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 0.55)
@@ -130,14 +134,17 @@ func _configure_belt_scroller_session() -> void:
 	incursion.ground_z_min = GROUND_Z_MIN
 	incursion.ground_z_max = GROUND_Z_MAX
 	incursion.airspace_bounds = SafeAirspaceBounds.new(
-		GROUND_Z_MIN - hover_alt,
-		GROUND_Z_MAX - hover_alt,
 		PLAYFIELD_MIN_X,
 		PLAYFIELD_MAX_X,
+		GROUND_Z_MIN - hover_alt,
+		GROUND_Z_MAX - hover_alt,
 		GROUND_Z_MAX
 	)
 	if incursion.flight_state != null:
 		incursion.flight_state.position = Vector2(960.0, 760.0 - hover_alt)
+	_zone_camera.limit_left = int(WORLD_MIN_X)
+	_zone_camera.limit_right = int(WORLD_MAX_X)
+	_zone_camera.position = Vector2(960.0, 540.0)
 
 
 func _exit_tree() -> void:
@@ -169,6 +176,25 @@ func _process(delta: float) -> void:
 	else:
 		_overload_pulse_phase = 0.0
 	_sync_from_session()
+	_update_camera_follow(delta)
+
+
+func _update_camera_follow(delta: float) -> void:
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null or incursion.is_paused:
+		return
+	var target_x: float = (
+		incursion.beam_state.ground_contact_point.x
+		if incursion.beam_state != null
+		else _ufo_node.position.x
+	)
+	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
+	var half_view: float = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
+	var min_cam_x: float = WORLD_MIN_X + half_view
+	var max_cam_x: float = maxf(min_cam_x, WORLD_MAX_X - half_view)
+	var clamped_target_x: float = clampf(target_x, min_cam_x, max_cam_x)
+	var alpha: float = 1.0 - exp(-CAMERA_FOLLOW_SMOOTHNESS * clampf(delta, 0.0, 0.1))
+	_zone_camera.position.x = lerpf(_zone_camera.position.x, clamped_target_x, alpha)
 
 
 func _connect_session_signals() -> void:
@@ -362,9 +388,9 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	_beam_ground_ring.z_index = shadow_z
 	_tractor_beam.z_index = shadow_z + 1
 
-	var parallax_delta: float = ufo_pos.x - PARALLAX_CENTER_X
-	_far_horizon_parallax.position.x = -parallax_delta * PARALLAX_FAR_FACTOR
-	_midground_parallax.position.x = -parallax_delta * PARALLAX_MID_FACTOR
+	var parallax_delta: float = _zone_camera.position.x - PARALLAX_CENTER_X
+	_far_horizon_parallax.position.x = parallax_delta * 0.45
+	_midground_parallax.position.x = parallax_delta * 0.22
 
 
 func _sync_tractor_beam(beam: TractorBeamState) -> void:

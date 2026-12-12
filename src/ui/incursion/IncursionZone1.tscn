@@ -13,6 +13,11 @@ script = ExtResource("1_zone1")
 unique_name_in_owner = true
 position = Vector2(960, 540)
 zoom = Vector2(1, 1)
+limit_left = 0
+limit_top = 0
+limit_right = 3840
+limit_bottom = 1080
+limit_smoothed = true
 
 [node name="OrbitalSkyLayer" type="Node2D" parent="."]
 z_index = 1
@@ -20,14 +25,14 @@ z_index = 1
 [node name="SkyRect" type="ColorRect" parent="OrbitalSkyLayer"]
 offset_left = -800.0
 offset_top = -400.0
-offset_right = 2720.0
+offset_right = 4640.0
 offset_bottom = 820.0
 color = Color(0.18, 0.44, 0.78, 1)
 
 [node name="OrbitalBand" type="ColorRect" parent="OrbitalSkyLayer"]
 offset_left = -800.0
 offset_top = 420.0
-offset_right = 2720.0
+offset_right = 4640.0
 offset_bottom = 820.0
 color = Color(0.35, 0.68, 0.92, 1)
 
@@ -49,10 +54,10 @@ z_index = 2
 
 [node name="FarMountains" type="Polygon2D" parent="FarHorizonParallax"]
 color = Color(0.29, 0.43, 0.62, 1)
-polygon = PackedVector2Array(-500, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2500, 540, 2500, 620, -500, 620)
+polygon = PackedVector2Array(-600, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2600, 460, 3000, 290, 3400, 450, 3820, 310, 4300, 540, 4300, 620, -600, 620)
 
 [node name="FarMountainsInk" type="Line2D" parent="FarHorizonParallax"]
-points = PackedVector2Array(-500, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2500, 540)
+points = PackedVector2Array(-600, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2600, 460, 3000, 290, 3400, 450, 3820, 310, 4300, 540)
 width = 3.5
 default_color = Color(0.06, 0.06, 0.08, 1)
 joint_mode = 2
@@ -63,10 +68,10 @@ z_index = 3
 
 [node name="MidHills" type="Polygon2D" parent="MidgroundParallax"]
 color = Color(0.27, 0.57, 0.31, 1)
-polygon = PackedVector2Array(-500, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 545, 2420, 620, -500, 620)
+polygon = PackedVector2Array(-600, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 525, 2920, 430, 3420, 520, 3920, 435, 4420, 545, 4420, 620, -600, 620)
 
 [node name="MidHillsInk" type="Line2D" parent="MidgroundParallax"]
-points = PackedVector2Array(-500, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 545)
+points = PackedVector2Array(-600, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 525, 2920, 430, 3420, 520, 3920, 435, 4420, 545)
 width = 3.5
 default_color = Color(0.06, 0.06, 0.08, 1)
 joint_mode = 2
@@ -88,41 +93,41 @@ z_index = 4
 
 [node name="GroundDepthBand" type="Polygon2D" parent="Ground25DLayer"]
 color = Color(0.36, 0.72, 0.28, 1)
-polygon = PackedVector2Array(-640, 540, 2560, 540, 2760, 980, -840, 980)
+polygon = PackedVector2Array(-200, 540, 4040, 540, 4040, 980, -200, 980)
 
 [node name="GroundMidStrip" type="Polygon2D" parent="Ground25DLayer"]
 color = Color(0.31, 0.64, 0.24, 1)
-polygon = PackedVector2Array(-720, 760, 2640, 760, 2760, 980, -840, 980)
+polygon = PackedVector2Array(-200, 760, 4040, 760, 4040, 980, -200, 980)
 
 [node name="PerspectiveStripeLeft" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(420, 540, 120, 980)
+points = PackedVector2Array(640, 540, 640, 980)
 width = 3.0
 default_color = Color(0.24, 0.52, 0.19, 0.85)
 
 [node name="PerspectiveStripeCenter" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(960, 540, 960, 980)
+points = PackedVector2Array(1920, 540, 1920, 980)
 width = 3.0
 default_color = Color(0.24, 0.52, 0.19, 0.85)
 
 [node name="PerspectiveStripeRight" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(1500, 540, 1800, 980)
+points = PackedVector2Array(3200, 540, 3200, 980)
 width = 3.0
 default_color = Color(0.24, 0.52, 0.19, 0.85)
 
 [node name="GroundVolumeBase" type="ColorRect" parent="Ground25DLayer"]
-offset_left = -840.0
+offset_left = -200.0
 offset_top = 980.0
-offset_right = 2760.0
+offset_right = 4040.0
 offset_bottom = 1280.0
 color = Color(0.36, 0.25, 0.16, 1)
 
 [node name="GroundHorizonInk" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(-840, 540, 2760, 540)
+points = PackedVector2Array(-200, 540, 4040, 540)
 width = 4.0
 default_color = Color(0.06, 0.06, 0.08, 1)
 
 [node name="GroundFrontEdgeInk" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(-840, 980, 2760, 980)
+points = PackedVector2Array(-200, 980, 4040, 980)
 width = 4.0
 default_color = Color(0.06, 0.06, 0.08, 1)
 
