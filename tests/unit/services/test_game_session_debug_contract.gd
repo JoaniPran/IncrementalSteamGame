@@ -110,6 +110,55 @@ func test_toggle_debug_panel_is_blocked_when_debug_tools_disabled() -> void:
 	_destroy_session(session)
 
 
+func test_toggle_debug_panel_updates_visibility_emits_signal_without_altering_pause_or_modals() -> void:
+	var session: GameSessionScript = _create_session()
+	session.configure_debug_tools_enabled(true)
+	session.start_new_game()
+	session.set_incursion_paused(true)
+	session.set_modal_active(true)
+	watch_signals(session)
+
+	assert_false(session.is_debug_panel_visible(), "Panel must start hidden by default")
+
+	var opened: bool = session.toggle_debug_panel()
+	assert_true(opened)
+	assert_true(session.is_debug_panel_visible())
+	assert_signal_emitted_with_parameters(session, "debug_panel_toggled", [true])
+	assert_true(session.is_incursion_paused(), "Toggle must not resume paused incursion")
+	assert_true(session.is_modal_active(), "Toggle must not alter active modal state")
+
+	var closed: bool = session.toggle_debug_panel()
+	assert_false(closed)
+	assert_false(session.is_debug_panel_visible())
+	assert_signal_emitted_with_parameters(session, "debug_panel_toggled", [false])
+	assert_true(session.is_incursion_paused(), "Closing panel must not alter pause state")
+	assert_true(session.is_modal_active(), "Closing panel must not alter modal state")
+
+	_destroy_session(session)
+
+
+func test_get_debug_telemetry_snapshot_reflects_menu_and_active_incursion_state() -> void:
+	var session: GameSessionScript = _create_session()
+	session.configure_debug_tools_enabled(true)
+
+	var menu_snapshot: DebugTelemetrySnapshot = session.get_debug_telemetry_snapshot(60.0)
+	assert_not_null(menu_snapshot)
+	assert_almost_eq(menu_snapshot.fps, 60.0, 0.001)
+	assert_false(menu_snapshot.has_active_incursion)
+	assert_eq(menu_snapshot.active_entities_count, 0)
+	assert_eq(menu_snapshot.scale_level, GameState.MIN_SCALE_LEVEL)
+
+	session.start_new_game()
+	var incursion_snapshot: DebugTelemetrySnapshot = session.get_debug_telemetry_snapshot(58.0)
+	assert_not_null(incursion_snapshot)
+	assert_almost_eq(incursion_snapshot.fps, 58.0, 0.001)
+	assert_true(incursion_snapshot.has_active_incursion)
+	assert_gt(incursion_snapshot.antimatter_max_seconds, 0.0)
+	assert_gt(incursion_snapshot.antimatter_remaining_seconds, 0.0)
+
+	_destroy_session(session)
+
+
 func _cleanup_dir(dir_path: String) -> void:
 	var abs_path: String = ProjectSettings.globalize_path(dir_path)
 	if not DirAccess.dir_exists_absolute(abs_path):

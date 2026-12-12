@@ -71,7 +71,7 @@
 ### Tests for User Story 2 (Write FIRST — Ensure FAIL Before Implementation)
 
 - [x] T162 [P] [US2] Create unit tests for `DebugTelemetrySnapshot.from_session_state()` covering in-incursion and out-of-incursion values, canonical `BigNumber.format_display()` formatting, `irreversible_scrap_floor`, UFO kinematics, and negative FPS sanitization in `tests/unit/debug/test_debug_telemetry_snapshot.gd` (+ `.uid`)
-- [ ] T163 [P] [US2] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `toggle_debug_panel()` state, `debug_panel_toggled` signal, and `get_debug_telemetry_snapshot(fps)` contract tests
+- [x] T163 [P] [US2] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `toggle_debug_panel()` state, `debug_panel_toggled` signal, and `get_debug_telemetry_snapshot(fps)` contract tests
 
 ### Implementation for User Story 2
 
