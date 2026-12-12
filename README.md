@@ -1,6 +1,6 @@
 # IncrementalSteamGame
 
-Juego incremental 2D desarrollado en **Godot Engine 4.4** (GDScript con tipado estático estricto y arquitectura desacoplada con dominio puro en `src/core/`).
+Juego incremental **BIO-HARVEST** con entorno visual **2.5D** (capas paralaje, perspectiva sutil en tierra sin carriles Z colisionables, sombra proyectada del OVNI como mira dinámica del rayo tractor y estética dibujada a mano estilo *Castle Crashers* con sprites `PNG`/`Sprite2D` por escala) desarrollado en **Godot Engine 4.4** (GDScript con tipado estático estricto y arquitectura desacoplada con dominio puro en `src/core/`).
 
 ## Requisitos
 

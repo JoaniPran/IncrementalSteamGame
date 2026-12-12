@@ -45,12 +45,14 @@ En cada `_process(delta: float)`:
 1. Convierte la posición del cursor en pantalla a coordenadas del mundo mediante la cámara activa (`get_global_mouse_position()` sobre el nodo raíz 2D de la escena).
 2. Lee la entrada direccional de teclado (`WASD` / Flechas vía acciones mapeadas `move_left`, `move_right`, `move_up`, `move_down` o `ui_*` fallback configurable) y la entrada sostenida del rayo (`clic izquierdo` o `barra espaciadora`).
 3. Invoca `GameSession.step_incursion_controls(delta, mouse_world_pos, keyboard_dir, beam_held)`.
-4. Sincroniza la presentación puramente desde `IncursionSession`:
+4. Sincroniza la presentación puramente desde `IncursionSession` respetando el orden Z 2.5D de `9` capas y la estética *Castle Crashers* (`Sprite2D` / `PNG` por escala `1..4`):
    - `_zone_camera.zoom = Vector2(framing_scale, framing_scale)`
+   - Capas paralaje 2.5D (cielo orbital, horizonte lejano, plano medio, superficie de suelo 2.5D con volumen) sin eje Z colisionable.
    - `_ufo_node.position = incursion.flight_state.position`
-   - `_ufo_node.rotation = incursion.flight_state.tilt_angle_rad`
-   - Geometría del polígono `%TractorBeam`: vértices desde la compuerta local hasta `ground_contact_point` transformado al espacio local del OVNI, con ancho `effective_width` y opacidad/escala modulada por `beam_state.phase_progress`.
-   - `%BeamGroundRing` (anillo/resplandor de contacto): posicionado en `beam_state.ground_contact_point`, visible cuando `beam_state.is_suction_enabled()`, con ancho visual exacto `beam_state.effective_width`.
+   - `_ufo_node.rotation = incursion.flight_state.tilt_angle_rad` (inclinación visual del casco; no rota el eje vertical del rayo).
+   - `%UfoGroundShadow` (sombra proyectada oscura sólida estilo tinta/*cel-shading*, capa 5): posicionada siempre en `(incursion.flight_state.position.x, ground_y)`, con escala/nitidez modulada por altitud y escala activa (`1..4`), contorno resaltado cuando `beam_state.is_suction_enabled()`, y congelada en Pausa.
+   - Geometría del polígono `%TractorBeam` (capa 7, envolviendo entidades de capa 6): proyectado verticalmente desde la compuerta inferior del OVNI hasta `(incursion.flight_state.position.x, ground_y)`, con ancho `effective_width` y opacidad/escala modulada por `beam_state.phase_progress`.
+   - `%BeamGroundRing` (contorno/resplandor de contacto integrado a `%UfoGroundShadow`, capa 5): posicionado en `beam_state.ground_contact_point`, visible cuando `beam_state.is_suction_enabled()`, con ancho visual exacto `beam_state.effective_width`.
    - `%TractorBeamSfx` (`AudioStreamPlayer` en bus `GameSession.BUS_SFX`): en reproducción continua cuando `beam_state.is_suction_enabled()` y detenido de inmediato cuando pasa a `RETRACTING` / `OFF`.
 
 ---

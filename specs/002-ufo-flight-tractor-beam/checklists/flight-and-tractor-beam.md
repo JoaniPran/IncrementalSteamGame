@@ -20,7 +20,9 @@
 
 - [x] CHK006 ¿Están cuantificados los umbrales máximos de tiempo para el despliegue visual (`< 0.1 s`) y la retracción/desvanecimiento (`< 0.08 s`) del rayo tractor? [Measurability, Spec §FR-006, Spec §FR-009, Spec §SC-001]
 - [x] CHK007 ¿Está definida sin ambigüedades la forma geométrica del área efectiva de detección como columna rectangular uniforme de ancho igual al ancho efectivo de captura vigente? [Clarity, Spec §FR-006, Data Model §3]
-- [x] CHK008 ¿Está especificado cómo rota la proyección del haz y su columna de detección siguiendo exactamente el ángulo de inclinación lateral del OVNI y cómo se recorta limpiamente en `ground_y` sin atravesar el terreno? [Completeness, Spec §FR-007, Research §4]
+- [x] CHK008 ¿Está especificado que el haz y su columna de detección permanecen siempre alineados al eje vertical descendente hacia la sombra del OVNI (aunque el casco se incline visualmente) y se recortan limpiamente en `ground_y` sin atravesar el terreno 2.5D? [Completeness, Spec §FR-007, Spec §Clarifications]
+- [ ] CHK018 ¿Están especificados el comportamiento continuo independiente de FPS de la sombra proyectada del OVNI (`ufo.position.x`), su variación de tamaño/nitidez por altitud y Escala `1..4`, el resaltado de contorno con rayo activo y su congelamiento en Pausa? [Completeness, Spec §FR-011, Spec §SC-005]
+- [ ] CHK019 ¿Están definidos el entorno visual 2.5D sin carriles Z colisionables, el orden Z estricto de `9` capas y la dirección de arte *Castle Crashers* (`Sprite2D`/`PNG` con variantes por escala `1..4`, trazos `2px`–`4px`, *cel-shading* duro y *squash & stretch*)? [Completeness, Spec §FR-012, Spec §FR-013, Spec §SC-006]
 - [x] CHK009 ¿Queda explícitamente diferenciado el rol del parámetro `effective_vertical_reach` (efectividad de succión) frente a la longitud visual del haz (que siempre alcanza la línea del suelo)? [Clarity, Spec §FR-008, Spec §Clarifications]
 - [x] CHK010 ¿Están definidos los requisitos de sincronización del anillo/resplandor de contacto en el suelo y del bucle sonoro en el canal `SFX` al hacer contacto y al soltar ambas entradas? [Completeness, Spec §FR-007, Spec §FR-009, Contract §3]
 
