@@ -32,7 +32,7 @@
 ### Foundational Implementation
 
 - [x] T152 Define `GameState.MAX_SCALE_LEVEL: int = 10` (`data-model.md`: `GameState.MAX_SCALE_LEVEL`, `GameState.scale_level`) and clamp `scale_level` to `[MIN_SCALE_LEVEL, MAX_SCALE_LEVEL]` in `sanitize_invariants()` and `duplicate_state()` in `src/core/simulation/game_state.gd`
-- [ ] T153 [P] Implement pure `RefCounted` `DebugActionResult` (`data-model.md`: `DebugActionResult.executed`, `DebugActionResult.action`, `DebugActionResult.next_state`, `DebugActionResult.confirmation_text`, `DebugActionResult.blocked_reason`) in `src/core/debug/debug_action_result.gd` (+ `.uid`)
+- [x] T153 [P] Implement pure `RefCounted` `DebugActionResult` (`data-model.md`: `DebugActionResult.executed`, `DebugActionResult.action`, `DebugActionResult.next_state`, `DebugActionResult.confirmation_text`, `DebugActionResult.blocked_reason`) in `src/core/debug/debug_action_result.gd` (+ `.uid`)
 - [ ] T154 Implement pure `RefCounted` `DebugContext` (`data-model.md`: `DebugContext.ScreenState`, `DebugContext.screen`, `DebugContext.is_paused`, `DebugContext.modal_open`, `DebugContext.panel_visible`, `DebugContext.has_active_incursion`) in `src/core/debug/debug_context.gd` (+ `.uid`)
 - [ ] T155 Verify foundational tests pass and `tests/tools/verify_core_coverage.gd` reports 100% coverage & purity for `src/core/debug/` and `src/core/simulation/game_state.gd`
 
