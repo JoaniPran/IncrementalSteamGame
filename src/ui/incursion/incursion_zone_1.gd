@@ -12,6 +12,28 @@ const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
 )
 const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/scrap_pebble.tres")
 
+const UFO_SCALE_TEXTURES: Array[Texture2D] = [
+	preload("res://assets/sprites/castle_crashers/ufo_scale_1.png"),
+	preload("res://assets/sprites/castle_crashers/ufo_scale_2.png"),
+	preload("res://assets/sprites/castle_crashers/ufo_scale_3.png"),
+	preload("res://assets/sprites/castle_crashers/ufo_scale_4.png"),
+]
+const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant.png")
+const COW_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow.png")
+const BOULDER_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/boulder_beast.png"
+)
+const SCRAP_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/scrap_pebble.png")
+
+const PARALLAX_FAR_FACTOR: float = 0.06
+const PARALLAX_MID_FACTOR: float = 0.16
+const PARALLAX_CENTER_X: float = 960.0
+const SHADOW_ALTITUDE_SPAN: float = 700.0
+const SHADOW_MIN_SCALE: float = 0.52
+const SHADOW_MAX_SCALE: float = 1.15
+const SHADOW_MIN_ALPHA: float = 0.42
+const SHADOW_MAX_ALPHA: float = 0.90
+
 const INITIAL_ANT_X: Array[float] = [260.0, 520.0, 840.0, 1220.0, 1560.0]
 const INITIAL_COW_X: Array[float] = [680.0, 1380.0]
 const INITIAL_BOULDER_X: Array[float] = [980.0]
@@ -60,7 +82,11 @@ var _invulnerable: bool = false
 var _invulnerable_pulse_phase: float = 0.0
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
+@onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
+@onready var _midground_parallax: Node2D = %MidgroundParallax
+@onready var _ufo_ground_shadow: Sprite2D = %UfoGroundShadow
 @onready var _ufo_node: Node2D = %UfoNode
+@onready var _ufo_hull_sprite: Sprite2D = %UfoHullSprite
 @onready var _tractor_beam: Polygon2D = %TractorBeam
 @onready var _beam_ground_ring: Polygon2D = %BeamGroundRing
 @onready var _tractor_beam_sfx: AudioStreamPlayer = %TractorBeamSfx
@@ -258,8 +284,41 @@ func _sync_from_session() -> void:
 		_ufo_node.position = incursion.ufo_spawn_anchor
 		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
+	_sync_ufo_scale_sprite()
+	_sync_ufo_shadow_and_parallax(incursion)
 	_sync_tractor_beam(incursion.beam_state)
 	_sync_ground_entities()
+
+
+func _sync_ufo_scale_sprite() -> void:
+	var state: GameState = GameSession.get_game_state()
+	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
+	var target_tex: Texture2D = UFO_SCALE_TEXTURES[scale_level - 1]
+	if _ufo_hull_sprite.texture != target_tex:
+		_ufo_hull_sprite.texture = target_tex
+
+
+func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
+	if incursion.is_paused:
+		return
+	var ufo_pos: Vector2 = _ufo_node.position
+	var state: GameState = GameSession.get_game_state()
+	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
+	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.25)
+	var altitude_norm: float = clampf(
+		(GROUND_Y - ufo_pos.y) / SHADOW_ALTITUDE_SPAN, 0.0, 1.0
+	)
+	var shadow_scale: float = (
+		lerpf(SHADOW_MAX_SCALE, SHADOW_MIN_SCALE, altitude_norm) * scale_mult
+	)
+	var shadow_alpha: float = lerpf(SHADOW_MAX_ALPHA, SHADOW_MIN_ALPHA, altitude_norm)
+	_ufo_ground_shadow.position = Vector2(ufo_pos.x, GROUND_Y)
+	_ufo_ground_shadow.scale = Vector2(shadow_scale, shadow_scale)
+	_ufo_ground_shadow.modulate = Color(1.0, 1.0, 1.0, shadow_alpha)
+
+	var parallax_delta: float = ufo_pos.x - PARALLAX_CENTER_X
+	_far_horizon_parallax.position.x = -parallax_delta * PARALLAX_FAR_FACTOR
+	_midground_parallax.position.x = -parallax_delta * PARALLAX_MID_FACTOR
 
 
 func _sync_tractor_beam(beam: TractorBeamState) -> void:
@@ -274,19 +333,15 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 	var show_beam: bool = beam.phase != TractorBeamState.BeamPhase.OFF and progress > 0.0
 	_tractor_beam.visible = show_beam
 	if show_beam:
-		var local_origin: Vector2 = beam.hatch_local_offset
-		var local_end: Vector2 = _ufo_node.to_local(beam.ground_contact_point)
-		var delta_vec: Vector2 = local_end - local_origin
-		var dir: Vector2 = (
-			delta_vec.normalized() if delta_vec.length_squared() > 0.0 else Vector2.DOWN
-		)
+		var world_origin: Vector2 = beam.hatch_world_origin
+		var world_end: Vector2 = beam.ground_contact_point
 		var half_width: float = maxf(beam.effective_width, 0.0) * 0.5
-		var perp: Vector2 = Vector2(-dir.y, dir.x) * half_width
-		var current_end: Vector2 = local_origin.lerp(local_end, progress)
+		var perp: Vector2 = Vector2(half_width, 0.0)
+		var current_end: Vector2 = world_origin.lerp(world_end, progress)
 		_tractor_beam.polygon = PackedVector2Array(
 			[
-				local_origin - perp,
-				local_origin + perp,
+				world_origin - perp,
+				world_origin + perp,
 				current_end + perp,
 				current_end - perp,
 			]
@@ -339,19 +394,30 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 		return existing
 	var holder: Node2D = Node2D.new()
 	holder.name = String(entity.entity_id)
-	var rect: ColorRect = ColorRect.new()
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.texture = _get_entity_texture(entity)
 	var visual_size: Vector2 = (
 		entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
 	)
-	rect.size = visual_size
-	rect.position = Vector2(-visual_size.x * 0.5, -visual_size.y)
-	rect.color = (
-		entity.config.display_color if entity.config != null else Color(0.55, 0.58, 0.62, 1.0)
-	)
-	holder.add_child(rect)
+	var tex_size: Vector2 = sprite.texture.get_size() if sprite.texture != null else visual_size
+	if tex_size.x > 0.0 and tex_size.y > 0.0:
+		sprite.scale = Vector2(visual_size.x / tex_size.x, visual_size.y / tex_size.y)
+	sprite.position = Vector2(0.0, -visual_size.y * 0.5)
+	holder.add_child(sprite)
 	_ground_entities.add_child(holder)
 	_entity_nodes[entity.entity_id] = holder
 	return holder
+
+
+func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
+	var id_str: String = String(entity.entity_id)
+	if id_str.begins_with("ant"):
+		return ANT_TEXTURE
+	if id_str.begins_with("cow"):
+		return COW_TEXTURE
+	if id_str.begins_with("boulder"):
+		return BOULDER_TEXTURE
+	return SCRAP_TEXTURE
 
 
 func _spawn_initial_ground_entities() -> void:

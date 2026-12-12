@@ -65,7 +65,7 @@ func test_deploy_and_retract_timings_respect_spec_thresholds() -> void:
 	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
 
 
-func test_geometry_rotates_with_tilt_and_clips_cleanly_at_ground_y() -> void:
+func test_geometry_stays_vertical_under_tilt_and_clips_cleanly_at_ground_y() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var tilt: float = 0.25
@@ -74,16 +74,16 @@ func test_geometry_rotates_with_tilt_and_clips_cleanly_at_ground_y() -> void:
 	beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
 	beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 
-	var expected_origin: Vector2 = ufo_pos + beam.hatch_local_offset.rotated(tilt)
-	var expected_dir: Vector2 = Vector2.DOWN.rotated(tilt).normalized()
+	var expected_origin: Vector2 = ufo_pos + beam.hatch_local_offset
 	assert_almost_eq(beam.hatch_world_origin.x, expected_origin.x, 1e-4)
 	assert_almost_eq(beam.hatch_world_origin.y, expected_origin.y, 1e-4)
-	assert_almost_eq(beam.beam_direction.x, expected_dir.x, 1e-4)
-	assert_almost_eq(beam.beam_direction.y, expected_dir.y, 1e-4)
+	assert_almost_eq(beam.beam_direction.x, 0.0, 1e-4)
+	assert_almost_eq(beam.beam_direction.y, 1.0, 1e-4)
+	assert_almost_eq(beam.ground_contact_point.x, ufo_pos.x, 1e-4)
 	assert_almost_eq(beam.ground_contact_point.y, ground_y, 1e-4)
 	assert_gt(beam.beam_length, 0.0)
 
-	var expected_length: float = (ground_y - expected_origin.y) / expected_dir.y
+	var expected_length: float = ground_y - expected_origin.y
 	assert_almost_eq(beam.beam_length, expected_length, 1e-3)
 
 

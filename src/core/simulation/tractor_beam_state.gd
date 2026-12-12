@@ -106,12 +106,12 @@ func get_suction_effectiveness_at(world_point: Vector2, min_floor: float = 0.20)
 	return clampf(1.0 - (along / effective_vertical_reach), clamped_floor, 1.0)
 
 
-func _update_geometry(ufo_pos: Vector2, tilt_angle_rad: float, ground_y: float) -> void:
-	hatch_world_origin = ufo_pos + hatch_local_offset.rotated(tilt_angle_rad)
-	beam_direction = Vector2.DOWN.rotated(tilt_angle_rad).normalized()
-	if beam_direction.y > 1e-5 and ground_y > hatch_world_origin.y:
-		beam_length = (ground_y - hatch_world_origin.y) / beam_direction.y
-		ground_contact_point = hatch_world_origin + beam_direction * beam_length
+func _update_geometry(ufo_pos: Vector2, _tilt_angle_rad: float, ground_y: float) -> void:
+	hatch_world_origin = ufo_pos + hatch_local_offset
+	beam_direction = Vector2.DOWN
+	if ground_y > hatch_world_origin.y:
+		beam_length = ground_y - hatch_world_origin.y
+		ground_contact_point = Vector2(ufo_pos.x, ground_y)
 	else:
 		beam_length = 0.0
 		ground_contact_point = hatch_world_origin
