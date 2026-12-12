@@ -33,6 +33,7 @@ signal incursion_antimatter_changed(remaining_seconds: float, max_seconds: float
 signal incursion_fuel_critical_changed(is_critical: bool)
 signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
+signal debug_panel_toggled(is_visible: bool)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -51,6 +52,7 @@ enum NoticeKind {
 const BUS_MASTER: StringName = &"Master"
 const BUS_MUSIC: StringName = &"Music"
 const BUS_SFX: StringName = &"SFX"
+const DEBUG_TOOLS_SETTING_PATH: String = "debug/tools/enable_debug_tools"
 const UPGRADE_RESOURCE_PATHS: Array[String] = [
 	"res://src/data/upgrades/suction_force.tres",
 	"res://src/data/upgrades/metabolism.tres",
@@ -74,6 +76,11 @@ var _last_fuel_critical: bool = false
 var _retreat_started_notified: bool = false
 var _startup_save_status: SaveEnvelope.StartupSaveStatus = SaveEnvelope.StartupSaveStatus.NO_SAVE
 var _current_screen: Screen = Screen.MAIN_MENU
+var _debug_tools_enabled: bool = (
+	ProjectSettings.get_setting(DEBUG_TOOLS_SETTING_PATH, false) == true
+)
+var _debug_panel_visible: bool = false
+var _active_modal_count: int = 0
 
 
 func _ready() -> void:
@@ -670,6 +677,47 @@ func _format_zone_label(zone_id: StringName) -> String:
 	if zone_id == GameState.ZONE_1_MICRO_GARDEN:
 		return "Zona 1: Micro / Jardín"
 	return String(zone_id)
+
+
+func configure_debug_tools_enabled(enabled: bool) -> void:
+	_debug_tools_enabled = enabled
+	if not _debug_tools_enabled:
+		_debug_panel_visible = false
+
+
+func is_debug_tools_enabled() -> bool:
+	return _debug_tools_enabled
+
+
+func is_debug_panel_visible() -> bool:
+	return _debug_tools_enabled and _debug_panel_visible
+
+
+func get_current_screen() -> Screen:
+	return _current_screen
+
+
+func is_incursion_paused() -> bool:
+	return _active_incursion != null and _active_incursion.is_paused
+
+
+func set_modal_active(active: bool) -> void:
+	if active:
+		_active_modal_count += 1
+	else:
+		_active_modal_count = maxi(0, _active_modal_count - 1)
+
+
+func is_modal_active() -> bool:
+	return _active_modal_count > 0
+
+
+func toggle_debug_panel() -> bool:
+	if not is_debug_tools_enabled():
+		return false
+	_debug_panel_visible = not _debug_panel_visible
+	debug_panel_toggled.emit(_debug_panel_visible)
+	return _debug_panel_visible
 
 
 func _load_upgrade_catalog() -> void:
