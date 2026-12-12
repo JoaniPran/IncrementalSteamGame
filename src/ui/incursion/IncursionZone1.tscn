@@ -1,9 +1,10 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
 [ext_resource type="PackedScene" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
-[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_scale_1.png" id="3_ufo1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_shadow.png" id="4_shadow"]
+[ext_resource type="PackedScene" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
+[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_scale_1.png" id="4_ufo1"]
+[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_shadow.png" id="5_shadow"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")
@@ -71,7 +72,7 @@ z_index = 5
 [node name="UfoGroundShadow" type="Sprite2D" parent="ShadowAndRingLayer"]
 unique_name_in_owner = true
 position = Vector2(960, 820)
-texture = ExtResource("4_shadow")
+texture = ExtResource("5_shadow")
 
 [node name="BeamGroundRing" type="Polygon2D" parent="ShadowAndRingLayer"]
 unique_name_in_owner = true
@@ -127,7 +128,7 @@ position = Vector2(960, 140)
 
 [node name="UfoHullSprite" type="Sprite2D" parent="UfoNode"]
 unique_name_in_owner = true
-texture = ExtResource("3_ufo1")
+texture = ExtResource("4_ufo1")
 
 [node name="HatchParticles" type="CPUParticles2D" parent="UfoNode"]
 unique_name_in_owner = true
@@ -159,4 +160,7 @@ show_percentage = true
 layer = 9
 
 [node name="IncursionHud" parent="HudLayer" instance=ExtResource("2_hud")]
+unique_name_in_owner = true
+
+[node name="PauseMenu" parent="HudLayer" instance=ExtResource("3_pause")]
 unique_name_in_owner = true

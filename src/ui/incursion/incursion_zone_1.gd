@@ -1,5 +1,7 @@
 extends Node2D
 
+const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
+
 const GROUND_Y: float = 820.0
 const PATROL_HALF_SPAN: float = 160.0
 const PLAYFIELD_MIN_X: float = 80.0
@@ -104,6 +106,7 @@ func _ready() -> void:
 	if _tractor_beam_sfx.stream == null:
 		_tractor_beam_sfx.stream = _create_beam_loop_stream()
 	_setup_audio_pool()
+	BioUiPalette.apply_progress_bar_style(_integrity_bar, BioUiPalette.BIOMASS_NEON)
 	_integrity_bar.value = 100.0
 	_connect_session_signals()
 	_spawn_initial_ground_entities()
@@ -458,6 +461,7 @@ func _spawn_floating_popup(reward_display: String, world_pos: Vector2) -> void:
 	popup.text = "+%s" % reward_display
 	popup.position = world_pos
 	popup.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	BioUiPalette.apply_comic_label_style(popup, BioUiPalette.COMIC_YELLOW, 22, 6)
 	_floating_popup_layer.add_child(popup)
 	var tween: Tween = create_tween()
 	@warning_ignore("return_value_discarded")
@@ -529,12 +533,19 @@ func _on_abduction_vocal_stopped(_entity_id: StringName, slot_index: int) -> voi
 
 func _on_incursion_pause_changed(is_paused: bool) -> void:
 	if not is_paused:
+		if _impulse_tween != null and _impulse_tween.is_valid():
+			_impulse_tween.play()
 		return
 	for player: AudioStreamPlayer in _panic_voice_players:
 		if player.playing:
 			player.stop()
+	for blender: AudioStreamPlayer in _blender_players:
+		if blender.playing:
+			blender.stop()
 	if _tractor_beam_sfx.playing:
 		_tractor_beam_sfx.stop()
+	if _impulse_tween != null and _impulse_tween.is_valid():
+		_impulse_tween.pause()
 
 
 func _create_vocal_stream(base_freq_hz: float) -> AudioStreamWAV:
