@@ -468,3 +468,348 @@ func test_us3_boot_emits_notices_for_backup_corrupt_and_newer_schema() -> void:
 		"NEWER_VERSION_BLOCKED must require overwrite confirmation (FR-017)"
 	)
 	_cleanup_dir(dir_future)
+
+
+func test_us1_tractor_beam_facade_commands_signals_and_pause_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_signals: Array[String] = [
+		"tractor_beam_phase_changed",
+		"tractor_beam_entities_released",
+		"incursion_pause_changed",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(session.has_signal(sig_name), "GameSession must declare signal %s" % sig_name)
+
+	var expected_methods: Array[String] = [
+		"step_incursion_controls",
+		"set_incursion_paused",
+		"set_tractor_beam_auto_fire",
+		"set_tractor_beam_params",
+	]
+	for method_name: String in expected_methods:
+		assert_true(
+			session.has_method(method_name), "GameSession must implement %s() for US1" % method_name
+		)
+
+	if (
+		not session.has_method("step_incursion_controls")
+		or not session.has_method("set_incursion_paused")
+		or not session.has_method("set_tractor_beam_auto_fire")
+		or not session.has_method("set_tractor_beam_params")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	watch_signals(session)
+	session.set_tractor_beam_params(180.0, 540.0)
+	var beam: TractorBeamState = incursion.beam_state
+	assert_not_null(beam)
+	if beam != null:
+		assert_almost_eq(beam.effective_width, 180.0, 1e-6)
+		assert_almost_eq(beam.effective_vertical_reach, 540.0, 1e-6)
+
+	# Clear fresh press then activate tractor beam
+	session.step_incursion_controls(0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.step_incursion_controls(0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+	assert_signal_emitted(session, "tractor_beam_phase_changed")
+	assert_true(incursion.tractor_beam_active)
+
+	if beam != null:
+		var detected: Array[StringName] = [&"cow_facade_01"]
+		beam.register_detected_entities(detected)
+
+	# Pause emits incursion_pause_changed and releases entities
+	session.set_incursion_paused(true)
+	assert_signal_emitted_with_parameters(session, "incursion_pause_changed", [true])
+	assert_signal_emitted(session, "tractor_beam_entities_released")
+	assert_false(incursion.tractor_beam_active)
+
+	# Unpause and test auto_fire
+	session.set_incursion_paused(false)
+	assert_signal_emitted_with_parameters(session, "incursion_pause_changed", [false])
+	session.set_tractor_beam_auto_fire(true)
+	session.step_incursion_controls(0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	assert_true(incursion.tractor_beam_active)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_tractor_beam_blocked_outside_incursion_zone_1() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("step_incursion_controls"),
+		"GameSession must implement step_incursion_controls()"
+	)
+	if not session.has_method("step_incursion_controls"):
+		remove_child(session)
+		session.free()
+		return
+
+	# Before starting incursion (MAIN_MENU), controls are safely ignored
+	session.call("step_incursion_controls", 0.1, Vector2(960.0, 140.0), Vector2.ZERO, true)
+	assert_null(session.call("get_active_incursion"))
+
+	# Start incursion, then complete it to move to MOTHERSHIP
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	session.call("step_incursion_controls", 0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+	assert_true(incursion.tractor_beam_active)
+
+	assert_true(
+		_variant_is_true(
+			session.call(
+				"complete_incursion", BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false
+			)
+		)
+	)
+	# In MOTHERSHIP, step_incursion_controls must keep beam off
+	session.call("step_incursion_controls", 0.1, Vector2(960.0, 140.0), Vector2.ZERO, true)
+	assert_false(incursion.tractor_beam_active)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_method("set_ufo_tilt_angle"),
+		"GameSession must implement set_ufo_tilt_angle() for US2"
+	)
+	assert_true(
+		session.has_method("set_incursion_framing_scale"),
+		"GameSession must implement set_incursion_framing_scale() for US2"
+	)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	var raw_flight: Variant = incursion.get("flight_state")
+	assert_not_null(raw_flight, "Active incursion must expose flight_state for US2")
+
+	if (
+		raw_flight == null
+		or not session.has_method("set_ufo_tilt_angle")
+		or not session.has_method("set_incursion_framing_scale")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	# Future contract commands propagate tilt_angle_rad and framing_scale
+	session.call("set_ufo_tilt_angle", 0.3)
+	assert_almost_eq(float(raw_flight.get("tilt_angle_rad")), 0.3, 1e-6)
+	session.call("set_incursion_framing_scale", 0.5)
+	assert_almost_eq(float(raw_flight.get("framing_scale")), 0.5, 1e-6)
+	assert_almost_eq(incursion.framing_scale, 0.5, 1e-6)
+
+	# Active flight moves UFO, then Pause blocks flight
+	session.call("step_incursion_controls", 0.05, Vector2(1300.0, 300.0), Vector2.ZERO, false)
+	var moved_pos: Vector2 = raw_flight.get("position")
+	assert_gt(moved_pos.x, incursion.ufo_spawn_anchor.x)
+
+	session.call("set_incursion_paused", true)
+	session.call("step_incursion_controls", 0.05, Vector2(400.0, 200.0), Vector2(1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), moved_pos, "Flight must be blocked while paused")
+	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+
+	# Completing incursion transitions to MOTHERSHIP and blocks flight controls
+	session.call("set_incursion_paused", false)
+	assert_true(
+		_variant_is_true(
+			session.call(
+				"complete_incursion", BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false
+			)
+		)
+	)
+	var mothership_pos: Vector2 = raw_flight.get("position")
+	session.call("step_incursion_controls", 0.05, Vector2(500.0, 200.0), Vector2(1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), mothership_pos, "Flight must be blocked in MOTHERSHIP")
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_abduction_loop_facade_signals_commands_and_getters_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_signals: Array[String] = [
+		"incursion_biomass_changed",
+		"incursion_streak_changed",
+		"entity_abducted_feedback",
+		"blender_sfx_triggered",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(
+			session.has_signal(sig_name),
+			"GameSession must declare signal %s for SPEC-003 US1" % sig_name
+		)
+
+	var expected_methods: Array[String] = [
+		"spawn_incursion_entity",
+		"get_incursion_entities",
+		"get_incursion_biomass_display",
+		"get_incursion_manual_streak",
+		"set_incursion_abduction_params",
+	]
+	var all_methods_present: bool = true
+	for method_name: String in expected_methods:
+		var has_m: bool = session.has_method(method_name)
+		assert_true(has_m, "GameSession must implement %s() for SPEC-003 US1" % method_name)
+		if not has_m:
+			all_methods_present = false
+
+	if not all_methods_present:
+		remove_child(session)
+		session.free()
+		return
+
+	# Inactive defaults
+	assert_eq(str(session.call("get_incursion_biomass_display")), "0")
+	var raw_inactive_streak: Variant = session.call("get_incursion_manual_streak")
+	assert_true(raw_inactive_streak is int)
+	if raw_inactive_streak is int:
+		var inactive_streak: int = raw_inactive_streak
+		assert_eq(inactive_streak, 0)
+
+	# Start incursion, configure params, spawn cow_large near hatch and capture
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	var params: IncursionAbductionParams = IncursionAbductionParams.new()
+	params.metabolism_multiplier = 2.0
+	session.call("set_incursion_abduction_params", params)
+
+	var cow_res: Resource = ResourceLoader.load(
+		"res://src/data/entities/cow_large.tres", "EntitySpeciesDefinition"
+	)
+	assert_true(cow_res is EntitySpeciesDefinition)
+	if cow_res is EntitySpeciesDefinition:
+		var cow_def: EntitySpeciesDefinition = cow_res
+		var spawned: bool = _variant_is_true(
+			session.call(
+				"spawn_incursion_entity",
+				&"cow_facade_01",
+				cow_def,
+				incursion.ufo_spawn_anchor + Vector2(0.0, 10.0),
+				96.0,
+				1824.0
+			)
+		)
+		assert_true(spawned)
+
+	var raw_entities: Variant = session.call("get_incursion_entities")
+	assert_true(raw_entities is Array)
+	if raw_entities is Array:
+		var entities: Array = raw_entities
+		assert_eq(entities.size(), 1)
+		if entities.size() == 1 and entities[0] is TerrainEntityState:
+			var ent: TerrainEntityState = entities[0]
+			ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+
+	watch_signals(session)
+	session.call("step_incursion_controls", 0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	assert_signal_emitted(session, "incursion_biomass_changed")
+	assert_signal_emitted_with_parameters(session, "incursion_streak_changed", [1])
+	assert_signal_emitted(session, "entity_abducted_feedback")
+	assert_signal_emitted(session, "blender_sfx_triggered")
+	# 25 * 2.0 * 2.0 = 100
+	assert_eq(str(session.call("get_incursion_biomass_display")), "100")
+	var raw_streak: Variant = session.call("get_incursion_manual_streak")
+	assert_true(raw_streak is int)
+	if raw_streak is int:
+		var streak: int = raw_streak
+		assert_eq(streak, 1)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us2_abduction_vocal_signals_and_pause_silencing_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(
+		session.has_signal("abduction_vocal_started"),
+		"GameSession must declare signal abduction_vocal_started for SPEC-003 US2"
+	)
+	assert_true(
+		session.has_signal("abduction_vocal_stopped"),
+		"GameSession must declare signal abduction_vocal_stopped for SPEC-003 US2"
+	)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	var cow_res: Resource = ResourceLoader.load(
+		"res://src/data/entities/cow_large.tres", "EntitySpeciesDefinition"
+	)
+	assert_true(cow_res is EntitySpeciesDefinition)
+	if cow_res is EntitySpeciesDefinition:
+		var cow_def: EntitySpeciesDefinition = cow_res
+		assert_true(
+			_variant_is_true(
+				session.call(
+					"spawn_incursion_entity",
+					&"cow_vocal_facade_01",
+					cow_def,
+					Vector2(incursion.ufo_spawn_anchor.x, 820.0 - 14.0),
+					96.0,
+					1824.0
+				)
+			)
+		)
+
+	var raw_entities: Variant = session.call("get_incursion_entities")
+	if raw_entities is Array:
+		var entities: Array = raw_entities
+		if entities.size() == 1 and entities[0] is TerrainEntityState:
+			var ent: TerrainEntityState = entities[0]
+			ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+
+	watch_signals(session)
+	session.call("step_incursion_controls", 0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	session.call("step_incursion_controls", 0.1, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	assert_signal_emitted(session, "abduction_vocal_started")
+
+	session.call("set_incursion_paused", true)
+	assert_signal_emitted(session, "abduction_vocal_stopped")
+
+	remove_child(session)
+	session.free()
+
+

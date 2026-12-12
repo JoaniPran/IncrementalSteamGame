@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
+[ext_resource type="PackedScene" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")
@@ -26,6 +27,41 @@ color = Color(0.2, 0.34, 0.19, 1)
 [node name="GroundEntities" type="Node2D" parent="."]
 unique_name_in_owner = true
 
+[node name="FloatingPopupLayer" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="BeamGroundRing" type="Polygon2D" parent="."]
+unique_name_in_owner = true
+visible = false
+position = Vector2(960, 820)
+color = Color(0.45, 1, 0.72, 0.55)
+polygon = PackedVector2Array(-0.5, 0, -0.3536, -6.364, 0, -9, 0.3536, -6.364, 0.5, 0, 0.3536, 6.364, 0, 9, -0.3536, 6.364)
+
+[node name="TractorBeamSfx" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="AudioPool" type="Node" parent="."]
+unique_name_in_owner = true
+
+[node name="BlenderSfx0" type="AudioStreamPlayer" parent="AudioPool"]
+bus = &"SFX"
+
+[node name="BlenderSfx1" type="AudioStreamPlayer" parent="AudioPool"]
+bus = &"SFX"
+
+[node name="BlenderSfx2" type="AudioStreamPlayer" parent="AudioPool"]
+bus = &"SFX"
+
+[node name="PanicVoice0" type="AudioStreamPlayer" parent="AudioPool"]
+bus = &"SFX"
+
+[node name="PanicVoice1" type="AudioStreamPlayer" parent="AudioPool"]
+bus = &"SFX"
+
+[node name="PanicVoice2" type="AudioStreamPlayer" parent="AudioPool"]
+bus = &"SFX"
+
 [node name="UfoNode" type="Node2D" parent="."]
 unique_name_in_owner = true
 position = Vector2(960, 140)
@@ -40,6 +76,23 @@ polygon = PackedVector2Array(-24, 24, 24, 24, 110, 680, -110, 680)
 color = Color(0.75, 0.82, 0.88, 1)
 polygon = PackedVector2Array(-68, 8, -36, -20, 36, -20, 68, 8, 44, 24, -44, 24)
 
+[node name="HatchParticles" type="CPUParticles2D" parent="UfoNode"]
+unique_name_in_owner = true
+position = Vector2(0, 24)
+emitting = false
+amount = 14
+lifetime = 0.35
+one_shot = true
+explosiveness = 0.85
+direction = Vector2(0, 1)
+spread = 45.0
+gravity = Vector2(0, 220)
+initial_velocity_min = 90.0
+initial_velocity_max = 180.0
+scale_amount_min = 3.0
+scale_amount_max = 6.0
+color = Color(0.223529, 1, 0.0784314, 1)
+
 [node name="IntegrityBar" type="ProgressBar" parent="UfoNode"]
 unique_name_in_owner = true
 offset_left = -64.0
@@ -51,25 +104,5 @@ show_percentage = true
 
 [node name="HudLayer" type="CanvasLayer" parent="."]
 
-[node name="TopHudMargin" type="MarginContainer" parent="HudLayer"]
-anchors_preset = 10
-anchor_right = 1.0
-offset_bottom = 72.0
-grow_horizontal = 2
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 16
-theme_override_constants/margin_right = 24
-
-[node name="TopHudHBox" type="HBoxContainer" parent="HudLayer/TopHudMargin"]
-layout_mode = 2
-theme_override_constants/separation = 32
-
-[node name="ZoneLabel" type="Label" parent="HudLayer/TopHudMargin/TopHudHBox"]
+[node name="IncursionHud" parent="HudLayer" instance=ExtResource("2_hud")]
 unique_name_in_owner = true
-layout_mode = 2
-text = "Zona 1: Micro / Jardín (1x)"
-
-[node name="AntimatterLabel" type="Label" parent="HudLayer/TopHudMargin/TopHudHBox"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "Antimateria: 20.0 s"

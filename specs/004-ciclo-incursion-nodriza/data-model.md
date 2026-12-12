@@ -1,0 +1,96 @@
+# Data Model: Ciclo Incursión y Nodriza MVP (`004-ciclo-incursion-nodriza`)
+
+**Branch**: `004-ciclo-incursion-nodriza` | **Date**: 2026-12-10 | **Spec**: [spec.md](spec.md)
+
+## 1. Pure Domain Entities (`src/core/`)
+
+### 1.1 `AntimatterReserve` (`RefCounted`) — `src/core/simulation/antimatter_reserve.gd`
+
+Reserva de Antimateria (temporizador de ronda), única fuente de verdad del tiempo de incursión.
+
+| Field / Constant | Type | Default / Constraint | Description |
+|---|---|---|---|
+| `max_seconds` | `BigNumber` | `20` (mantissa `2.0`, exp `1`; `> 0`, finite) | Capacidad máxima parametrizable (ampliable por Batería Orgánica futura). |
+| `remaining_seconds` | `BigNumber` | `= max_seconds` (clon) | Antimateria restante; invariante `BigNumber.zero() <= remaining <= max_seconds`. |
+| `drain_state` | `DrainState` (`int`) | `ACTIVE` | Enum: `ACTIVE = 0`, `PAUSED = 1`. |
+| `is_depleted()` | `bool` | — | `remaining_seconds <= BigNumber.zero()` (suelo exacto `0`). |
+| `percent()` | `float` | `0.0..1.0` | Ratio `remaining / max` convertido a `float` (`mantissa() * 10^exponent()`); 0 si `max <= 0`. |
+| `percent_100()` | `float` | `0.0..100.0` | Para la barra del HUD. |
+| `FUEL_CRITICAL_THRESHOLD_PERCENT` | `float` | `25.0` | Umbral de combustible crítico (alarma). |
+| `is_critical()` | `bool` | — | `percent_100() <= FUEL_CRITICAL_THRESHOLD_PERCENT` y no agotado. |
+
+**Invariantes** (verificables en GUT):
+- `remaining_seconds` jamás negativa: `apply_drain` resta con `BigNumber.sub_clamped(BigNumber.from_non_negative(delta))` y clampa con `BigNumber.min_val(remaining, max_seconds)`.
+- Delta no finito/negativo saneado a `0.0` (sin descuento).
+- `set_paused(true)` congelación exacta: ningún descuento ocurre en `PAUSED`; al reanudar se retoma desde el mismo valor.
+
+### 1.2 `IncursionSession` (extensiones) — `src/core/simulation/incursion_session.gd`
+
+| Field / Constant | Type | Default | Description |
+|---|---|---|---|
+| `antimatter` | `AntimatterReserve` | `AntimatterReserve.new()` | Compone la reserva (reemplaza `max_antimatter_seconds`/`antimatter_seconds` como fuente de verdad). |
+| `FinishReason` | `enum` | `{ AGOTAMIENTO_ANTIMATERIA = 0 }` | Motivo tipado de fin de ronda (extensible a `INTEGRIDAD_CERO` futuro). |
+| `finish_reason` | `FinishReason` | — (solo tras `finish`) | Motivo del cierre. |
+| `is_retreating` | `bool` | `false` | `true` durante la secuencia de retirada. |
+| `is_invulnerable` | `bool` | `false` | `true` durante la retirada (contrato para el sistema de daño futuro). |
+| `retreat_progress` | `float` | `0.0` | `0.0..1.0`; avance determinista de la retirada. |
+| `RETREAT_DURATION_SECONDS` | `float` | parametrizado (ej. `1.5`) | Duración de la transición de salida. |
+
+**Transiciones de ciclo de vida de la incursión**:
+- `ACTIVE → FINISHED`: `apply_antimatter_tick` lleva `antimatter` a `BigNumber.zero()` → `finish(FinishReason.AGOTAMIENTO_ANTIMATERIA)`.
+- `finish(reason)`: fija `is_finished = true`, `finish_reason`, `is_retreating = true`, `is_invulnerable = true`, fuerza apagado del rayo (`beam_state.force_off()`), detiene vocales (`abduction_controller.stop_all_vocals()`) y pone `flight_state.velocity = Vector2.ZERO`.
+- `FINISHED → RETREATING` → `RETREAT_COMPLETE`: `step_retreat(delta)` incrementa `retreat_progress` con `delta / RETREAT_DURATION_SECONDS` (clamp a `1.0`); las presas en tránsito (`ABDUCTING`) caen por gravedad al quedar el rayo apagado (el `AbductionLoopController` ya transiciona `ABDUCTING → FREE_FALL` cuando `beam_enabled == false`).
+
+### 1.3 `MothershipUpgradeEffects` (`RefCounted`, estático) — `src/core/economy/mothership_upgrade_effects.gd`
+
+Mapeo puro nivel→efecto para las mejoras de la Nave Nodriza.
+
+| Function | Signature | Rule |
+|---|---|---|
+| `suction_velocity_factor(level)` | `(int) -> float` | `1.0 + 0.25 × maxi(level, 0)` |
+| `weight_capacity_factor(level)` | `(int) -> float` | `1.0 + 0.25 × maxi(level, 0)` (mismo factor) |
+| `metabolism_factor(level)` | `(int) -> int` | `maxi(level, 0) + 1` (display Nivel 1 → factor 1) |
+| `resolve_params(base, suction_level, metabolism_level)` | `(IncursionAbductionParams, int, int) -> IncursionAbductionParams` | Devuelve **nueva** instancia con `suction_power = BASE × suction_velocity_factor`, `max_weight_capacity = BASE × weight_capacity_factor`, `metabolism_multiplier = float(metabolism_factor)`; sana niveles negativos a `0`. |
+
+**Niveles**: `level` es el nivel interno 0-based de `GameState.upgrade_levels`. Display = `level + 1`. En particular, `metabolism_factor(level)` recibe el nivel **interno** y devuelve el nivel **display** (`interno + 1`), por lo que `factor = nivel` en `FR-013` se refiere al nivel de display (Nivel 1 → ×1.0, Nivel 2 → ×2.0); `suction_velocity_factor`/`weight_capacity_factor` operan sobre el interno (`1 + 0.25 × interno`).
+
+### 1.4 `IncursionAbductionParams` (constantes de referencia)
+
+| Constant | Value | Description |
+|---|---|---|
+| `BASE_SUCTION_POWER` | `320.0` | `velocidadBase` de elevación (px/s) referenciada por `FR-010`. |
+| `BASE_MAX_WEIGHT_CAPACITY` | `1.0` | Capacidad base de `weight_ratio` abducible sin sobrecarga. |
+
+Los campos `suction_power`, `max_weight_capacity` y `metabolism_multiplier` siguen siendo los **efectos** resueltos (floats no negativos, saneados en `sanitize()`).
+
+## 2. Static Content Resources (`src/data/`)
+
+### 2.1 `UpgradeDefinition` `.tres` (inmutables)
+
+| Archivo | `id` | `branch` | `base_cost` | `cost_growth_factor` | `max_level` |
+|---|---|---|---|---|---|
+| `src/data/upgrades/suction_force.tres` | `&"suction_force"` | `BIOLOGICAL` (Biomasa) | `10` (mantissa `1.0`, exp `1`) | `1.5` | `10` |
+| `src/data/upgrades/metabolism.tres` | `&"metabolism"` | `BIOLOGICAL` (Biomasa) | `10` (mantissa `1.0`, exp `1`) | `1.5` | `10` |
+
+Ambas se pagan en **Biomasa** (rama `BIOLOGICAL`), se resetean a Nivel 1 en Prestigio y son visibles automáticamente en la Nave Nodriza vía `GameSession.get_upgrade_definitions()`.
+
+## 3. Persistence Compatibility (`SPEC-001`)
+
+- `schema_version` permanece **`2`**; las claves `suction_force`/`metabolism` en `upgrade_levels` son compatibles con el esquema v2 (`Dictionary` de `String → int`), sin migración.
+- `GameState.apply_incursion_liquidation(session, now_utc)` liquida `pending_biomass`/`pending_scrap` al banco global (ya implementado) y `SaveStore.write_cycle_update` persiste atómicamente.
+- `GameState.apply_upgrade_purchase(...)` ya descuenta el coste exacto en `BigNumber`, incrementa el nivel y actualiza `last_saved_utc`; `apply_prestige_reset(...)` ya resetea BIOLOGICAL/ENGINEERING a `0` (= display Nivel 1) conservando GENETIC/Cromosomas (`FR-016`).
+
+## 4. Relaciones entre entidades
+
+```mermaid
+flowchart LR
+    GS["GameSession (Autoload)"] -- "resolve_params(snapshot)" --> MUE["MothershipUpgradeEffects"]
+    MUE --> PARAMS["IncursionAbductionParams (suction_power, max_weight_capacity, metabolism_multiplier)"]
+    GS -- "set_incursion_abduction_params" --> SESSION["IncursionSession"]
+    SESSION -- "compose" --> AM["AntimatterReserve"]
+    SESSION -- "step_frame" --> CTRL["AbductionLoopController"]
+    CTRL -- "_compute_biomass_reward (metabolism_multiplier)" --> BN["BigNumber"]
+    SESSION -- "finish(AGOTAMIENTO_ANTIMATERIA)" --> RETREAT["retreat_progress / is_invulnerable"]
+    GS -- "apply_incursion_liquidation + write_cycle_update" --> STATE["GameState"]
+    STATE --> SAVE["SaveStore (user://saves/)"]
+```

@@ -1,0 +1,88 @@
+# Data Model: Desplazamiento del OVNI y Proyección del Rayo Tractor
+
+**Feature**: `002-ufo-flight-tractor-beam` | **Date**: 2026-12-08 | **Spec**: [spec.md](./spec.md)
+
+Todas las entidades descritas aquí residen en `res://src/core/simulation/` como clases puras `RefCounted` en GDScript 4.4+ estrictamente tipado.
+
+---
+
+## 1. `SafeAirspaceBounds` (Value Object / `RefCounted`)
+
+Representa los límites válidos del cielo 2D dentro del área visible para una escala/zoom dado.
+
+| Campo | Tipo | Invariante | Descripción |
+|-------|------|------------|-------------|
+| `min_x` | `float` | `< max_x` | Margen izquierdo válido dentro del área visible |
+| `max_x` | `float` | `> min_x` | Margen derecho válido dentro del área visible |
+| `min_y` | `float` | `< max_y` | Techo superior válido (debajo del HUD superior) |
+| `max_y` | `float` | `== ground_y - min_altitude_above_ground` | Altitud mínima segura sobre la línea del suelo (`max_y < ground_y`) |
+| `ground_y` | `float` | `> max_y` | Coordenada Y continua de la superficie del suelo (`820.0` en Zona 1) |
+
+**Operación clave**:
+- `clamp_position(pos: Vector2) -> Vector2`: acota `pos.x` a `[min_x, max_x]` y `pos.y` a `[min_y, max_y]`, rechazando `NaN`/`INF` hacia el centro seguro.
+- `from_viewport(viewport_size: Vector2, framing_scale: float, ground_y: float, ...) -> SafeAirspaceBounds`: recalcula los límites visibles cuando cambia `framing_scale`.
+
+---
+
+## 2. `UfoFlightState` (`RefCounted`)
+
+Estado espacial y cinemático del OVNI durante una incursión activa.
+
+| Campo | Tipo | Valor Inicial | Invariante |
+|-------|------|---------------|------------|
+| `position` | `Vector2` | `IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR` `(960.0, 140.0)` | Siempre dentro de `SafeAirspaceBounds` |
+| `velocity` | `Vector2` | `Vector2.ZERO` | Exactamente `Vector2.ZERO` si `distance < 2.0 px` en modo mouse o tras desacelerar en modo teclado |
+| `control_mode` | `ControlMode` (`MOUSE = 0`, `KEYBOARD = 1`) | `ControlMode.MOUSE` | Cambia a `KEYBOARD` ante vector de teclado `!= Vector2.ZERO`; vuelve a `MOUSE` solo si el cursor supera `4.5 px` desde `keyboard_entry_mouse_pos` |
+| `target_world_pos` | `Vector2` | `position` | Último objetivo acotado del cursor |
+| `keyboard_entry_mouse_pos` | `Vector2` | `position` | Posición del cursor registrada al activar modo teclado (para evaluar umbral `4.5 px`) |
+| `tilt_angle_rad` | `float` | `0.0` | Parámetro de inclinación lateral (contrato para US `2.1.2`, acotado a `[-0.6, 0.6]` rad) |
+| `framing_scale` | `float` | `1.0` | Factor de escala/zoom vigente (`> 0.0`, contrato para US `3.2.4`) |
+
+**Constantes de tuning**:
+- `CURSOR_STOP_THRESHOLD_PX: float = 2.0` (zona muerta sin *jitter*)
+- `MOUSE_RETAKE_THRESHOLD_PX: float = 4.5` (umbral anti-vibración para retomar modo mouse)
+- `CURSOR_RESPONSIVENESS: float = 14.0` (tasa exponencial independiente de FPS)
+- `BASE_KEYBOARD_MAX_SPEED: float = 760.0` (px/s en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
+- `BASE_KEYBOARD_ACCEL: float = 3800.0` (px/s² en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
+- `BASE_KEYBOARD_DECEL: float = 4200.0` (px/s² en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
+
+---
+
+## 3. `TractorBeamState` (`RefCounted`)
+
+Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
+
+| Campo | Tipo | Valor Inicial | Invariante |
+|-------|------|---------------|------------|
+| `phase` | `BeamPhase` (`OFF = 0`, `DEPLOYING = 1`, `ACTIVE = 2`, `RETRACTING = 3`) | `BeamPhase.OFF` | Solo `DEPLOYING`/`ACTIVE` habilitan `is_suction_enabled()` |
+| `phase_progress` | `float` | `0.0` | Normalizado en `[0.0, 1.0]` (`0.0` en `OFF`, `1.0` en `ACTIVE`) |
+| `auto_fire_enabled` | `bool` | `false` | Contrato para US `5.3.1` |
+| `require_fresh_press` | `bool` | `true` | Se activa al iniciar incursión y tras cualquier bloqueo; exige `input_held == false` antes de aceptar un nuevo `input_held == true` |
+| `hatch_local_offset` | `Vector2` | `Vector2(0.0, 24.0)` | Anclaje de la compuerta inferior en coordenadas locales del OVNI |
+| `effective_width` | `float` | `120.0` | Ancho de la columna rectangular uniforme (`> 0.0`, contrato para US `6.1.1`) |
+| `effective_vertical_reach` | `float` | `720.0` | Alcance efectivo para cálculo de fuerza/efectividad de succión (`> 0.0`, contrato para US `6.1.2`, no recorta el haz visual antes del suelo) |
+| `hatch_world_origin` | `Vector2` | `(960.0, 164.0)` | `ufo_pos + hatch_local_offset.rotated(tilt_angle_rad)` |
+| `beam_direction` | `Vector2` | `Vector2.DOWN` | `Vector2.DOWN.rotated(tilt_angle_rad)` |
+| `ground_contact_point` | `Vector2` | `(960.0, 820.0)` | Intersección exacta del eje del rayo con `ground_y` |
+| `beam_length` | `float` | `656.0` | Distancia `hatch_world_origin` → `ground_contact_point` (`>= 0.0`) |
+| `captured_entity_ids` | `Array[StringName]` | `[]` | Entidades detectadas dentro de la columna; se vacía y notifica liberación al pasar a `RETRACTING` / `OFF` |
+
+**Transiciones de estado**:
+```text
+OFF ──(input_valid && !blocked)──> DEPLOYING (< 0.1 s, ej. 0.06 s) ──(progress >= 1.0)──> ACTIVE
+ACTIVE / DEPLOYING ──(input_released && !auto_fire)──> RETRACTING (< 0.08 s, ej. 0.05 s) ──(progress <= 0.0)──> OFF
+CUALQUIERA ──(blocked: pause / mothership / antimatter==0 / integrity==0)──> OFF (inmediato, require_fresh_press = true)
+```
+
+---
+
+## 4. Extensión de `IncursionSession` (`src/core/simulation/incursion_session.gd`)
+
+Se integra limpiamente con la iteración `001` sin romper su contrato previo:
+- `flight_state: UfoFlightState`
+- `beam_state: TractorBeamState`
+- `airspace_bounds: SafeAirspaceBounds`
+- `is_paused: bool = false`
+- `step_frame(dt: float, mouse_world_pos: Vector2, keyboard_dir: Vector2, beam_held: bool) -> Array[StringName]` (retorna los IDs de entidades liberadas si el rayo se desactivó en este frame; acota `dt` con `SimulationEngine.MAX_FRAME_DELTA`).
+- `set_paused(paused: bool) -> Array[StringName]` (al pausar, congela vuelo y fuerza `beam_state.force_off()`).
+- Sincroniza `tractor_beam_active = beam_state.is_suction_enabled()` para mantener 100% compatibilidad con la iteración `001`.

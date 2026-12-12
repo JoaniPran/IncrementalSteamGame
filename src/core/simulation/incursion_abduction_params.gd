@@ -1,0 +1,31 @@
+class_name IncursionAbductionParams
+extends RefCounted
+
+const BASE_SUCTION_POWER: float = 320.0
+const BASE_MAX_WEIGHT_CAPACITY: float = 1.0
+
+var suction_power: float = BASE_SUCTION_POWER
+var min_suction_effectiveness: float = 0.20
+var metabolism_multiplier: float = 1.0
+var max_weight_capacity: float = BASE_MAX_WEIGHT_CAPACITY
+var centering_stiffness: float = 8.0
+var gravity_accel: float = 980.0
+var hatch_capture_radius: float = 28.0
+var liftoff_vocal_threshold_px: float = 10.0
+
+
+func sanitize() -> void:
+	suction_power = _sanitize_non_negative(suction_power)
+	min_suction_effectiveness = clampf(_sanitize_non_negative(min_suction_effectiveness), 0.0, 1.0)
+	metabolism_multiplier = _sanitize_non_negative(metabolism_multiplier)
+	max_weight_capacity = _sanitize_non_negative(max_weight_capacity)
+	centering_stiffness = _sanitize_non_negative(centering_stiffness)
+	gravity_accel = _sanitize_non_negative(gravity_accel)
+	hatch_capture_radius = _sanitize_non_negative(hatch_capture_radius)
+	liftoff_vocal_threshold_px = _sanitize_non_negative(liftoff_vocal_threshold_px)
+
+
+static func _sanitize_non_negative(value: float) -> float:
+	if is_nan(value) or is_inf(value) or value < 0.0:
+		return 0.0
+	return value

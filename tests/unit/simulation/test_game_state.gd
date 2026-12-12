@@ -123,3 +123,49 @@ func test_apply_prestige_reset_clears_bio_and_eng_but_preserves_genetic_and_chro
 	assert_eq(prestiged.get_upgrade_level(&"eng_seed_01"), 0, "ENGINEERING must reset to 0")
 	assert_eq(prestiged.get_upgrade_level(&"gen_seed_01"), 3, "GENETIC must be preserved")
 	assert_eq(prestiged.last_saved_utc, 2000)
+
+
+func test_apply_prestige_reset_clears_suction_and_metabolism_preserving_genetic() -> void:
+	# Characterization of the existing production behavior (data-model.md §3):
+	# BIOLOGICAL resets to internal 0 (display Nivel 1) while GENETIC is preserved.
+	var suction_def: UpgradeDefinition = UpgradeDefinition.new()
+	suction_def.id = &"suction_force"
+	suction_def.branch = UpgradeDefinition.Branch.BIOLOGICAL
+	var metabolism_def: UpgradeDefinition = UpgradeDefinition.new()
+	metabolism_def.id = &"metabolism"
+	metabolism_def.branch = UpgradeDefinition.Branch.BIOLOGICAL
+	var gen_def: UpgradeDefinition = UpgradeDefinition.new()
+	gen_def.id = &"gen_seed_01"
+	gen_def.branch = UpgradeDefinition.Branch.GENETIC
+
+	var catalog: Dictionary = {
+		&"suction_force": suction_def,
+		&"metabolism": metabolism_def,
+		&"gen_seed_01": gen_def,
+	}
+
+	var state: GameState = GameState.create_new_game(1000)
+	state.mutant_chromosomes = BigNumber.try_parse(1.0, 1)
+	state.upgrade_levels[&"suction_force"] = 3
+	state.upgrade_levels[&"metabolism"] = 2
+	state.upgrade_levels[&"gen_seed_01"] = 4
+
+	var prestiged: GameState = state.apply_prestige_reset(
+		BigNumber.try_parse(2.5, 1), catalog, 2000
+	)
+	assert_eq(
+		prestiged.get_upgrade_level(&"suction_force"),
+		0,
+		"suction_force must reset to internal 0 (display Nivel 1)"
+	)
+	assert_eq(
+		prestiged.get_upgrade_level(&"metabolism"),
+		0,
+		"metabolism must reset to internal 0 (display Nivel 1)"
+	)
+	assert_eq(prestiged.get_upgrade_level(&"gen_seed_01"), 4, "GENETIC must be preserved")
+	assert_true(
+		prestiged.mutant_chromosomes.eq(BigNumber.try_parse(3.5, 1)),
+		"Mutant chromosomes must accumulate the prestige award"
+	)
+	assert_eq(prestiged.last_saved_utc, 2000)

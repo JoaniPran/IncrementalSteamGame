@@ -1,0 +1,66 @@
+# Contract: Fachada de Vuelo del OVNI y Rayo Tractor (`GameSession` ↔ `IncursionZone1`)
+
+**Feature**: `002-ufo-flight-tractor-beam` | **Date**: 2026-12-08 | **Spec**: [spec.md](./../spec.md)
+
+## 1. Comandos Tipados en `GameSession` (`res://src/services/game_session.gd`)
+
+La escena de incursión (`IncursionZone1`) **nunca** muta directamente `IncursionSession`; toda intención de entrada se envía mediante comandos tipados en `GameSession`:
+
+```gdscript
+func step_incursion_controls(
+	delta: float,
+	mouse_world_pos: Vector2,
+	keyboard_dir: Vector2,
+	beam_held: bool
+) -> void
+
+func set_incursion_paused(paused: bool) -> void
+
+# Contratos parametrizados para historias futuras (sin UI/lógica propia en 002):
+func set_ufo_tilt_angle(angle_rad: float) -> void        # US 2.1.2
+func set_incursion_framing_scale(scale: float) -> void   # US 3.2.4
+func set_tractor_beam_auto_fire(enabled: bool) -> void   # US 5.3.1
+func set_tractor_beam_params(effective_width: float, vertical_reach: float) -> void # US 6.1.1 / 6.1.2
+```
+
+### Reglas de bloqueo en `GameSession`
+- Si `_active_incursion == null`, `_active_incursion.is_finished`, `_active_incursion.is_paused` o la pantalla activa no es `Screen.INCURSION_ZONE_1` (ej. `Screen.MOTHERSHIP`), `step_incursion_controls` ignora las entradas de vuelo y mantiene el rayo apagado.
+- Cuando `antimatter_seconds` llega a `0.0` o `ufo_integrity_percent` llega a `0.0` (fin/aborto de incursión), `GameSession` fuerza el apagado inmediato del rayo tractor y libera cualquier entidad retenida antes de emitir `incursion_ended`.
+
+---
+
+## 2. Signals Tipadas en `GameSession`
+
+```gdscript
+signal tractor_beam_phase_changed(phase: int, suction_enabled: bool)
+signal tractor_beam_entities_released(entity_ids: Array[StringName])
+signal incursion_pause_changed(is_paused: bool)
+```
+
+---
+
+## 3. Contrato de Lectura y Presentación en `IncursionZone1` (`res://src/ui/incursion/incursion_zone_1.gd`)
+
+En cada `_process(delta: float)`:
+1. Convierte la posición del cursor en pantalla a coordenadas del mundo mediante la cámara activa (`get_global_mouse_position()` sobre el nodo raíz 2D de la escena).
+2. Lee la entrada direccional de teclado (`WASD` / Flechas vía acciones mapeadas `move_left`, `move_right`, `move_up`, `move_down` o `ui_*` fallback configurable) y la entrada sostenida del rayo (`clic izquierdo` o `barra espaciadora`).
+3. Invoca `GameSession.step_incursion_controls(delta, mouse_world_pos, keyboard_dir, beam_held)`.
+4. Sincroniza la presentación puramente desde `IncursionSession`:
+   - `_zone_camera.zoom = Vector2(framing_scale, framing_scale)`
+   - `_ufo_node.position = incursion.flight_state.position`
+   - `_ufo_node.rotation = incursion.flight_state.tilt_angle_rad`
+   - Geometría del polígono `%TractorBeam`: vértices desde la compuerta local hasta `ground_contact_point` transformado al espacio local del OVNI, con ancho `effective_width` y opacidad/escala modulada por `beam_state.phase_progress`.
+   - `%BeamGroundRing` (anillo/resplandor de contacto): posicionado en `beam_state.ground_contact_point`, visible cuando `beam_state.is_suction_enabled()`, con ancho visual exacto `beam_state.effective_width`.
+   - `%TractorBeamSfx` (`AudioStreamPlayer` en bus `GameSession.BUS_SFX`): en reproducción continua cuando `beam_state.is_suction_enabled()` y detenido de inmediato cuando pasa a `RETRACTING` / `OFF`.
+
+---
+
+## 4. Contrato de Detección de Entidades (`IncursionSession` / `TractorBeamState`)
+
+```gdscript
+# Consulta pura para futuras US 3.1.1 / 3.2.2 (sin física de elevación en 002):
+func is_point_in_beam(world_point: Vector2) -> bool
+func get_suction_effectiveness_at(world_point: Vector2) -> float # [0.0, 1.0] usando effective_vertical_reach
+func register_detected_entities(entity_ids: Array[StringName]) -> void
+```
+- Al pasar el rayo a `RETRACTING` u `OFF`, `captured_entity_ids` se vacía y retorna los IDs liberados para que `GameSession` emita `tractor_beam_entities_released(entity_ids)`.

@@ -1,22 +1,34 @@
 class_name IncursionSession
 extends RefCounted
 
+enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0 }
+
 const ZONE_1_ID: StringName = &"zone_1_micro_garden"
 const ZONE_1_FRAMING_SCALE: float = 1.0
 const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 20.0
 const ZONE_1_UFO_INTEGRITY_PERCENT: float = 100.0
 const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
+const RETREAT_DURATION_SECONDS: float = 1.5
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE
-var max_antimatter_seconds: float = ZONE_1_MAX_ANTIMATTER_SECONDS
-var antimatter_seconds: float = ZONE_1_MAX_ANTIMATTER_SECONDS
+var antimatter: AntimatterReserve = null
 var ufo_integrity_percent: float = ZONE_1_UFO_INTEGRITY_PERCENT
 var ufo_spawn_anchor: Vector2 = ZONE_1_UFO_SPAWN_ANCHOR
 var tractor_beam_active: bool = false
 var pending_biomass: BigNumber = null
 var pending_scrap: BigNumber = null
 var is_finished: bool = false
+var is_paused: bool = false
+var finish_reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA
+var is_retreating: bool = false
+var is_invulnerable: bool = false
+var retreat_progress: float = 0.0
+var airspace_bounds: SafeAirspaceBounds = null
+var flight_state: UfoFlightState = null
+var beam_state: TractorBeamState = null
+var abduction_controller: AbductionLoopController = null
+var last_abduction_events: AbductionFrameEvents = null
 
 
 func _init(
@@ -27,18 +39,29 @@ func _init(
 ) -> void:
 	zone_id = p_zone_id if not String(p_zone_id).is_empty() else ZONE_1_ID
 	framing_scale = p_framing_scale if p_framing_scale > 0.0 else ZONE_1_FRAMING_SCALE
-	max_antimatter_seconds = (
+	var sanitized_max_seconds: float = (
 		p_max_antimatter_seconds
-		if p_max_antimatter_seconds > 0.0
+		if (
+			p_max_antimatter_seconds > 0.0
+			and not is_nan(p_max_antimatter_seconds)
+			and not is_inf(p_max_antimatter_seconds)
+		)
 		else ZONE_1_MAX_ANTIMATTER_SECONDS
 	)
-	antimatter_seconds = max_antimatter_seconds
+	antimatter = AntimatterReserve.new(BigNumber.from_non_negative(sanitized_max_seconds))
 	ufo_integrity_percent = ZONE_1_UFO_INTEGRITY_PERCENT
 	ufo_spawn_anchor = p_ufo_spawn_anchor
 	tractor_beam_active = false
 	pending_biomass = BigNumber.zero()
 	pending_scrap = BigNumber.zero()
 	is_finished = false
+	is_paused = false
+	airspace_bounds = SafeAirspaceBounds.new()
+	flight_state = UfoFlightState.new(ufo_spawn_anchor)
+	flight_state.set_framing_scale(framing_scale)
+	beam_state = TractorBeamState.new()
+	abduction_controller = AbductionLoopController.new()
+	last_abduction_events = AbductionFrameEvents.new()
 
 
 static func create_zone_1() -> IncursionSession:
@@ -50,15 +73,98 @@ static func create_zone_1() -> IncursionSession:
 func apply_antimatter_tick(dt: float) -> void:
 	if is_finished or dt <= 0.0 or is_nan(dt) or is_inf(dt):
 		return
-	antimatter_seconds = clampf(antimatter_seconds - dt, 0.0, max_antimatter_seconds)
-	if antimatter_seconds <= 0.0:
-		finish()
+	@warning_ignore("return_value_discarded")
+	antimatter.apply_drain(dt)
+	if antimatter.is_depleted():
+		finish(FinishReason.AGOTAMIENTO_ANTIMATERIA)
 
 
 func set_ufo_integrity(percent: float) -> void:
 	if is_nan(percent) or is_inf(percent):
 		return
 	ufo_integrity_percent = clampf(percent, 0.0, 100.0)
+	if ufo_integrity_percent <= 0.0:
+		@warning_ignore("return_value_discarded")
+		beam_state.force_off()
+		tractor_beam_active = false
+
+
+func set_paused(paused: bool) -> Array[StringName]:
+	is_paused = paused
+	antimatter.set_paused(paused)
+	var released: Array[StringName] = []
+	if is_paused:
+		flight_state.velocity = Vector2.ZERO
+		released = beam_state.force_off()
+		tractor_beam_active = false
+		last_abduction_events = abduction_controller.stop_all_vocals()
+	return released
+
+
+func set_ufo_tilt_angle(angle_rad: float) -> void:
+	flight_state.set_tilt_angle(angle_rad)
+
+
+func set_framing_scale(scale: float) -> void:
+	if is_nan(scale) or is_inf(scale) or scale <= 0.0:
+		return
+	framing_scale = scale
+	flight_state.set_framing_scale(scale)
+	airspace_bounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), scale, airspace_bounds.ground_y
+	)
+	flight_state.position = airspace_bounds.clamp_position(flight_state.position)
+
+
+func step_frame(
+	dt: float, mouse_world_pos: Vector2, keyboard_dir: Vector2, beam_held: bool
+) -> Array[StringName]:
+	var safe_dt: float = (
+		0.0
+		if (is_nan(dt) or is_inf(dt) or dt < 0.0)
+		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
+	)
+	var blocked: bool = (
+		is_finished or is_paused or antimatter.is_depleted() or ufo_integrity_percent <= 0.0
+	)
+	if blocked:
+		flight_state.velocity = Vector2.ZERO
+	else:
+		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
+	var released: Array[StringName] = beam_state.step(
+		safe_dt,
+		beam_held,
+		blocked,
+		flight_state.position,
+		flight_state.tilt_angle_rad,
+		airspace_bounds.ground_y
+	)
+	tractor_beam_active = beam_state.is_suction_enabled()
+	last_abduction_events = abduction_controller.step(
+		safe_dt, flight_state.position, beam_state, is_paused
+	)
+	if is_finished:
+		# After finish(), only the controller-driven ABDUCTING -> FREE_FALL release
+		# matters: the beam stays force_off and no loot may be credited.
+		_append_released_ids(released, last_abduction_events.released_entity_ids)
+		return released
+	for captured: Dictionary in last_abduction_events.captured_events:
+		var raw_reward: Variant = captured.get("reward", null)
+		if raw_reward is BigNumber:
+			var reward: BigNumber = raw_reward
+			add_pending_loot(reward, null)
+	_append_released_ids(released, last_abduction_events.released_entity_ids)
+	return released
+
+
+func _append_released_ids(released: Array[StringName], entity_ids: Array[StringName]) -> void:
+	for rel_id: StringName in entity_ids:
+		if not released.has(rel_id):
+			released.append(rel_id)
+
+
+func get_last_abduction_events() -> AbductionFrameEvents:
+	return last_abduction_events
 
 
 func set_tractor_beam_active(active: bool) -> void:
@@ -77,19 +183,44 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 		pending_scrap = pending_scrap.add(scrap_delta)
 
 
-func finish() -> void:
+func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void:
 	is_finished = true
+	finish_reason = reason
+	is_retreating = true
+	is_invulnerable = true
+	flight_state.velocity = Vector2.ZERO
+	@warning_ignore("return_value_discarded")
+	beam_state.force_off()
 	tractor_beam_active = false
+	last_abduction_events = abduction_controller.stop_all_vocals()
+
+
+func step_retreat(delta: float) -> void:
+	if not is_retreating or delta <= 0.0 or is_nan(delta) or is_inf(delta):
+		return
+	retreat_progress = clampf(retreat_progress + (delta / RETREAT_DURATION_SECONDS), 0.0, 1.0)
 
 
 func duplicate_state() -> IncursionSession:
 	var copy: IncursionSession = IncursionSession.new(
-		zone_id, framing_scale, max_antimatter_seconds, ufo_spawn_anchor
+		zone_id, framing_scale, _big_number_to_float(antimatter.max_seconds), ufo_spawn_anchor
 	)
-	copy.antimatter_seconds = antimatter_seconds
+	copy.antimatter.remaining_seconds = antimatter.remaining_seconds.add(BigNumber.zero())
+	copy.antimatter.drain_state = antimatter.drain_state
 	copy.ufo_integrity_percent = ufo_integrity_percent
 	copy.tractor_beam_active = tractor_beam_active
 	copy.pending_biomass = pending_biomass.add(BigNumber.zero())
 	copy.pending_scrap = pending_scrap.add(BigNumber.zero())
 	copy.is_finished = is_finished
+	copy.is_paused = is_paused
+	copy.finish_reason = finish_reason
+	copy.is_retreating = is_retreating
+	copy.is_invulnerable = is_invulnerable
+	copy.retreat_progress = retreat_progress
 	return copy
+
+
+static func _big_number_to_float(value: BigNumber) -> float:
+	if value == null:
+		return 0.0
+	return value.mantissa() * pow(10.0, float(value.exponent()))

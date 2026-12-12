@@ -1,4 +1,4 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://bci8gm330p35c"]
 
 [ext_resource type="Script" path="res://src/ui/mothership/mothership.gd" id="1_mothership"]
 
@@ -72,6 +72,12 @@ text = "Cromosomas: "
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
+
+[node name="NoActiveUpgradesLabel" type="Label" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "No hay mejoras activas disponibles."
 
 [node name="UpgradesContainer" type="VBoxContainer" parent="MainMargin/RootVBox"]
 unique_name_in_owner = true

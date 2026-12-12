@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="EntitySpeciesDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="1_species_def"]
+
+[resource]
+script = ExtResource("1_species_def")
+species_id = &"boulder_beast_heavy"
+species_category = 2
+is_organic = true
+base_biomass = 50.0
+size_multiplier = 2.5
+weight_ratio = 1.25
+resistance_factor = 1.5
+patrol_speed = 20.0
+visual_size = Vector2(44, 28)
+display_color = Color(0.55, 0.48, 0.42, 1)
