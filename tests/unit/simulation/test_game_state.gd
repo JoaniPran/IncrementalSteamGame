@@ -169,3 +169,43 @@ func test_apply_prestige_reset_clears_suction_and_metabolism_preserving_genetic(
 		"Mutant chromosomes must accumulate the prestige award"
 	)
 	assert_eq(prestiged.last_saved_utc, 2000)
+
+
+func test_sanitize_invariants_clamps_scale_level_to_min_and_max_bounds() -> void:
+	var state: GameState = GameState.create_new_game(1000)
+
+	state.scale_level = 0
+	state.sanitize_invariants()
+	assert_eq(
+		state.scale_level,
+		GameState.MIN_SCALE_LEVEL,
+		"scale_level below MIN_SCALE_LEVEL must clamp to MIN_SCALE_LEVEL"
+	)
+
+	state.scale_level = GameState.MAX_SCALE_LEVEL + 5
+	state.sanitize_invariants()
+	assert_eq(
+		state.scale_level,
+		GameState.MAX_SCALE_LEVEL,
+		"scale_level above MAX_SCALE_LEVEL must clamp to MAX_SCALE_LEVEL"
+	)
+
+
+func test_duplicate_state_clamps_scale_level_to_min_and_max_bounds() -> void:
+	var low_state: GameState = GameState.create_new_game(1000)
+	low_state.scale_level = -3
+	var low_copy: GameState = low_state.duplicate_state()
+	assert_eq(
+		low_copy.scale_level,
+		GameState.MIN_SCALE_LEVEL,
+		"duplicate_state() must clamp scale_level below MIN_SCALE_LEVEL"
+	)
+
+	var high_state: GameState = GameState.create_new_game(1000)
+	high_state.scale_level = GameState.MAX_SCALE_LEVEL + 99
+	var high_copy: GameState = high_state.duplicate_state()
+	assert_eq(
+		high_copy.scale_level,
+		GameState.MAX_SCALE_LEVEL,
+		"duplicate_state() must clamp scale_level above MAX_SCALE_LEVEL"
+	)

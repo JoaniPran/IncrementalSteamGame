@@ -33,6 +33,8 @@ signal incursion_antimatter_changed(remaining_seconds: float, max_seconds: float
 signal incursion_fuel_critical_changed(is_critical: bool)
 signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
+signal debug_panel_toggled(is_visible: bool)
+signal debug_action_executed(result: DebugActionResult)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -51,6 +53,7 @@ enum NoticeKind {
 const BUS_MASTER: StringName = &"Master"
 const BUS_MUSIC: StringName = &"Music"
 const BUS_SFX: StringName = &"SFX"
+const DEBUG_TOOLS_SETTING_PATH: String = "debug/tools/enable_debug_tools"
 const UPGRADE_RESOURCE_PATHS: Array[String] = [
 	"res://src/data/upgrades/suction_force.tres",
 	"res://src/data/upgrades/metabolism.tres",
@@ -74,6 +77,11 @@ var _last_fuel_critical: bool = false
 var _retreat_started_notified: bool = false
 var _startup_save_status: SaveEnvelope.StartupSaveStatus = SaveEnvelope.StartupSaveStatus.NO_SAVE
 var _current_screen: Screen = Screen.MAIN_MENU
+var _debug_tools_enabled: bool = (
+	ProjectSettings.get_setting(DEBUG_TOOLS_SETTING_PATH, false) == true
+)
+var _debug_panel_visible: bool = false
+var _active_modal_count: int = 0
 
 
 func _ready() -> void:
@@ -670,6 +678,95 @@ func _format_zone_label(zone_id: StringName) -> String:
 	if zone_id == GameState.ZONE_1_MICRO_GARDEN:
 		return "Zona 1: Micro / Jardín"
 	return String(zone_id)
+
+
+func configure_debug_tools_enabled(enabled: bool) -> void:
+	_debug_tools_enabled = enabled
+	if not _debug_tools_enabled:
+		_debug_panel_visible = false
+
+
+func is_debug_tools_enabled() -> bool:
+	return _debug_tools_enabled
+
+
+func is_debug_panel_visible() -> bool:
+	return _debug_tools_enabled and _debug_panel_visible
+
+
+func get_current_screen() -> Screen:
+	return _current_screen
+
+
+func is_incursion_paused() -> bool:
+	return _active_incursion != null and _active_incursion.is_paused
+
+
+func set_modal_active(active: bool) -> void:
+	if active:
+		_active_modal_count += 1
+	else:
+		_active_modal_count = maxi(0, _active_modal_count - 1)
+
+
+func is_modal_active() -> bool:
+	return _active_modal_count > 0
+
+
+func toggle_debug_panel() -> bool:
+	if not is_debug_tools_enabled():
+		return false
+	_debug_panel_visible = not _debug_panel_visible
+	debug_panel_toggled.emit(_debug_panel_visible)
+	return _debug_panel_visible
+
+
+func get_debug_telemetry_snapshot(fps: float) -> DebugTelemetrySnapshot:
+	return DebugTelemetrySnapshot.from_session_state(fps, _game_state, _active_incursion)
+
+
+func execute_debug_action(action: DebugHarnessController.Action) -> DebugActionResult:
+	var ctx: DebugContext = DebugContext.new()
+	match _current_screen:
+		Screen.MOTHERSHIP:
+			ctx.screen = DebugContext.ScreenState.MOTHERSHIP
+		Screen.INCURSION_ZONE_1:
+			ctx.screen = DebugContext.ScreenState.INCURSION
+		_:
+			ctx.screen = DebugContext.ScreenState.MAIN_MENU
+	ctx.is_paused = is_incursion_paused()
+	ctx.modal_open = is_modal_active()
+	ctx.panel_visible = is_debug_panel_visible()
+	ctx.has_active_incursion = _active_incursion != null and not _active_incursion.is_finished
+
+	var result: DebugActionResult = DebugHarnessController.execute(
+		is_debug_tools_enabled(), ctx, action, _game_state, _active_incursion
+	)
+	if not result.executed:
+		return result
+
+	if result.next_state != null:
+		_game_state = result.next_state
+		state_changed.emit(_game_state)
+
+	if (
+		action == DebugHarnessController.Action.REFILL_ANTIMATTER
+		and _active_incursion != null
+		and _active_incursion.antimatter != null
+	):
+		var rem: float = _bignumber_to_float(_active_incursion.antimatter.remaining_seconds)
+		var max_s: float = _bignumber_to_float(_active_incursion.antimatter.max_seconds)
+		var pct: float = clampf(rem / max_s, 0.0, 1.0) if max_s > 0.0 else 0.0
+		incursion_antimatter_changed.emit(rem, max_s, pct)
+
+	debug_action_executed.emit(result)
+	return result
+
+
+func _bignumber_to_float(bn: BigNumber) -> float:
+	if bn == null or bn.is_zero():
+		return 0.0
+	return bn.mantissa() * pow(10.0, float(bn.exponent()))
 
 
 func _load_upgrade_catalog() -> void:

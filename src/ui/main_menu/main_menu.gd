@@ -33,6 +33,18 @@ func _ready() -> void:
 	_refresh_menu_state()
 
 
+func _exit_tree() -> void:
+	if _overwrite_modal != null:
+		_set_overwrite_modal_visible(false)
+
+
+func _set_overwrite_modal_visible(is_visible: bool) -> void:
+	if _overwrite_modal.visible == is_visible:
+		return
+	_overwrite_modal.visible = is_visible
+	GameSession.set_modal_active(is_visible)
+
+
 func _refresh_menu_state() -> void:
 	var can_cont: bool = GameSession.can_continue()
 	_continue_button.disabled = not can_cont
@@ -68,17 +80,17 @@ func _on_new_game_pressed() -> void:
 			_modal_message_label.text = NEWER_VERSION_OVERWRITE_MESSAGE
 		else:
 			_modal_message_label.text = DEFAULT_OVERWRITE_MESSAGE
-		_overwrite_modal.visible = true
+		_set_overwrite_modal_visible(true)
 		return
 	if not GameSession.start_new_game(false):
 		_refresh_menu_state()
 
 
 func _on_confirm_overwrite_pressed() -> void:
-	_overwrite_modal.visible = false
+	_set_overwrite_modal_visible(false)
 	if not GameSession.start_new_game(true):
 		_refresh_menu_state()
 
 
 func _on_cancel_overwrite_pressed() -> void:
-	_overwrite_modal.visible = false
+	_set_overwrite_modal_visible(false)
