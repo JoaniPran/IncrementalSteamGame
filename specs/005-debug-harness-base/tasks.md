@@ -99,7 +99,7 @@
 
 ### Implementation for User Story 3
 
-- [ ] T172 [US3] Implement pure `RefCounted` `DebugHarnessController` (`data-model.md`: `DebugHarnessController.Action` enum and `execute()` mutations for `F2`–`F6` with `BigNumber` invariants) in `src/core/debug/debug_harness_controller.gd` (+ `.uid`)
+- [x] T172 [US3] Implement pure `RefCounted` `DebugHarnessController` (`data-model.md`: `DebugHarnessController.Action` enum and `execute()` mutations for `F2`–`F6` with `BigNumber` invariants) in `src/core/debug/debug_harness_controller.gd` (+ `.uid`)
 - [ ] T173 [US3] Add `debug_action_executed` signal and `execute_debug_action(action: DebugHarnessController.Action)` in `src/services/game_session.gd` (updating `_game_state` / `_active_incursion` in memory only)
 - [ ] T174 [US3] Wire `KEY_F2`–`KEY_F6` in `_input()` and discrete silent `%ConfirmationLabel` display (no audio/SFX) on `GameSession.debug_action_executed` in `src/ui/debug/debug_overlay.gd` and `src/ui/debug/DebugOverlay.tscn`
 - [ ] T175 [US3] Run GUT suites for `test_debug_harness_controller.gd`, `test_game_session_debug_contract.gd`, and `test_debug_harness_isolation_and_persistence.gd`

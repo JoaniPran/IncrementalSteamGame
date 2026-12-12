@@ -1,6 +1,12 @@
 extends GutTest
 
 
+func _bn_to_float(bn: BigNumber) -> float:
+	if bn == null or bn.is_zero():
+		return 0.0
+	return bn.mantissa() * pow(10.0, float(bn.exponent()))
+
+
 func _make_context(
 	screen: DebugContext.ScreenState = DebugContext.ScreenState.MOTHERSHIP,
 	panel_visible: bool = true,
@@ -39,10 +45,10 @@ func test_inject_biomass_adds_1000_without_mutating_input_state() -> void:
 	assert_not_null(result.next_state)
 	assert_ne(result.confirmation_text, "")
 	assert_eq(result.blocked_reason, "")
-	assert_almost_eq(result.next_state.biomass.to_float(), 1250.0, 0.001)
-	assert_almost_eq(state.biomass.to_float(), 250.0, 0.001, "Input GameState must remain immutable")
-	assert_false(is_nan(result.next_state.biomass.to_float()))
-	assert_false(is_inf(result.next_state.biomass.to_float()))
+	assert_almost_eq(_bn_to_float(result.next_state.biomass), 1250.0, 0.001)
+	assert_almost_eq(_bn_to_float(state.biomass), 250.0, 0.001, "Input GameState must remain immutable")
+	assert_false(is_nan(_bn_to_float(result.next_state.biomass)))
+	assert_false(is_inf(_bn_to_float(result.next_state.biomass)))
 
 
 func test_inject_scrap_adds_1000_and_preserves_irreversible_scrap_floor() -> void:
@@ -58,14 +64,14 @@ func test_inject_scrap_adds_1000_and_preserves_irreversible_scrap_floor() -> voi
 	assert_true(result.executed)
 	assert_eq(result.action, DebugHarnessController.Action.INJECT_SCRAP)
 	assert_not_null(result.next_state)
-	assert_almost_eq(result.next_state.scrap.to_float(), 1300.0, 0.001)
+	assert_almost_eq(_bn_to_float(result.next_state.scrap), 1300.0, 0.001)
 	assert_almost_eq(
-		result.next_state.irreversible_scrap_floor.to_float(),
+		_bn_to_float(result.next_state.irreversible_scrap_floor),
 		150.0,
 		0.001,
 		"F3 must never modify irreversible_scrap_floor"
 	)
-	assert_almost_eq(state.scrap.to_float(), 300.0, 0.001)
+	assert_almost_eq(_bn_to_float(state.scrap), 300.0, 0.001)
 
 
 func test_inject_chromosomes_adds_10_with_finite_non_negative_bignumber() -> void:
@@ -80,10 +86,10 @@ func test_inject_chromosomes_adds_10_with_finite_non_negative_bignumber() -> voi
 	assert_true(result.executed)
 	assert_eq(result.action, DebugHarnessController.Action.INJECT_CHROMOSOMES)
 	assert_not_null(result.next_state)
-	assert_almost_eq(result.next_state.mutant_chromosomes.to_float(), 15.0, 0.001)
-	assert_gte(result.next_state.mutant_chromosomes.to_float(), 0.0)
-	assert_false(is_nan(result.next_state.mutant_chromosomes.to_float()))
-	assert_false(is_inf(result.next_state.mutant_chromosomes.to_float()))
+	assert_almost_eq(_bn_to_float(result.next_state.mutant_chromosomes), 15.0, 0.001)
+	assert_gte(_bn_to_float(result.next_state.mutant_chromosomes), 0.0)
+	assert_false(is_nan(_bn_to_float(result.next_state.mutant_chromosomes)))
+	assert_false(is_inf(_bn_to_float(result.next_state.mutant_chromosomes)))
 
 
 func test_refill_antimatter_restores_remaining_to_max_within_bounds() -> void:
@@ -100,11 +106,11 @@ func test_refill_antimatter_restores_remaining_to_max_within_bounds() -> void:
 	assert_true(result.executed)
 	assert_eq(result.action, DebugHarnessController.Action.REFILL_ANTIMATTER)
 	assert_ne(result.confirmation_text, "")
-	assert_almost_eq(incursion.antimatter.remaining_seconds.to_float(), 60.0, 0.001)
-	assert_gte(incursion.antimatter.remaining_seconds.to_float(), 0.0)
+	assert_almost_eq(_bn_to_float(incursion.antimatter.remaining_seconds), 60.0, 0.001)
+	assert_gte(_bn_to_float(incursion.antimatter.remaining_seconds), 0.0)
 	assert_lte(
-		incursion.antimatter.remaining_seconds.to_float(),
-		incursion.antimatter.max_seconds.to_float()
+		_bn_to_float(incursion.antimatter.remaining_seconds),
+		_bn_to_float(incursion.antimatter.max_seconds)
 	)
 
 
@@ -217,4 +223,4 @@ func test_context_blocking_matrix_rejects_all_disallowed_states() -> void:
 		incursion
 	)
 	assert_false(f5_finished.executed)
-	assert_almost_eq(incursion.antimatter.remaining_seconds.to_float(), 10.0, 0.001)
+	assert_almost_eq(_bn_to_float(incursion.antimatter.remaining_seconds), 10.0, 0.001)
