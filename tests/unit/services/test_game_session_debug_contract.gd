@@ -159,6 +159,114 @@ func test_get_debug_telemetry_snapshot_reflects_menu_and_active_incursion_state(
 	_destroy_session(session)
 
 
+func test_execute_debug_action_emits_state_and_debug_signals_without_saving() -> void:
+	var session: GameSessionScript = _create_session()
+	session.configure_debug_tools_enabled(true)
+	session.start_new_game()
+	session.toggle_debug_panel()
+	watch_signals(session)
+
+	assert_true(
+		session.has_signal("debug_action_executed"),
+		"GameSession must declare debug_action_executed signal"
+	)
+
+	var bio_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.INJECT_BIOMASS
+	)
+	assert_true(bio_res.executed)
+	assert_almost_eq(session.get_game_state().biomass.to_float(), 1000.0, 0.001)
+	assert_signal_emitted(session, "state_changed")
+	assert_signal_emitted(session, "debug_action_executed")
+	assert_signal_not_emitted(session, "save_completed")
+	assert_signal_not_emitted(session, "settings_changed")
+
+	var scrap_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.INJECT_SCRAP
+	)
+	assert_true(scrap_res.executed)
+	assert_almost_eq(session.get_game_state().scrap.to_float(), 1000.0, 0.001)
+	assert_almost_eq(session.get_game_state().irreversible_scrap_floor.to_float(), 0.0, 0.001)
+	assert_signal_not_emitted(session, "save_completed")
+
+	var chrom_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.INJECT_CHROMOSOMES
+	)
+	assert_true(chrom_res.executed)
+	assert_almost_eq(session.get_game_state().mutant_chromosomes.to_float(), 10.0, 0.001)
+	assert_signal_not_emitted(session, "save_completed")
+
+	var scale_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.ADVANCE_SCALE
+	)
+	assert_true(scale_res.executed)
+	assert_eq(session.get_game_state().scale_level, GameState.MIN_SCALE_LEVEL + 1)
+	assert_signal_not_emitted(session, "save_completed")
+	assert_signal_not_emitted(session, "settings_changed")
+
+	_destroy_session(session)
+
+
+func test_execute_debug_action_refill_antimatter_emits_signal_without_saving() -> void:
+	var session: GameSessionScript = _create_session()
+	session.configure_debug_tools_enabled(true)
+	session.start_new_game()
+	session.toggle_debug_panel()
+
+	var incursion: IncursionSession = session.get_active_incursion()
+	assert_not_null(incursion)
+	incursion.antimatter.remaining_seconds = BigNumber.from_non_negative(10.0)
+
+	watch_signals(session)
+	var refill_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.REFILL_ANTIMATTER
+	)
+	assert_true(refill_res.executed)
+	assert_almost_eq(
+		incursion.antimatter.remaining_seconds.to_float(),
+		incursion.antimatter.max_seconds.to_float(),
+		0.001
+	)
+	assert_signal_emitted(session, "incursion_antimatter_changed")
+	assert_signal_emitted(session, "debug_action_executed")
+	assert_signal_not_emitted(session, "save_completed")
+	assert_signal_not_emitted(session, "settings_changed")
+
+	_destroy_session(session)
+
+
+func test_execute_debug_action_blocked_when_panel_hidden_paused_or_modal_open() -> void:
+	var session: GameSessionScript = _create_session()
+	session.configure_debug_tools_enabled(true)
+	session.start_new_game()
+	watch_signals(session)
+
+	var hidden_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.INJECT_BIOMASS
+	)
+	assert_false(hidden_res.executed)
+
+	session.toggle_debug_panel()
+	session.set_incursion_paused(true)
+	var paused_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.INJECT_BIOMASS
+	)
+	assert_false(paused_res.executed)
+
+	session.set_incursion_paused(false)
+	session.set_modal_active(true)
+	var modal_res: DebugActionResult = session.execute_debug_action(
+		DebugHarnessController.Action.INJECT_BIOMASS
+	)
+	assert_false(modal_res.executed)
+
+	assert_signal_not_emitted(session, "debug_action_executed")
+	assert_signal_not_emitted(session, "save_completed")
+	assert_almost_eq(session.get_game_state().biomass.to_float(), 0.0, 0.001)
+
+	_destroy_session(session)
+
+
 func _cleanup_dir(dir_path: String) -> void:
 	var abs_path: String = ProjectSettings.globalize_path(dir_path)
 	if not DirAccess.dir_exists_absolute(abs_path):
