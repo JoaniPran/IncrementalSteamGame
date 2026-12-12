@@ -49,7 +49,7 @@
 ### Tests for User Story 1 (Write FIRST — Ensure FAIL Before Implementation)
 
 - [x] T156 [P] [US1] Create `GameSession` debug flag & modal-context contract tests (`configure_debug_tools_enabled`, `is_debug_tools_enabled`, `set_modal_active`, `is_modal_active`, `get_current_screen`, `is_incursion_paused`, `toggle_debug_panel` blocked when `false`) in `tests/unit/services/test_game_session_debug_contract.gd` (+ `.uid`)
-- [ ] T157 [P] [US1] Create integration test verifying `Main.tscn` mounts zero `DebugOverlay` nodes when `ENABLE_DEBUG_TOOLS = false` and mounts after boot when `true` in `tests/integration/test_debug_harness_isolation_and_persistence.gd` (+ `.uid`)
+- [x] T157 [P] [US1] Create integration test verifying `Main.tscn` mounts zero `DebugOverlay` nodes when `ENABLE_DEBUG_TOOLS = false` and mounts after boot when `true` in `tests/integration/test_debug_harness_isolation_and_persistence.gd` (+ `.uid`)
 
 ### Implementation for User Story 1
 
