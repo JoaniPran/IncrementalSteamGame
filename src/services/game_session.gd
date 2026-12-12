@@ -720,6 +720,10 @@ func toggle_debug_panel() -> bool:
 	return _debug_panel_visible
 
 
+func get_debug_telemetry_snapshot(fps: float) -> DebugTelemetrySnapshot:
+	return DebugTelemetrySnapshot.from_session_state(fps, _game_state, _active_incursion)
+
+
 func _load_upgrade_catalog() -> void:
 	_upgrade_catalog.clear()
 	_upgrade_list.clear()
