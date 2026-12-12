@@ -5,6 +5,15 @@
 **Status**: Draft  
 **Input**: User description: "Define la especificación funcional de producto para la iteración: Debug Harness Base (SPEC-005), integrando las historias de usuario 1.1.1 (control del módulo mediante flag de compilación) y 1.1.2 (panel HUD minimalista y atajos de teclado de diagnóstico)."
 
+## Clarifications
+
+### Session 2026-12-11
+
+- Q: ¿Los 5 atajos rápidos de diagnóstico deben ejecutarse únicamente cuando el panel HUD de depuración está visible, o también mientras está oculto? → A: Solo cuando el panel HUD de depuración está visible.
+- Q: ¿Qué teclas específicas deben asignarse a los 5 atajos de diagnóstico? → A: Teclas de función F2 a F6 (F2 Biomasa, F3 Chatarra, F4 Cromosomas Mutantes, F5 Antimateria, F6 Escala).
+- Q: Al ejecutar F3 (Inyectar Chatarra +1.000), ¿debe incrementarse solo el saldo disponible o también elevarse el Piso mínimo irreversible de Chatarra? → A: Incrementar únicamente el saldo disponible de Chatarra (+1.000), manteniendo intacto el Piso mínimo irreversible de Chatarra.
+- Q: Cuando el panel HUD de depuración está visible, ¿debe ser completamente transparente a los eventos del ratón o permitir clics sobre él? → A: Transparente al ratón (no intercepta clics ni bloquea botones o modales debajo del panel).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Aislamiento por Modo de Compilación (US 1.1.1) (Priority: P1)
@@ -78,7 +87,7 @@ Como **Desarrollador / Tester de QA** en una compilación con `ENABLE_DEBUG_TOOL
 - **FR-003**: Cuando `ENABLE_DEBUG_TOOLS = true`, el sistema DEBE habilitar el subsistema de depuración tras completar la carga inicial de preferencias locales y de la partida guardada, operando de forma aislada respecto a las fórmulas centrales de economía, física 2D lateral, persistencia atómica y aritmética `BigNumber`.
 - **FR-004**: En modo `ENABLE_DEBUG_TOOLS = true`, el panel HUD minimalista de depuración DEBE iniciar oculto por defecto al abrir la aplicación.
 - **FR-005**: En modo `ENABLE_DEBUG_TOOLS = true`, el usuario DEBE poder mostrar u ocultar instantáneamente el panel HUD semitransparente en una esquina de la pantalla mediante la tecla principal `F1` (y `~` como alternativa opcional) en todas las pantallas (Menú Principal, Nave Nodriza, Incursión activa, Pausa formal y con modales activos).
-- **FR-006**: Alternar la visibilidad del panel HUD JAMÁS debe pausar una simulación activa ni reanudar o alterar el estado de Pausa formal o de un modal de confirmación activo.
+- **FR-006**: Alternar la visibilidad del panel HUD JAMÁS debe pausar una simulación activa ni reanudar o alterar el estado de Pausa formal o de un modal de confirmación activo; además, cuando el panel esté visible DEBE ser transparente a los eventos del ratón para no interceptar clics ni bloquear botones o modales subyacentes.
 - **FR-007**: Mientras el panel HUD esté visible, DEBE mostrar actualizados cuadro a cuadro sin degradar la tasa objetivo de 60 FPS los siguientes indicadores:
   - Tasa de cuadros por segundo vigente (FPS).
   - Cantidad de entidades activas en escena.
@@ -87,12 +96,12 @@ Como **Desarrollador / Tester de QA** en una compilación con `ENABLE_DEBUG_TOOL
   - Saldos formateados con el formato legible canónico del juego para `Biomasa`, `Chatarra` y `Cromosomas Mutantes`, junto con el `Piso mínimo irreversible de Chatarra`.
   - Estado físico resumido del OVNI (posición, velocidad y estado activo/inactivo del rayo tractor).
 - **FR-008**: Cuando `ENABLE_DEBUG_TOOLS = true`, el sistema DEBE proveer exactamente los siguientes cinco atajos rápidos deterministas de diagnóstico:
-  1. Inyectar `Biomasa`: suma `+1.000` al saldo de `Biomasa`.
-  2. Inyectar `Chatarra`: suma `+1.000` al saldo de `Chatarra`.
-  3. Inyectar `Cromosomas Mutantes`: suma `+10` al saldo de `Cromosomas Mutantes`.
-  4. Recargar Antimateria al 100 %: restaura la reserva de Antimateria a su capacidad máxima vigente (aplicable únicamente durante una incursión activa).
-  5. Avanzar Escala (`+1`): incrementa en `1` el nivel de escala del OVNI, respetando estrictamente el tope máximo de escala del juego.
-- **FR-009**: Los cinco atajos de mutación DEBEN bloquearse automáticamente cuando el usuario se encuentre en el Menú Principal, en estado de Pausa formal o mientras exista cualquier cuadro modal de confirmación activo en pantalla. El atajo de recarga de Antimateria DEBE además bloquearse fuera de una incursión activa.
+  1. `F2` — Inyectar `Biomasa`: suma `+1.000` al saldo de `Biomasa`.
+  2. `F3` — Inyectar `Chatarra`: suma `+1.000` únicamente al saldo disponible de `Chatarra`, sin modificar el `Piso mínimo irreversible de Chatarra`.
+  3. `F4` — Inyectar `Cromosomas Mutantes`: suma `+10` al saldo de `Cromosomas Mutantes`.
+  4. `F5` — Recargar Antimateria al 100 %: restaura la reserva de Antimateria a su capacidad máxima vigente (aplicable únicamente durante una incursión activa).
+  5. `F6` — Avanzar Escala (`+1`): incrementa en `1` el nivel de escala del OVNI, respetando estrictamente el tope máximo de escala del juego.
+- **FR-009**: Los cinco atajos de mutación DEBEN requerir que el panel HUD de depuración esté visible y bloquearse automáticamente cuando el panel esté oculto, o cuando el usuario se encuentre en el Menú Principal, en estado de Pausa formal o mientras exista cualquier cuadro modal de confirmación activo en pantalla. El atajo de recarga de Antimateria DEBE además bloquearse fuera de una incursión activa.
 - **FR-010**: Cada atajo de diagnóstico ejecutado con éxito DEBE mostrar una confirmación visual discreta dentro del propio panel de depuración, sin reproducir efectos sonoros ni fanfarrias de juego.
 - **FR-011**: Todas las mutaciones provocadas por atajos de depuración DEBEN respetar las invariantes de `BigNumber` (no negativo, sin `NaN`, `INF` ni `-INF`), el `Piso mínimo irreversible de Chatarra`, los límites válidos de Antimateria `[0, capacidad_máxima]` y los límites de Escala `[1, escala_máxima]`.
 - **FR-012**: Los atajos de depuración DEBEN mutar únicamente el estado en memoria de la sesión activa sin disparar autoguardado por pulsación; la persistencia en `user://saves/` DEBE ocurrir únicamente cuando se dispare un hito normal de guardado del juego (fin de incursión, compra de mejora o Cosecha Total / Prestigio).
@@ -125,6 +134,6 @@ Como **Desarrollador / Tester de QA** en una compilación con `ENABLE_DEBUG_TOOL
 
 ## Assumptions
 
-- Las teclas específicas asignadas a cada uno de los cinco atajos de diagnóstico (inyectar Biomasa, inyectar Chatarra, inyectar Cromosomas Mutantes, recargar Antimateria y avanzar Escala) se definirán de forma determinista y sin conflicto con los controles de vuelo (`WASD` / Flechas) ni con las teclas de alternancia (`F1` / `~`), quedando visibles o documentadas para el equipo de QA en el propio panel.
+- Las teclas asignadas (`F1` / `~` para alternar el panel y `F2`–`F6` para los cinco atajos de diagnóstico) no entran en conflicto con los controles de vuelo (`WASD` / Flechas) ni con las interacciones estándar de UI, y quedan indicadas de forma resumida dentro del propio panel para referencia de QA.
 - El formato legible canónico de saldos reutiliza las reglas de formateo de Magnitud Escalable (`BigNumber`) ya definidas por la economía del juego para garantizar consistencia entre el HUD normal y el panel de depuración.
 - El panel HUD minimalista se posiciona en una esquina que no obstruye los controles críticos ni los cuadros modales de confirmación, y permanece legible sobre los fondos habituales del Menú Principal, Nave Nodriza e Incursiones.
