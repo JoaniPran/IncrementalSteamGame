@@ -26,7 +26,7 @@
 
 ### Foundational Tests (Write FIRST — Ensure FAIL Before Implementation)
 
-- [ ] T150 [P] Add unit tests for `GameState.MAX_SCALE_LEVEL` clamping in `sanitize_invariants()` and `duplicate_state()` in `tests/unit/simulation/test_game_state.gd`
+- [x] T150 [P] Add unit tests for `GameState.MAX_SCALE_LEVEL` clamping in `sanitize_invariants()` and `duplicate_state()` in `tests/unit/simulation/test_game_state.gd`
 - [ ] T151 [P] Create unit tests for `DebugContext` (`ScreenState`, `can_toggle_panel`, and full blocking matrix for `MAIN_MENU`, `PAUSED`, `MODAL_OPEN`, hidden panel, and `F5` outside active incursion) in `tests/unit/debug/test_debug_context.gd` (+ `.uid`)
 
 ### Foundational Implementation
