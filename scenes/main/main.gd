@@ -5,9 +5,10 @@ const INCURSION_ZONE_1_SCENE: PackedScene = preload("res://src/ui/incursion/Incu
 const MOTHERSHIP_SCENE: PackedScene = preload("res://src/ui/mothership/Mothership.tscn")
 const DEBUG_OVERLAY_SCENE_PATH: String = "res://src/ui/debug/DebugOverlay.tscn"
 
+var _debug_overlay: Node = null
+
 @onready var _screen_host: Node2D = %ScreenHost
 @onready var _overlay_layer: CanvasLayer = %OverlayLayer
-var _debug_overlay: Node = null
 
 
 func _ready() -> void:

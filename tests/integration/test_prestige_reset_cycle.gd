@@ -79,9 +79,7 @@ func test_prestige_reset_cycle_resets_biological_and_persists() -> void:
 	assert_not_null(leveled)
 	if leveled == null:
 		return
-	assert_eq(
-		leveled.get_upgrade_level(&"suction_force"), 1, "suction_force must reach internal 1"
-	)
+	assert_eq(leveled.get_upgrade_level(&"suction_force"), 1, "suction_force must reach internal 1")
 	assert_eq(leveled.get_upgrade_level(&"metabolism"), 1, "metabolism must reach internal 1")
 
 	# Characterization state for the reset contract: a GENETIC level and chromosomes
@@ -153,7 +151,7 @@ func test_prestige_reset_cycle_resets_biological_and_persists() -> void:
 	assert_eq(
 		persisted.get_upgrade_level(&"gen_seed_01"),
 		3,
-		'GENETIC upgrades must persist across Prestige'
+		"GENETIC upgrades must persist across Prestige"
 	)
 	assert_true(
 		persisted.mutant_chromosomes.eq(BigNumber.try_parse(3.5, 1)),

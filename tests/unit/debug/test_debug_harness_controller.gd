@@ -46,7 +46,9 @@ func test_inject_biomass_adds_1000_without_mutating_input_state() -> void:
 	assert_ne(result.confirmation_text, "")
 	assert_eq(result.blocked_reason, "")
 	assert_almost_eq(_bn_to_float(result.next_state.biomass), 1250.0, 0.001)
-	assert_almost_eq(_bn_to_float(state.biomass), 250.0, 0.001, "Input GameState must remain immutable")
+	assert_almost_eq(
+		_bn_to_float(state.biomass), 250.0, 0.001, "Input GameState must remain immutable"
+	)
 	assert_false(is_nan(_bn_to_float(result.next_state.biomass)))
 	assert_false(is_inf(_bn_to_float(result.next_state.biomass)))
 
@@ -77,7 +79,9 @@ func test_inject_scrap_adds_1000_and_preserves_irreversible_scrap_floor() -> voi
 func test_inject_chromosomes_adds_10_with_finite_non_negative_bignumber() -> void:
 	var state: GameState = GameState.new()
 	state.mutant_chromosomes = BigNumber.from_non_negative(5.0)
-	var ctx: DebugContext = _make_context(DebugContext.ScreenState.INCURSION, true, false, false, true)
+	var ctx: DebugContext = _make_context(
+		DebugContext.ScreenState.INCURSION, true, false, false, true
+	)
 
 	var result: DebugActionResult = DebugHarnessController.execute(
 		true, ctx, DebugHarnessController.Action.INJECT_CHROMOSOMES, state, null

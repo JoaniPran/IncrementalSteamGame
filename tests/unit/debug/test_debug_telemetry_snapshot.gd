@@ -9,7 +9,9 @@ func test_out_of_incursion_snapshot_uses_defaults_and_canonical_bignumber_format
 	state.irreversible_scrap_floor = BigNumber.from_non_negative(300.0)
 	state.scale_level = 3
 
-	var snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(60.0, state, null)
+	var snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(
+		60.0, state, null
+	)
 
 	assert_almost_eq(snapshot.fps, 60.0, 0.001)
 	assert_false(snapshot.has_active_incursion)
@@ -38,7 +40,8 @@ func test_in_incursion_snapshot_captures_live_kinematics_antimatter_and_entities
 	state.scale_level = 2
 
 	var incursion: IncursionSession = IncursionSession.new(IncursionSession.ZONE_1_ID, 1.35, 45.0)
-	var _drained: bool = incursion.antimatter.apply_drain(12.5)
+	var drained: bool = incursion.antimatter.apply_drain(12.5)
+	assert_false(drained)
 	incursion.flight_state.position = Vector2(140.0, -85.0)
 	incursion.flight_state.velocity = Vector2(22.5, -11.0)
 	incursion.tractor_beam_active = true
@@ -101,15 +104,21 @@ func test_negative_nan_and_inf_fps_are_sanitized_to_zero() -> void:
 	)
 	assert_almost_eq(neg_snapshot.fps, 0.0, 0.001)
 
-	var nan_snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(NAN, state, null)
+	var nan_snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(
+		NAN, state, null
+	)
 	assert_almost_eq(nan_snapshot.fps, 0.0, 0.001)
 
-	var inf_snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(INF, state, null)
+	var inf_snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(
+		INF, state, null
+	)
 	assert_almost_eq(inf_snapshot.fps, 0.0, 0.001)
 
 
 func test_null_game_state_falls_back_to_safe_zero_displays() -> void:
-	var snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(60.0, null, null)
+	var snapshot: DebugTelemetrySnapshot = DebugTelemetrySnapshot.from_session_state(
+		60.0, null, null
+	)
 
 	assert_eq(snapshot.scale_level, GameState.MIN_SCALE_LEVEL)
 	assert_eq(snapshot.biomass_display, BigNumber.zero().format_display())

@@ -110,7 +110,7 @@ func test_toggle_debug_panel_is_blocked_when_debug_tools_disabled() -> void:
 	_destroy_session(session)
 
 
-func test_toggle_debug_panel_updates_visibility_emits_signal_without_altering_pause_or_modals() -> void:
+func test_toggle_debug_panel_emits_signal_without_altering_pause_or_modals() -> void:
 	var session: GameSessionScript = _create_session()
 	session.configure_debug_tools_enabled(true)
 	session.start_new_game()
@@ -192,9 +192,7 @@ func test_execute_debug_action_emits_state_and_debug_signals_without_saving() ->
 	)
 	assert_true(scrap_res.executed)
 	assert_almost_eq(_bn_to_float(session.get_game_state().scrap), 1000.0, 0.001)
-	assert_almost_eq(
-		_bn_to_float(session.get_game_state().irreversible_scrap_floor), 0.0, 0.001
-	)
+	assert_almost_eq(_bn_to_float(session.get_game_state().irreversible_scrap_floor), 0.0, 0.001)
 	assert_signal_not_emitted(session, "save_completed")
 
 	var chrom_res: DebugActionResult = session.execute_debug_action(

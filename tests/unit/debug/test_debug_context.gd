@@ -9,11 +9,7 @@ const ACTION_ADVANCE_SCALE: int = 5
 
 
 func _make_context(
-	screen: int,
-	is_paused: bool,
-	modal_open: bool,
-	panel_visible: bool,
-	has_active_incursion: bool
+	screen: int, is_paused: bool, modal_open: bool, panel_visible: bool, has_active_incursion: bool
 ) -> DebugContext:
 	var ctx: DebugContext = DebugContext.new()
 	ctx.screen = screen as DebugContext.ScreenState

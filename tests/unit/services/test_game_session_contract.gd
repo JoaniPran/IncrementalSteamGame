@@ -811,5 +811,3 @@ func test_us2_abduction_vocal_signals_and_pause_silencing_contract() -> void:
 
 	remove_child(session)
 	session.free()
-
-

@@ -114,7 +114,7 @@
 
 - [x] T176 Run full headless GUT suite: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`
 - [x] T177 [P] Run 100% pure-domain coverage & purity audit: `godot --headless -s tests/tools/verify_core_coverage.gd`
-- [ ] T178 [P] Run static linting and formatting checks: `gdlint src/ tests/ scenes/` and `gdformat --check src/ tests/ scenes/`
+- [x] T178 [P] Run static linting and formatting checks: `gdlint src/ tests/ scenes/` and `gdformat --check src/ tests/ scenes/`
 - [ ] T179 Verify every new `.gd` and `.tscn` under `src/core/debug/`, `src/ui/debug/`, and `tests/` has its paired `.uid` file tracked in Git
 
 ---

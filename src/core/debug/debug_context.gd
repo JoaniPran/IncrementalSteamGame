@@ -32,15 +32,14 @@ func can_toggle_panel(debug_tools_enabled: bool) -> bool:
 
 
 func can_execute_action(debug_tools_enabled: bool, action: int) -> bool:
-	if not debug_tools_enabled:
-		return false
-	if not panel_visible:
-		return false
-	if action == _ACTION_NONE:
-		return false
-	if modal_open or is_paused:
-		return false
-	if screen == ScreenState.MAIN_MENU:
+	if (
+		not debug_tools_enabled
+		or not panel_visible
+		or action == _ACTION_NONE
+		or modal_open
+		or is_paused
+		or screen == ScreenState.MAIN_MENU
+	):
 		return false
 	if action == _ACTION_REFILL_ANTIMATTER:
 		return has_active_incursion and screen == ScreenState.INCURSION

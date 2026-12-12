@@ -2,6 +2,8 @@ extends CanvasLayer
 
 const CONFIRMATION_DURATION_SECONDS: float = 2.0
 
+var _confirmation_remaining_seconds: float = 0.0
+
 @onready var _telemetry_panel: PanelContainer = %TelemetryPanel
 @onready var _fps_entities_label: Label = %FpsEntitiesLabel
 @onready var _scale_label: Label = %ScaleLabel
@@ -9,8 +11,6 @@ const CONFIRMATION_DURATION_SECONDS: float = 2.0
 @onready var _resources_label: Label = %ResourcesLabel
 @onready var _ufo_label: Label = %UfoLabel
 @onready var _confirmation_label: Label = %ConfirmationLabel
-
-var _confirmation_remaining_seconds: float = 0.0
 
 
 func _ready() -> void:

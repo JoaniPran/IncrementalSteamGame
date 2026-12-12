@@ -64,20 +64,16 @@ func test_debug_mutations_stay_in_memory_and_persist_only_on_normal_milestones()
 	assert_true(session.start_new_game())
 	assert_true(session.toggle_debug_panel())
 
-	assert_true(
-		session.execute_debug_action(DebugHarnessController.Action.INJECT_BIOMASS).executed
-	)
-	assert_true(
-		session.execute_debug_action(DebugHarnessController.Action.INJECT_SCRAP).executed
-	)
+	assert_true(session.execute_debug_action(DebugHarnessController.Action.INJECT_BIOMASS).executed)
+	assert_true(session.execute_debug_action(DebugHarnessController.Action.INJECT_SCRAP).executed)
 	assert_true(
 		session.execute_debug_action(DebugHarnessController.Action.INJECT_CHROMOSOMES).executed
 	)
-	assert_true(
-		session.execute_debug_action(DebugHarnessController.Action.ADVANCE_SCALE).executed
-	)
+	assert_true(session.execute_debug_action(DebugHarnessController.Action.ADVANCE_SCALE).executed)
 
-	var before_milestone_state: GameState = save_store.initialize_on_boot().get("state") as GameState
+	var before_milestone_state: GameState = (
+		save_store.initialize_on_boot().get("state") as GameState
+	)
 	assert_not_null(before_milestone_state)
 	assert_almost_eq(
 		_bn_to_float(before_milestone_state.biomass),
@@ -94,7 +90,10 @@ func test_debug_mutations_stay_in_memory_and_persist_only_on_normal_milestones()
 		"user://settings.cfg must remain byte-identical after debug hotkeys"
 	)
 
-	assert_true(session.complete_incursion(BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false))
+	var completed: bool = session.complete_incursion(
+		BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false
+	)
+	assert_true(completed)
 	var after_complete_state: GameState = save_store.initialize_on_boot().get("state") as GameState
 	assert_not_null(after_complete_state)
 	assert_almost_eq(_bn_to_float(after_complete_state.biomass), 1000.0, 0.001)
