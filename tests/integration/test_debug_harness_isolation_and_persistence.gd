@@ -77,17 +77,17 @@ func test_debug_mutations_stay_in_memory_and_persist_only_on_normal_milestones()
 		session.execute_debug_action(DebugHarnessController.Action.ADVANCE_SCALE).executed
 	)
 
-	var before_milestone_load: Variant = save_store.load_state()
-	assert_not_null(before_milestone_load.state)
+	var before_milestone_state: GameState = save_store.initialize_on_boot().get("state") as GameState
+	assert_not_null(before_milestone_state)
 	assert_almost_eq(
-		before_milestone_load.state.biomass.to_float(),
+		_bn_to_float(before_milestone_state.biomass),
 		0.0,
 		0.001,
 		"Debug mutations must remain in-memory only and never auto-save"
 	)
-	assert_almost_eq(before_milestone_load.state.scrap.to_float(), 0.0, 0.001)
-	assert_almost_eq(before_milestone_load.state.mutant_chromosomes.to_float(), 0.0, 0.001)
-	assert_eq(before_milestone_load.state.scale_level, GameState.MIN_SCALE_LEVEL)
+	assert_almost_eq(_bn_to_float(before_milestone_state.scrap), 0.0, 0.001)
+	assert_almost_eq(_bn_to_float(before_milestone_state.mutant_chromosomes), 0.0, 0.001)
+	assert_eq(before_milestone_state.scale_level, GameState.MIN_SCALE_LEVEL)
 	assert_eq(
 		FileAccess.get_file_as_bytes(temp_settings_path),
 		settings_bytes_before,
@@ -95,26 +95,26 @@ func test_debug_mutations_stay_in_memory_and_persist_only_on_normal_milestones()
 	)
 
 	assert_true(session.complete_incursion(BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false))
-	var after_complete_load: Variant = save_store.load_state()
-	assert_not_null(after_complete_load.state)
-	assert_almost_eq(after_complete_load.state.biomass.to_float(), 1000.0, 0.001)
-	assert_almost_eq(after_complete_load.state.scrap.to_float(), 1000.0, 0.001)
-	assert_almost_eq(after_complete_load.state.mutant_chromosomes.to_float(), 10.0, 0.001)
-	assert_eq(after_complete_load.state.scale_level, GameState.MIN_SCALE_LEVEL + 1)
+	var after_complete_state: GameState = save_store.initialize_on_boot().get("state") as GameState
+	assert_not_null(after_complete_state)
+	assert_almost_eq(_bn_to_float(after_complete_state.biomass), 1000.0, 0.001)
+	assert_almost_eq(_bn_to_float(after_complete_state.scrap), 1000.0, 0.001)
+	assert_almost_eq(_bn_to_float(after_complete_state.mutant_chromosomes), 10.0, 0.001)
+	assert_eq(after_complete_state.scale_level, GameState.MIN_SCALE_LEVEL + 1)
 
 	var upgrades: Array[UpgradeDefinition] = session.get_upgrade_definitions()
 	assert_gt(upgrades.size(), 0)
-	var first_upgrade_id: StringName = upgrades[0].upgrade_id
+	var first_upgrade_id: StringName = upgrades[0].id
 	assert_true(session.purchase_upgrade(first_upgrade_id))
-	var after_upgrade_load: Variant = save_store.load_state()
-	assert_not_null(after_upgrade_load.state)
-	assert_eq(after_upgrade_load.state.get_upgrade_level(first_upgrade_id), 1)
+	var after_upgrade_state: GameState = save_store.initialize_on_boot().get("state") as GameState
+	assert_not_null(after_upgrade_state)
+	assert_eq(after_upgrade_state.get_upgrade_level(first_upgrade_id), 1)
 
 	assert_true(session.perform_prestige(BigNumber.from_non_negative(5.0)))
-	var after_prestige_load: Variant = save_store.load_state()
-	assert_not_null(after_prestige_load.state)
-	assert_almost_eq(after_prestige_load.state.mutant_chromosomes.to_float(), 15.0, 0.001)
-	assert_almost_eq(after_prestige_load.state.biomass.to_float(), 0.0, 0.001)
+	var after_prestige_state: GameState = save_store.initialize_on_boot().get("state") as GameState
+	assert_not_null(after_prestige_state)
+	assert_almost_eq(_bn_to_float(after_prestige_state.mutant_chromosomes), 15.0, 0.001)
+	assert_almost_eq(_bn_to_float(after_prestige_state.biomass), 0.0, 0.001)
 
 	assert_eq(
 		FileAccess.get_file_as_bytes(temp_settings_path),
@@ -128,6 +128,12 @@ func test_debug_mutations_stay_in_memory_and_persist_only_on_normal_milestones()
 	if FileAccess.file_exists(temp_settings_path):
 		@warning_ignore("return_value_discarded")
 		DirAccess.remove_absolute(temp_settings_path)
+
+
+func _bn_to_float(bn: BigNumber) -> float:
+	if bn == null or bn.is_zero():
+		return 0.0
+	return bn.mantissa() * pow(10.0, float(bn.exponent()))
 
 
 func _cleanup_temp_dir(dir_path: String) -> void:
