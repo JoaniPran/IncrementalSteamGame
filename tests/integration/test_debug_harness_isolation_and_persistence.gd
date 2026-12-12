@@ -1,6 +1,7 @@
 extends GutTest
 
 const MAIN_SCENE: PackedScene = preload("res://scenes/main/Main.tscn")
+const GameSessionScript = preload("res://src/services/game_session.gd")
 
 
 func before_each() -> void:
@@ -41,3 +42,109 @@ func test_main_mounts_debug_overlay_after_boot_when_debug_tools_enabled() -> voi
 
 	remove_child(main_instance)
 	main_instance.free()
+
+
+func test_debug_mutations_stay_in_memory_and_persist_only_on_normal_milestones() -> void:
+	var stamp: int = Time.get_ticks_usec()
+	var temp_settings_path: String = "user://test_dbg_int_settings_%d.cfg" % stamp
+	var temp_save_dir: String = "user://test_dbg_int_saves_%d" % stamp
+	var save_store: SaveStore = SaveStore.new(temp_save_dir)
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	session.configure_save_store(save_store)
+	add_child(session)
+
+	assert_true(session.save_user_settings(80, 70, 60, true))
+	var settings_bytes_before: PackedByteArray = FileAccess.get_file_as_bytes(temp_settings_path)
+	assert_gt(settings_bytes_before.size(), 0)
+
+	session.configure_debug_tools_enabled(true)
+	assert_true(session.start_new_game())
+	assert_true(session.toggle_debug_panel())
+
+	assert_true(
+		session.execute_debug_action(DebugHarnessController.Action.INJECT_BIOMASS).executed
+	)
+	assert_true(
+		session.execute_debug_action(DebugHarnessController.Action.INJECT_SCRAP).executed
+	)
+	assert_true(
+		session.execute_debug_action(DebugHarnessController.Action.INJECT_CHROMOSOMES).executed
+	)
+	assert_true(
+		session.execute_debug_action(DebugHarnessController.Action.ADVANCE_SCALE).executed
+	)
+
+	var before_milestone_load: Variant = save_store.load_state()
+	assert_not_null(before_milestone_load.state)
+	assert_almost_eq(
+		before_milestone_load.state.biomass.to_float(),
+		0.0,
+		0.001,
+		"Debug mutations must remain in-memory only and never auto-save"
+	)
+	assert_almost_eq(before_milestone_load.state.scrap.to_float(), 0.0, 0.001)
+	assert_almost_eq(before_milestone_load.state.mutant_chromosomes.to_float(), 0.0, 0.001)
+	assert_eq(before_milestone_load.state.scale_level, GameState.MIN_SCALE_LEVEL)
+	assert_eq(
+		FileAccess.get_file_as_bytes(temp_settings_path),
+		settings_bytes_before,
+		"user://settings.cfg must remain byte-identical after debug hotkeys"
+	)
+
+	assert_true(session.complete_incursion(BigNumber.zero(), BigNumber.zero(), BigNumber.zero(), false))
+	var after_complete_load: Variant = save_store.load_state()
+	assert_not_null(after_complete_load.state)
+	assert_almost_eq(after_complete_load.state.biomass.to_float(), 1000.0, 0.001)
+	assert_almost_eq(after_complete_load.state.scrap.to_float(), 1000.0, 0.001)
+	assert_almost_eq(after_complete_load.state.mutant_chromosomes.to_float(), 10.0, 0.001)
+	assert_eq(after_complete_load.state.scale_level, GameState.MIN_SCALE_LEVEL + 1)
+
+	var upgrades: Array[UpgradeDefinition] = session.get_upgrade_definitions()
+	assert_gt(upgrades.size(), 0)
+	var first_upgrade_id: StringName = upgrades[0].upgrade_id
+	assert_true(session.purchase_upgrade(first_upgrade_id))
+	var after_upgrade_load: Variant = save_store.load_state()
+	assert_not_null(after_upgrade_load.state)
+	assert_eq(after_upgrade_load.state.get_upgrade_level(first_upgrade_id), 1)
+
+	assert_true(session.perform_prestige(BigNumber.from_non_negative(5.0)))
+	var after_prestige_load: Variant = save_store.load_state()
+	assert_not_null(after_prestige_load.state)
+	assert_almost_eq(after_prestige_load.state.mutant_chromosomes.to_float(), 15.0, 0.001)
+	assert_almost_eq(after_prestige_load.state.biomass.to_float(), 0.0, 0.001)
+
+	assert_eq(
+		FileAccess.get_file_as_bytes(temp_settings_path),
+		settings_bytes_before,
+		"user://settings.cfg must remain byte-identical across full debug + save lifecycle"
+	)
+
+	remove_child(session)
+	session.free()
+	_cleanup_temp_dir(temp_save_dir)
+	if FileAccess.file_exists(temp_settings_path):
+		@warning_ignore("return_value_discarded")
+		DirAccess.remove_absolute(temp_settings_path)
+
+
+func _cleanup_temp_dir(dir_path: String) -> void:
+	var abs_path: String = ProjectSettings.globalize_path(dir_path)
+	if not DirAccess.dir_exists_absolute(abs_path):
+		return
+	var dir: DirAccess = DirAccess.open(abs_path)
+	if dir == null:
+		return
+	@warning_ignore("return_value_discarded")
+	dir.list_dir_begin()
+	var file_name: String = dir.get_next()
+	while file_name != "":
+		if not dir.current_is_dir():
+			@warning_ignore("return_value_discarded")
+			dir.remove(file_name)
+		file_name = dir.get_next()
+	dir.list_dir_end()
+	@warning_ignore("return_value_discarded")
+	DirAccess.remove_absolute(abs_path)
