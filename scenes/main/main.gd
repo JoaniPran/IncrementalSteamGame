@@ -4,11 +4,15 @@ const MAIN_MENU_SCENE: PackedScene = preload("res://src/ui/main_menu/MainMenu.ts
 const INCURSION_ZONE_1_SCENE: PackedScene = preload("res://src/ui/incursion/IncursionZone1.tscn")
 const MOTHERSHIP_SCENE: PackedScene = preload("res://src/ui/mothership/Mothership.tscn")
 const DEBUG_OVERLAY_SCENE_PATH: String = "res://src/ui/debug/DebugOverlay.tscn"
+const SCREEN_TRANSITION_DURATION_SEC: float = 0.25
 
 var _debug_overlay: Node = null
+var _transition_tween: Tween = null
+var _has_mounted_initial_screen: bool = false
 
 @onready var _screen_host: Node2D = %ScreenHost
 @onready var _overlay_layer: CanvasLayer = %OverlayLayer
+@onready var _transition_fade_rect: ColorRect = %TransitionFadeRect
 
 
 func _ready() -> void:
@@ -61,16 +65,71 @@ func mount_screen(screen_scene: PackedScene) -> Node:
 	return instance
 
 
-func _on_screen_requested(target_screen: GameSession.Screen) -> void:
-	var mounted: Node = null
+func _resolve_screen_scene(target_screen: GameSession.Screen) -> PackedScene:
 	match target_screen:
 		GameSession.Screen.MAIN_MENU:
-			mounted = mount_screen(MAIN_MENU_SCENE)
+			return MAIN_MENU_SCENE
 		GameSession.Screen.INCURSION_ZONE_1:
-			mounted = mount_screen(INCURSION_ZONE_1_SCENE)
+			return INCURSION_ZONE_1_SCENE
 		GameSession.Screen.MOTHERSHIP:
-			mounted = mount_screen(MOTHERSHIP_SCENE)
+			return MOTHERSHIP_SCENE
 		_:
-			pass
-	if mounted == null:
+			return null
+
+
+func _on_screen_requested(target_screen: GameSession.Screen) -> void:
+	var target_scene: PackedScene = _resolve_screen_scene(target_screen)
+	if target_scene == null:
 		return
+	if not _has_mounted_initial_screen:
+		_has_mounted_initial_screen = true
+		@warning_ignore("return_value_discarded")
+		mount_screen(target_scene)
+		_play_fade_in(SCREEN_TRANSITION_DURATION_SEC)
+		return
+	_transition_to_screen(target_scene)
+
+
+func _play_fade_in(duration_sec: float) -> void:
+	if _transition_fade_rect == null:
+		return
+	if _transition_tween != null and _transition_tween.is_valid():
+		_transition_tween.kill()
+	_transition_fade_rect.color.a = 1.0
+	_transition_tween = create_tween()
+	@warning_ignore("return_value_discarded")
+	_transition_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.set_trans(Tween.TRANS_SINE)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.set_ease(Tween.EASE_OUT)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.tween_property(_transition_fade_rect, "color:a", 0.0, duration_sec)
+
+
+func _transition_to_screen(target_scene: PackedScene) -> void:
+	if _transition_fade_rect == null:
+		@warning_ignore("return_value_discarded")
+		mount_screen(target_scene)
+		return
+	if _transition_tween != null and _transition_tween.is_valid():
+		_transition_tween.kill()
+	var half_duration: float = SCREEN_TRANSITION_DURATION_SEC * 0.5
+	_transition_tween = create_tween()
+	@warning_ignore("return_value_discarded")
+	_transition_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.set_trans(Tween.TRANS_SINE)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.set_ease(Tween.EASE_IN_OUT)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.tween_property(_transition_fade_rect, "color:a", 1.0, half_duration)
+	@warning_ignore("return_value_discarded")
+	_transition_tween.tween_callback(_swap_mounted_screen.bind(target_scene))
+	@warning_ignore("return_value_discarded")
+	_transition_tween.tween_property(_transition_fade_rect, "color:a", 0.0, half_duration)
+
+
+func _swap_mounted_screen(target_scene: PackedScene) -> void:
+	@warning_ignore("return_value_discarded")
+	mount_screen(target_scene)
