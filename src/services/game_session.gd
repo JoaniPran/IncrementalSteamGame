@@ -34,6 +34,7 @@ signal incursion_fuel_critical_changed(is_critical: bool)
 signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
 signal debug_panel_toggled(is_visible: bool)
+signal debug_action_executed(result: DebugActionResult)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -722,6 +723,50 @@ func toggle_debug_panel() -> bool:
 
 func get_debug_telemetry_snapshot(fps: float) -> DebugTelemetrySnapshot:
 	return DebugTelemetrySnapshot.from_session_state(fps, _game_state, _active_incursion)
+
+
+func execute_debug_action(action: DebugHarnessController.Action) -> DebugActionResult:
+	var ctx: DebugContext = DebugContext.new()
+	match _current_screen:
+		Screen.MOTHERSHIP:
+			ctx.screen = DebugContext.ScreenState.MOTHERSHIP
+		Screen.INCURSION_ZONE_1:
+			ctx.screen = DebugContext.ScreenState.INCURSION
+		_:
+			ctx.screen = DebugContext.ScreenState.MAIN_MENU
+	ctx.is_paused = is_incursion_paused()
+	ctx.modal_open = is_modal_active()
+	ctx.panel_visible = is_debug_panel_visible()
+	ctx.has_active_incursion = _active_incursion != null and not _active_incursion.is_finished
+
+	var result: DebugActionResult = DebugHarnessController.execute(
+		is_debug_tools_enabled(), ctx, action, _game_state, _active_incursion
+	)
+	if not result.executed:
+		return result
+
+	if result.next_state != null:
+		_game_state = result.next_state
+		state_changed.emit(_game_state)
+
+	if (
+		action == DebugHarnessController.Action.REFILL_ANTIMATTER
+		and _active_incursion != null
+		and _active_incursion.antimatter != null
+	):
+		var rem: float = _bignumber_to_float(_active_incursion.antimatter.remaining_seconds)
+		var max_s: float = _bignumber_to_float(_active_incursion.antimatter.max_seconds)
+		var pct: float = clampf(rem / max_s, 0.0, 1.0) if max_s > 0.0 else 0.0
+		incursion_antimatter_changed.emit(rem, max_s, pct)
+
+	debug_action_executed.emit(result)
+	return result
+
+
+func _bignumber_to_float(bn: BigNumber) -> float:
+	if bn == null or bn.is_zero():
+		return 0.0
+	return bn.mantissa() * pow(10.0, float(bn.exponent()))
 
 
 func _load_upgrade_catalog() -> void:
