@@ -156,3 +156,12 @@ func test_can_execute_action_allows_f2_f3_f4_f6_in_mothership_and_gates_f5() -> 
 		active_incursion_ctx.can_execute_action(true, ACTION_NONE),
 		"ACTION_NONE must never be executable"
 	)
+
+
+func test_debug_action_result_defaults() -> void:
+	var result: DebugActionResult = DebugActionResult.new()
+	assert_false(result.executed)
+	assert_eq(result.action, ACTION_NONE)
+	assert_null(result.next_state)
+	assert_eq(result.confirmation_text, "")
+	assert_eq(result.blocked_reason, "")
