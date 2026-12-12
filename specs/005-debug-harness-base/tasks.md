@@ -13,8 +13,8 @@
 
 **Purpose**: Establish the compile/project-setting switch and shared directory scaffolding without polluting `[input]` in `project.godot`.
 
-- [ ] T001 Configure `debug/tools/enable_debug_tools=false` under `[debug]` in `project.godot` (without adding `[input]` actions)
-- [ ] T002 [P] Create directory structure `src/core/debug/`, `src/ui/debug/`, and `tests/unit/debug/`
+- [ ] T148 Configure `debug/tools/enable_debug_tools=false` under `[debug]` in `project.godot` (without adding `[input]` actions)
+- [ ] T149 [P] Create directory structure `src/core/debug/`, `src/ui/debug/`, and `tests/unit/debug/`
 
 ---
 
@@ -26,15 +26,15 @@
 
 ### Foundational Tests (Write FIRST — Ensure FAIL Before Implementation)
 
-- [ ] T003 [P] Add unit tests for `GameState.MAX_SCALE_LEVEL` clamping in `sanitize_invariants()` and `duplicate_state()` in `tests/unit/simulation/test_game_state.gd`
-- [ ] T004 [P] Create unit tests for `DebugContext` (`ScreenState`, `can_toggle_panel`, and full blocking matrix for `MAIN_MENU`, `PAUSED`, `MODAL_OPEN`, hidden panel, and `F5` outside active incursion) in `tests/unit/debug/test_debug_context.gd` (+ `.uid`)
+- [ ] T150 [P] Add unit tests for `GameState.MAX_SCALE_LEVEL` clamping in `sanitize_invariants()` and `duplicate_state()` in `tests/unit/simulation/test_game_state.gd`
+- [ ] T151 [P] Create unit tests for `DebugContext` (`ScreenState`, `can_toggle_panel`, and full blocking matrix for `MAIN_MENU`, `PAUSED`, `MODAL_OPEN`, hidden panel, and `F5` outside active incursion) in `tests/unit/debug/test_debug_context.gd` (+ `.uid`)
 
 ### Foundational Implementation
 
-- [ ] T005 Define `GameState.MAX_SCALE_LEVEL: int = 10` (`data-model.md`: `GameState.MAX_SCALE_LEVEL`, `GameState.scale_level`) and clamp `scale_level` to `[MIN_SCALE_LEVEL, MAX_SCALE_LEVEL]` in `sanitize_invariants()` and `duplicate_state()` in `src/core/simulation/game_state.gd`
-- [ ] T006 [P] Implement pure `RefCounted` `DebugActionResult` (`data-model.md`: `DebugActionResult.executed`, `DebugActionResult.action`, `DebugActionResult.next_state`, `DebugActionResult.confirmation_text`, `DebugActionResult.blocked_reason`) in `src/core/debug/debug_action_result.gd` (+ `.uid`)
-- [ ] T007 Implement pure `RefCounted` `DebugContext` (`data-model.md`: `DebugContext.ScreenState`, `DebugContext.screen`, `DebugContext.is_paused`, `DebugContext.modal_open`, `DebugContext.panel_visible`, `DebugContext.has_active_incursion`) in `src/core/debug/debug_context.gd` (+ `.uid`)
-- [ ] T008 Verify foundational tests pass and `tests/tools/verify_core_coverage.gd` reports 100% coverage & purity for `src/core/debug/` and `src/core/simulation/game_state.gd`
+- [ ] T152 Define `GameState.MAX_SCALE_LEVEL: int = 10` (`data-model.md`: `GameState.MAX_SCALE_LEVEL`, `GameState.scale_level`) and clamp `scale_level` to `[MIN_SCALE_LEVEL, MAX_SCALE_LEVEL]` in `sanitize_invariants()` and `duplicate_state()` in `src/core/simulation/game_state.gd`
+- [ ] T153 [P] Implement pure `RefCounted` `DebugActionResult` (`data-model.md`: `DebugActionResult.executed`, `DebugActionResult.action`, `DebugActionResult.next_state`, `DebugActionResult.confirmation_text`, `DebugActionResult.blocked_reason`) in `src/core/debug/debug_action_result.gd` (+ `.uid`)
+- [ ] T154 Implement pure `RefCounted` `DebugContext` (`data-model.md`: `DebugContext.ScreenState`, `DebugContext.screen`, `DebugContext.is_paused`, `DebugContext.modal_open`, `DebugContext.panel_visible`, `DebugContext.has_active_incursion`) in `src/core/debug/debug_context.gd` (+ `.uid`)
+- [ ] T155 Verify foundational tests pass and `tests/tools/verify_core_coverage.gd` reports 100% coverage & purity for `src/core/debug/` and `src/core/simulation/game_state.gd`
 
 **Checkpoint**: Foundation ready — User Story phases can now proceed in priority order.
 
@@ -48,15 +48,15 @@
 
 ### Tests for User Story 1 (Write FIRST — Ensure FAIL Before Implementation)
 
-- [ ] T009 [P] [US1] Create `GameSession` debug flag & modal-context contract tests (`configure_debug_tools_enabled`, `is_debug_tools_enabled`, `set_modal_active`, `is_modal_active`, `get_current_screen`, `is_incursion_paused`, `toggle_debug_panel` blocked when `false`) in `tests/unit/services/test_game_session_debug_contract.gd` (+ `.uid`)
-- [ ] T010 [P] [US1] Create integration test verifying `Main.tscn` mounts zero `DebugOverlay` nodes when `ENABLE_DEBUG_TOOLS = false` and mounts after boot when `true` in `tests/integration/test_debug_harness_isolation_and_persistence.gd` (+ `.uid`)
+- [ ] T156 [P] [US1] Create `GameSession` debug flag & modal-context contract tests (`configure_debug_tools_enabled`, `is_debug_tools_enabled`, `set_modal_active`, `is_modal_active`, `get_current_screen`, `is_incursion_paused`, `toggle_debug_panel` blocked when `false`) in `tests/unit/services/test_game_session_debug_contract.gd` (+ `.uid`)
+- [ ] T157 [P] [US1] Create integration test verifying `Main.tscn` mounts zero `DebugOverlay` nodes when `ENABLE_DEBUG_TOOLS = false` and mounts after boot when `true` in `tests/integration/test_debug_harness_isolation_and_persistence.gd` (+ `.uid`)
 
 ### Implementation for User Story 1
 
-- [ ] T011 [US1] Add `ENABLE_DEBUG_TOOLS` reading (`ProjectSettings`), `configure_debug_tools_enabled()`, `is_debug_tools_enabled()`, `get_current_screen()`, `is_incursion_paused()`, `_active_modal_count` (`set_modal_active()`, `is_modal_active()`), and `debug_panel_toggled` signal to `src/services/game_session.gd`
-- [ ] T012 [P] [US1] Report modal open/close state via `GameSession.set_modal_active(true/false)` around `_overwrite_modal` in `src/ui/main_menu/main_menu.gd`
-- [ ] T013 [US1] Add conditional post-boot `DebugOverlay.tscn` instantiation in `_ready()` when `GameSession.is_debug_tools_enabled()` is `true` in `scenes/main/main.gd`
-- [ ] T014 [US1] Run GUT tests for `test_game_session_debug_contract.gd` and isolation cases in `test_debug_harness_isolation_and_persistence.gd` to confirm US1 passes
+- [ ] T158 [US1] Add `ENABLE_DEBUG_TOOLS` reading (`ProjectSettings`), `configure_debug_tools_enabled()`, `is_debug_tools_enabled()`, `get_current_screen()`, `is_incursion_paused()`, `_active_modal_count` (`set_modal_active()`, `is_modal_active()`), and `debug_panel_toggled` signal to `src/services/game_session.gd`
+- [ ] T159 [P] [US1] Report modal open/close state via `GameSession.set_modal_active(true/false)` around `_overwrite_modal` in `src/ui/main_menu/main_menu.gd`
+- [ ] T160 [US1] Add conditional post-boot `DebugOverlay.tscn` instantiation in `_ready()` when `GameSession.is_debug_tools_enabled()` is `true` in `scenes/main/main.gd`
+- [ ] T161 [US1] Run GUT tests for `test_game_session_debug_contract.gd` and isolation cases in `test_debug_harness_isolation_and_persistence.gd` to confirm US1 passes
 
 **Checkpoint**: US1 MVP complete — commercial builds (`ENABLE_DEBUG_TOOLS = false`) are 100% isolated.
 
@@ -70,16 +70,16 @@
 
 ### Tests for User Story 2 (Write FIRST — Ensure FAIL Before Implementation)
 
-- [ ] T015 [P] [US2] Create unit tests for `DebugTelemetrySnapshot.from_session_state()` covering in-incursion and out-of-incursion values, canonical `BigNumber.format_display()` formatting, `irreversible_scrap_floor`, UFO kinematics, and negative FPS sanitization in `tests/unit/debug/test_debug_telemetry_snapshot.gd` (+ `.uid`)
-- [ ] T016 [P] [US2] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `toggle_debug_panel()` state, `debug_panel_toggled` signal, and `get_debug_telemetry_snapshot(fps)` contract tests
+- [ ] T162 [P] [US2] Create unit tests for `DebugTelemetrySnapshot.from_session_state()` covering in-incursion and out-of-incursion values, canonical `BigNumber.format_display()` formatting, `irreversible_scrap_floor`, UFO kinematics, and negative FPS sanitization in `tests/unit/debug/test_debug_telemetry_snapshot.gd` (+ `.uid`)
+- [ ] T163 [P] [US2] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `toggle_debug_panel()` state, `debug_panel_toggled` signal, and `get_debug_telemetry_snapshot(fps)` contract tests
 
 ### Implementation for User Story 2
 
-- [ ] T017 [US2] Implement pure `RefCounted` `DebugTelemetrySnapshot` (`data-model.md`: `DebugTelemetrySnapshot.fps`, `active_entities_count`, `scale_level`, `framing_scale`, `antimatter_remaining_seconds`, `antimatter_max_seconds`, `biomass_display`, `scrap_display`, `chromosomes_display`, `irreversible_scrap_floor_display`, `ufo_position`, `ufo_velocity`, `tractor_beam_active`, `has_active_incursion`) in `src/core/debug/debug_telemetry_snapshot.gd` (+ `.uid`)
-- [ ] T018 [US2] Implement `toggle_debug_panel()`, `is_debug_panel_visible()`, and `get_debug_telemetry_snapshot(fps: float)` in `src/services/game_session.gd`
-- [ ] T019 [US2] Create `src/ui/debug/DebugOverlay.tscn` (`CanvasLayer` `layer = 120`, `PROCESS_MODE_ALWAYS`, panel hidden by default, `MOUSE_FILTER_IGNORE` on root `Control` and all children, unique-name `%` labels) (+ `.uid`)
-- [ ] T020 [US2] Implement `src/ui/debug/debug_overlay.gd` capturing `KEY_F1` and `KEY_QUOTELEFT` (`~`) in `_input()`, reacting to `GameSession.debug_panel_toggled`, and refreshing telemetry in `_process()` only while visible (+ `.uid`)
-- [ ] T021 [US2] Run GUT tests for `test_debug_telemetry_snapshot.gd` and `test_game_session_debug_contract.gd`, plus `tests/tools/verify_core_coverage.gd`
+- [ ] T164 [US2] Implement pure `RefCounted` `DebugTelemetrySnapshot` (`data-model.md`: `DebugTelemetrySnapshot.fps`, `active_entities_count`, `scale_level`, `framing_scale`, `antimatter_remaining_seconds`, `antimatter_max_seconds`, `biomass_display`, `scrap_display`, `chromosomes_display`, `irreversible_scrap_floor_display`, `ufo_position`, `ufo_velocity`, `tractor_beam_active`, `has_active_incursion`) in `src/core/debug/debug_telemetry_snapshot.gd` (+ `.uid`)
+- [ ] T165 [US2] Implement `toggle_debug_panel()`, `is_debug_panel_visible()`, and `get_debug_telemetry_snapshot(fps: float)` in `src/services/game_session.gd`
+- [ ] T166 [US2] Create `src/ui/debug/DebugOverlay.tscn` (`CanvasLayer` `layer = 120`, `PROCESS_MODE_ALWAYS`, panel hidden by default, `MOUSE_FILTER_IGNORE` on root `Control` and all children, unique-name `%` labels) (+ `.uid`)
+- [ ] T167 [US2] Implement `src/ui/debug/debug_overlay.gd` capturing `KEY_F1` and `KEY_QUOTELEFT` (`~`) in `_input()`, reacting to `GameSession.debug_panel_toggled`, and refreshing telemetry in `_process()` only while visible (+ `.uid`)
+- [ ] T168 [US2] Run GUT tests for `test_debug_telemetry_snapshot.gd` and `test_game_session_debug_contract.gd`, plus `tests/tools/verify_core_coverage.gd`
 
 **Checkpoint**: US2 complete — HUD toggles cleanly on all screens and renders live canonical telemetry at 60 FPS.
 
@@ -93,16 +93,16 @@
 
 ### Tests for User Story 3 (Write FIRST — Ensure FAIL Before Implementation)
 
-- [ ] T022 [P] [US3] Create unit tests for `DebugHarnessController` (`Action.INJECT_BIOMASS`, `INJECT_SCRAP` preserving `irreversible_scrap_floor`, `INJECT_CHROMOSOMES`, `REFILL_ANTIMATTER` within `[0, max_seconds]`, `ADVANCE_SCALE` capped at `MAX_SCALE_LEVEL`, `BigNumber` non-negativity / no `NaN`/`INF`, and all context-blocked states) in `tests/unit/debug/test_debug_harness_controller.gd` (+ `.uid`)
-- [ ] T023 [P] [US3] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `execute_debug_action()` tests verifying `state_changed`, `incursion_antimatter_changed`, `debug_action_executed`, and zero `SaveStore`/`SettingsStore` calls per keypress
-- [ ] T024 [P] [US3] Extend `tests/integration/test_debug_harness_isolation_and_persistence.gd` with end-to-end tests for in-memory-only debug mutations, atomic `user://saves/` persistence on `complete_incursion`/`purchase_upgrade`/`perform_prestige`, and byte-identical `user://settings.cfg`
+- [ ] T169 [P] [US3] Create unit tests for `DebugHarnessController` (`Action.INJECT_BIOMASS`, `INJECT_SCRAP` preserving `irreversible_scrap_floor`, `INJECT_CHROMOSOMES`, `REFILL_ANTIMATTER` within `[0, max_seconds]`, `ADVANCE_SCALE` capped at `MAX_SCALE_LEVEL`, `BigNumber` non-negativity / no `NaN`/`INF`, and all context-blocked states) in `tests/unit/debug/test_debug_harness_controller.gd` (+ `.uid`)
+- [ ] T170 [P] [US3] Extend `tests/unit/services/test_game_session_debug_contract.gd` with `execute_debug_action()` tests verifying `state_changed`, `incursion_antimatter_changed`, `debug_action_executed`, and zero `SaveStore`/`SettingsStore` calls per keypress
+- [ ] T171 [P] [US3] Extend `tests/integration/test_debug_harness_isolation_and_persistence.gd` with end-to-end tests for in-memory-only debug mutations, atomic `user://saves/` persistence on `complete_incursion`/`purchase_upgrade`/`perform_prestige`, and byte-identical `user://settings.cfg`
 
 ### Implementation for User Story 3
 
-- [ ] T025 [US3] Implement pure `RefCounted` `DebugHarnessController` (`data-model.md`: `DebugHarnessController.Action` enum and `execute()` mutations for `F2`–`F6` with `BigNumber` invariants) in `src/core/debug/debug_harness_controller.gd` (+ `.uid`)
-- [ ] T026 [US3] Add `debug_action_executed` signal and `execute_debug_action(action: DebugHarnessController.Action)` in `src/services/game_session.gd` (updating `_game_state` / `_active_incursion` in memory only)
-- [ ] T027 [US3] Wire `KEY_F2`–`KEY_F6` in `_input()` and discrete silent `%ConfirmationLabel` display (no audio/SFX) on `GameSession.debug_action_executed` in `src/ui/debug/debug_overlay.gd` and `src/ui/debug/DebugOverlay.tscn`
-- [ ] T028 [US3] Run GUT suites for `test_debug_harness_controller.gd`, `test_game_session_debug_contract.gd`, and `test_debug_harness_isolation_and_persistence.gd`
+- [ ] T172 [US3] Implement pure `RefCounted` `DebugHarnessController` (`data-model.md`: `DebugHarnessController.Action` enum and `execute()` mutations for `F2`–`F6` with `BigNumber` invariants) in `src/core/debug/debug_harness_controller.gd` (+ `.uid`)
+- [ ] T173 [US3] Add `debug_action_executed` signal and `execute_debug_action(action: DebugHarnessController.Action)` in `src/services/game_session.gd` (updating `_game_state` / `_active_incursion` in memory only)
+- [ ] T174 [US3] Wire `KEY_F2`–`KEY_F6` in `_input()` and discrete silent `%ConfirmationLabel` display (no audio/SFX) on `GameSession.debug_action_executed` in `src/ui/debug/debug_overlay.gd` and `src/ui/debug/DebugOverlay.tscn`
+- [ ] T175 [US3] Run GUT suites for `test_debug_harness_controller.gd`, `test_game_session_debug_contract.gd`, and `test_debug_harness_isolation_and_persistence.gd`
 
 **Checkpoint**: US3 complete — all 5 hotkeys, contextual locks, invariants, and deferred persistence verified.
 
@@ -112,10 +112,10 @@
 
 **Purpose**: Verify full-repo compliance with `constitution.md` (`v1.1.0`), `quickstart.md`, and `checklists/debug-harness-review.md`.
 
-- [ ] T029 Run full headless GUT suite: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`
-- [ ] T030 [P] Run 100% pure-domain coverage & purity audit: `godot --headless -s tests/tools/verify_core_coverage.gd`
-- [ ] T031 [P] Run static linting and formatting checks: `gdlint src/ tests/ scenes/` and `gdformat --check src/ tests/ scenes/`
-- [ ] T032 Verify every new `.gd` and `.tscn` under `src/core/debug/`, `src/ui/debug/`, and `tests/` has its paired `.uid` file tracked in Git
+- [ ] T176 Run full headless GUT suite: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests -ginclude_subdirs -gexit`
+- [ ] T177 [P] Run 100% pure-domain coverage & purity audit: `godot --headless -s tests/tools/verify_core_coverage.gd`
+- [ ] T178 [P] Run static linting and formatting checks: `gdlint src/ tests/ scenes/` and `gdformat --check src/ tests/ scenes/`
+- [ ] T179 Verify every new `.gd` and `.tscn` under `src/core/debug/`, `src/ui/debug/`, and `tests/` has its paired `.uid` file tracked in Git
 
 ---
 
@@ -133,11 +133,11 @@ Phase 1 (Setup) ──▶ Phase 2 (Foundational) ──▶ Phase 3 (US1: P1 MVP)
 
 ### Parallel Execution Examples
 
-- **Phase 2**: `T003` and `T004` can be authored in parallel; `T005` and `T006` can be implemented in parallel once their tests fail.
-- **Phase 3 (US1)**: `T009` and `T010` can be authored in parallel; `T012` (`main_menu.gd`) can be implemented in parallel with `T011` (`game_session.gd`) once `set_modal_active` signature is locked.
-- **Phase 4 (US2)**: `T015` and `T016` can be authored in parallel.
-- **Phase 5 (US3)**: `T022`, `T023`, and `T024` can all be authored in parallel before `T025`–`T027`.
-- **Phase 6**: `T030` and `T031` can run in parallel after `T029`.
+- **Phase 2**: `T150` and `T151` can be authored in parallel; `T152` and `T153` can be implemented in parallel once their tests fail.
+- **Phase 3 (US1)**: `T156` and `T157` can be authored in parallel; `T159` (`main_menu.gd`) can be implemented in parallel with `T158` (`game_session.gd`) once `set_modal_active` signature is locked.
+- **Phase 4 (US2)**: `T162` and `T163` can be authored in parallel.
+- **Phase 5 (US3)**: `T169`, `T170`, and `T171` can all be authored in parallel before `T172`–`T174`.
+- **Phase 6**: `T177` and `T178` can run in parallel after `T176`.
 
 ## Implementation Strategy
 
