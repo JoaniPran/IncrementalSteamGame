@@ -1,6 +1,11 @@
 extends Control
 
+const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
+const UiButtonFx = preload("res://src/ui/shared/ui_button_fx.gd")
+
 const TOAST_DURATION_SECONDS: float = 1.5
+
+var _button_fx: UiButtonFx = null
 
 @onready var _saved_toast_panel: PanelContainer = %SavedToastPanel
 @onready var _saved_toast_label: Label = %SavedToastLabel
@@ -13,6 +18,12 @@ const TOAST_DURATION_SECONDS: float = 1.5
 func _ready() -> void:
 	_saved_toast_panel.visible = false
 	_warning_banner.visible = false
+	_apply_scifi_theme()
+	_button_fx = UiButtonFx.new()
+	_button_fx.name = "UiButtonFx"
+	_button_fx.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(_button_fx)
+	_button_fx.register_button(_dismiss_warning_button, UiButtonFx.SoundRole.CANCEL)
 	_saved_toast_label.text = "Guardado"
 	_toast_timer.one_shot = true
 	_toast_timer.wait_time = TOAST_DURATION_SECONDS
@@ -47,20 +58,37 @@ func _sync_startup_notice() -> void:
 			pass
 
 
+func _apply_scifi_theme() -> void:
+	_saved_toast_panel.add_theme_stylebox_override(
+		&"panel",
+		BioUiPalette.create_plaque_style(BioUiPalette.BIOMASS_NEON, 3, 12)
+	)
+	BioUiPalette.apply_comic_label_style(_saved_toast_label, BioUiPalette.TEXT_PRIMARY, 17, 5)
+	_warning_banner.add_theme_stylebox_override(
+		&"panel",
+		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG_DEEP, BioUiPalette.DANGER_RED, 4, 12)
+	)
+	BioUiPalette.apply_comic_label_style(_warning_label, BioUiPalette.TEXT_PRIMARY, 16, 4)
+	BioUiPalette.apply_destructive_button_style(_dismiss_warning_button)
+
+
 func show_saved_toast() -> void:
 	_saved_toast_label.text = "Guardado"
-	_saved_toast_panel.visible = true
+	@warning_ignore("return_value_discarded")
+	BioUiPalette.fade_control(_saved_toast_panel, true, 0.25)
 	_toast_timer.stop()
 	_toast_timer.start(TOAST_DURATION_SECONDS)
 
 
 func show_warning_banner(message: String) -> void:
 	_warning_label.text = message if not message.is_empty() else "Error al guardar el progreso."
-	_warning_banner.visible = true
+	@warning_ignore("return_value_discarded")
+	BioUiPalette.fade_control(_warning_banner, true, 0.25)
 
 
 func hide_warning_banner() -> void:
-	_warning_banner.visible = false
+	@warning_ignore("return_value_discarded")
+	BioUiPalette.fade_control(_warning_banner, false, 0.25)
 
 
 func _on_save_completed(_saved_utc: int) -> void:
@@ -82,7 +110,8 @@ func _on_notice_emitted(kind: GameSession.NoticeKind, user_message: String) -> v
 
 
 func _on_toast_timer_timeout() -> void:
-	_saved_toast_panel.visible = false
+	@warning_ignore("return_value_discarded")
+	BioUiPalette.fade_control(_saved_toast_panel, false, 0.25)
 
 
 func _on_dismiss_warning_pressed() -> void:

@@ -13,6 +13,16 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_mothership")
 
+[node name="OrbitalBackdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.032, 0.052, 0.082, 1)
+
 [node name="MainMargin" type="MarginContainer" parent="."]
 layout_mode = 1
 anchors_preset = 15
@@ -21,65 +31,144 @@ anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/margin_left = 48
-theme_override_constants/margin_top = 48
+theme_override_constants/margin_top = 36
 theme_override_constants/margin_right = 48
-theme_override_constants/margin_bottom = 48
+theme_override_constants/margin_bottom = 36
 
 [node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
 layout_mode = 2
-theme_override_constants/separation = 24
+theme_override_constants/separation = 18
 
-[node name="HeaderLabel" type="Label" parent="MainMargin/RootVBox"]
-layout_mode = 2
-text = "Nave Nodriza"
-
-[node name="BalancesHBox" type="HBoxContainer" parent="MainMargin/RootVBox"]
-layout_mode = 2
-theme_override_constants/separation = 32
-
-[node name="BiomassBox" type="HBoxContainer" parent="MainMargin/RootVBox/BalancesHBox"]
+[node name="HeaderPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
 layout_mode = 2
 
-[node name="BiomassTitle" type="Label" parent="MainMargin/RootVBox/BalancesHBox/BiomassBox"]
+[node name="HeaderMargin" type="MarginContainer" parent="MainMargin/RootVBox/HeaderPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 16
+
+[node name="HeaderVBox" type="VBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="HeaderLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "NAVE NODRIZA // TERMINAL ORBITAL"
+
+[node name="BalancesHBox" type="HBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox"]
+layout_mode = 2
+theme_override_constants/separation = 36
+
+[node name="BiomassBox" type="HBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox"]
+layout_mode = 2
+
+[node name="BiomassTitle" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox/BiomassBox"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Biomasa: "
 
-[node name="BiomassValueLabel" type="Label" parent="MainMargin/RootVBox/BalancesHBox/BiomassBox"]
+[node name="BiomassValueLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox/BiomassBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
-[node name="ScrapBox" type="HBoxContainer" parent="MainMargin/RootVBox/BalancesHBox"]
+[node name="ScrapBox" type="HBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox"]
 layout_mode = 2
 
-[node name="ScrapTitle" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ScrapBox"]
+[node name="ScrapTitle" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox/ScrapBox"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Chatarra: "
 
-[node name="ScrapValueLabel" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ScrapBox"]
+[node name="ScrapValueLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox/ScrapBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
-[node name="ChromosomesBox" type="HBoxContainer" parent="MainMargin/RootVBox/BalancesHBox"]
+[node name="ChromosomesBox" type="HBoxContainer" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox"]
 layout_mode = 2
 
-[node name="ChromosomesTitle" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ChromosomesBox"]
+[node name="ChromosomesTitle" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox/ChromosomesBox"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "Cromosomas: "
 
-[node name="ChromosomesValueLabel" type="Label" parent="MainMargin/RootVBox/BalancesHBox/ChromosomesBox"]
+[node name="ChromosomesValueLabel" type="Label" parent="MainMargin/RootVBox/HeaderPanel/HeaderMargin/HeaderVBox/BalancesHBox/ChromosomesBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "0"
 
-[node name="NoActiveUpgradesLabel" type="Label" parent="MainMargin/RootVBox"]
+[node name="RoundSummaryPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="SummaryMargin" type="MarginContainer" parent="MainMargin/RootVBox/RoundSummaryPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
+
+[node name="RoundSummaryLabel" type="Label" parent="MainMargin/RootVBox/RoundSummaryPanel/SummaryMargin"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "LIQUIDACIÓN DE RONDA // Reservas sincronizadas con la bóveda orbital."
+
+[node name="BranchTabsHBox" type="HBoxContainer" parent="MainMargin/RootVBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="TabAllButton" type="Button" parent="MainMargin/RootVBox/BranchTabsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 42)
+layout_mode = 2
+text = "Todas"
+
+[node name="TabBioButton" type="Button" parent="MainMargin/RootVBox/BranchTabsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+text = "Rama Biológica"
+
+[node name="TabEngButton" type="Button" parent="MainMargin/RootVBox/BranchTabsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+text = "Rama Ingeniería"
+
+[node name="TabMutButton" type="Button" parent="MainMargin/RootVBox/BranchTabsHBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(180, 42)
+layout_mode = 2
+text = "Mutaciones"
+
+[node name="UpgradesPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="UpgradesMargin" type="MarginContainer" parent="MainMargin/RootVBox/UpgradesPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="UpgradesVBox" type="VBoxContainer" parent="MainMargin/RootVBox/UpgradesPanel/UpgradesMargin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="NoActiveUpgradesLabel" type="Label" parent="MainMargin/RootVBox/UpgradesPanel/UpgradesMargin/UpgradesVBox"]
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-text = "No hay mejoras activas disponibles."
+text = "No hay mejoras activas disponibles en esta rama."
 
-[node name="UpgradesContainer" type="VBoxContainer" parent="MainMargin/RootVBox"]
+[node name="UpgradesContainer" type="VBoxContainer" parent="MainMargin/RootVBox/UpgradesPanel/UpgradesMargin/UpgradesVBox"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
@@ -91,19 +180,19 @@ theme_override_constants/separation = 16
 
 [node name="LaunchIncursionButton" type="Button" parent="MainMargin/RootVBox/ActionsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 48)
+custom_minimum_size = Vector2(260, 56)
 layout_mode = 2
 text = "Nueva Incursión"
 
 [node name="PrestigeButton" type="Button" parent="MainMargin/RootVBox/ActionsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(220, 48)
+custom_minimum_size = Vector2(220, 56)
 layout_mode = 2
 text = "Prestigio"
 
 [node name="SettingsButton" type="Button" parent="MainMargin/RootVBox/ActionsHBox"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(180, 48)
+custom_minimum_size = Vector2(180, 56)
 layout_mode = 2
 text = "Ajustes"
 
@@ -116,18 +205,18 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -260.0
-offset_top = -180.0
-offset_right = 260.0
-offset_bottom = 180.0
+offset_left = -280.0
+offset_top = -200.0
+offset_right = 280.0
+offset_bottom = 200.0
 grow_horizontal = 2
 grow_vertical = 2
 
 [node name="SettingsMargin" type="MarginContainer" parent="SettingsPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 24
+theme_override_constants/margin_left = 28
 theme_override_constants/margin_top = 24
-theme_override_constants/margin_right = 24
+theme_override_constants/margin_right = 28
 theme_override_constants/margin_bottom = 24
 
 [node name="SettingsVBox" type="VBoxContainer" parent="SettingsPanel/SettingsMargin"]
@@ -135,8 +224,10 @@ layout_mode = 2
 theme_override_constants/separation = 12
 
 [node name="SettingsTitle" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
 layout_mode = 2
-text = "Ajustes"
+text = "AJUSTES ORBITALES"
+horizontal_alignment = 1
 
 [node name="MasterLabel" type="Label" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
 layout_mode = 2
@@ -168,6 +259,11 @@ layout_mode = 2
 max_value = 100.0
 value = 100.0
 
+[node name="FullscreenCheckBox" type="CheckBox" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Pantalla Completa"
+
 [node name="GoreCheckBox" type="CheckBox" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -176,5 +272,7 @@ text = "Modo Gore Satírico"
 
 [node name="SaveSettingsButton" type="Button" parent="SettingsPanel/SettingsMargin/SettingsVBox"]
 unique_name_in_owner = true
+custom_minimum_size = Vector2(200, 44)
 layout_mode = 2
+size_flags_horizontal = 4
 text = "Guardar y Cerrar"
