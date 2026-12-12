@@ -13,7 +13,7 @@
 
 **Purpose**: Establish the compile/project-setting switch and shared directory scaffolding without polluting `[input]` in `project.godot`.
 
-- [ ] T148 Configure `debug/tools/enable_debug_tools=false` under `[debug]` in `project.godot` (without adding `[input]` actions)
+- [x] T148 Configure `debug/tools/enable_debug_tools=false` under `[debug]` in `project.godot` (without adding `[input]` actions)
 - [ ] T149 [P] Create directory structure `src/core/debug/`, `src/ui/debug/`, and `tests/unit/debug/`
 
 ---
