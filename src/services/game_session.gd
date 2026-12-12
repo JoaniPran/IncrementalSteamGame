@@ -565,11 +565,16 @@ func spawn_incursion_entity(
 		return false
 	var cfg: EntitySpeciesConfig = species.to_config()
 	var entity: TerrainEntityState = TerrainEntityState.new()
+	var entity_ground_y: float = (
+		clampf(world_pos.y, _active_incursion.ground_z_min, _active_incursion.ground_z_max)
+		if _active_incursion.belt_scroller_hover_altitude > 0.0
+		else _active_incursion.airspace_bounds.ground_y
+	)
 	entity.reset(
 		entity_id,
 		cfg,
 		world_pos,
-		_active_incursion.airspace_bounds.ground_y,
+		entity_ground_y,
 		patrol_min_x,
 		patrol_max_x,
 		1.0

@@ -97,7 +97,9 @@ func _step_substep(
 			if beam_enabled
 			else 0.0
 		)
-		var in_beam: bool = suction_eff > 0.0
+		var depth_radius: float = maxf(beam_state.effective_width * 0.45, 24.0)
+		var in_depth: bool = absf(entity.ground_y - beam_state.ground_contact_point.y) <= depth_radius
+		var in_beam: bool = suction_eff > 0.0 and in_depth
 		var is_heavy: bool = entity.config.weight_ratio > params.max_weight_capacity
 
 		if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:

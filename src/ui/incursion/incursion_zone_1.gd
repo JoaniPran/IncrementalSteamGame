@@ -3,6 +3,11 @@ extends Node2D
 const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
 
 const GROUND_Y: float = 820.0
+const GROUND_Z_MIN: float = 560.0
+const GROUND_Z_MAX: float = 960.0
+const BASE_HOVER_ALTITUDE: float = 220.0
+const DEPTH_LANES_Z: Array[float] = [600.0, 680.0, 760.0, 840.0, 920.0]
+const Y_SORT_BASE_Z_INDEX: int = 100
 const PATROL_HALF_SPAN: float = 160.0
 const PLAYFIELD_MIN_X: float = 80.0
 const PLAYFIELD_MAX_X: float = 1840.0
@@ -27,8 +32,8 @@ const BOULDER_TEXTURE: Texture2D = preload(
 )
 const SCRAP_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/scrap_pebble.png")
 
-const PARALLAX_FAR_FACTOR: float = 0.06
-const PARALLAX_MID_FACTOR: float = 0.16
+const PARALLAX_FAR_FACTOR: float = 0.12
+const PARALLAX_MID_FACTOR: float = 0.28
 const PARALLAX_CENTER_X: float = 960.0
 const SHADOW_ALTITUDE_SPAN: float = 700.0
 const SHADOW_MIN_SCALE: float = 0.52
@@ -108,9 +113,31 @@ func _ready() -> void:
 	_setup_audio_pool()
 	BioUiPalette.apply_progress_bar_style(_integrity_bar, BioUiPalette.BIOMASS_NEON)
 	_integrity_bar.value = 100.0
+	_configure_belt_scroller_session()
 	_connect_session_signals()
 	_spawn_initial_ground_entities()
 	_sync_from_session()
+
+
+func _configure_belt_scroller_session() -> void:
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null:
+		return
+	var state: GameState = GameSession.get_game_state()
+	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
+	var hover_alt: float = BASE_HOVER_ALTITUDE * (1.0 + (float(scale_level - 1) * 0.15))
+	incursion.belt_scroller_hover_altitude = hover_alt
+	incursion.ground_z_min = GROUND_Z_MIN
+	incursion.ground_z_max = GROUND_Z_MAX
+	incursion.airspace_bounds = SafeAirspaceBounds.new(
+		GROUND_Z_MIN - hover_alt,
+		GROUND_Z_MAX - hover_alt,
+		PLAYFIELD_MIN_X,
+		PLAYFIELD_MAX_X,
+		GROUND_Z_MAX
+	)
+	if incursion.flight_state != null:
+		incursion.flight_state.position = Vector2(960.0, 760.0 - hover_alt)
 
 
 func _exit_tree() -> void:
@@ -125,7 +152,13 @@ func _process(delta: float) -> void:
 		GameSession.step_incursion_controls(delta, _ufo_node.position, Vector2.ZERO, false)
 		_sync_from_session()
 		return
-	var mouse_world_pos: Vector2 = get_global_mouse_position()
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	var hover_alt: float = (
+		incursion.belt_scroller_hover_altitude
+		if incursion != null and incursion.belt_scroller_hover_altitude > 0.0
+		else 0.0
+	)
+	var mouse_world_pos: Vector2 = get_global_mouse_position() - Vector2(0.0, hover_alt)
 	var keyboard_dir: Vector2 = Input.get_vector(
 		&"move_left", &"move_right", &"move_up", &"move_down"
 	)
@@ -308,16 +341,26 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	var state: GameState = GameSession.get_game_state()
 	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
 	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.25)
+	var ground_point: Vector2 = (
+		incursion.beam_state.ground_contact_point
+		if incursion.beam_state != null
+		else Vector2(ufo_pos.x, GROUND_Y)
+	)
 	var altitude_norm: float = clampf(
-		(GROUND_Y - ufo_pos.y) / SHADOW_ALTITUDE_SPAN, 0.0, 1.0
+		(ground_point.y - ufo_pos.y) / SHADOW_ALTITUDE_SPAN, 0.0, 1.0
 	)
 	var shadow_scale: float = (
 		lerpf(SHADOW_MAX_SCALE, SHADOW_MIN_SCALE, altitude_norm) * scale_mult
 	)
 	var shadow_alpha: float = lerpf(SHADOW_MAX_ALPHA, SHADOW_MIN_ALPHA, altitude_norm)
-	_ufo_ground_shadow.position = Vector2(ufo_pos.x, GROUND_Y)
+	_ufo_ground_shadow.position = ground_point
 	_ufo_ground_shadow.scale = Vector2(shadow_scale, shadow_scale)
 	_ufo_ground_shadow.modulate = Color(1.0, 1.0, 1.0, shadow_alpha)
+
+	var shadow_z: int = Y_SORT_BASE_Z_INDEX + int(ground_point.y)
+	_ufo_ground_shadow.z_index = shadow_z - 1
+	_beam_ground_ring.z_index = shadow_z
+	_tractor_beam.z_index = shadow_z + 1
 
 	var parallax_delta: float = ufo_pos.x - PARALLAX_CENTER_X
 	_far_horizon_parallax.position.x = -parallax_delta * PARALLAX_FAR_FACTOR
@@ -389,6 +432,7 @@ func _sync_ground_entities() -> void:
 			visual.position = entity.position + Vector2(shake_x, 0.0)
 			visual.rotation = entity.visual_rotation_rad
 			visual.scale = entity.visual_scale
+			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
 
 
 func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
@@ -435,12 +479,13 @@ func _spawn_species_group(
 ) -> void:
 	for idx: int in range(positions_x.size()):
 		var x_pos: float = positions_x[idx]
+		var z_pos: float = DEPTH_LANES_Z[idx % DEPTH_LANES_Z.size()]
 		var entity_id: StringName = StringName("%s_%d" % [String(prefix), idx])
 		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
 		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
 		@warning_ignore("return_value_discarded")
 		GameSession.spawn_incursion_entity(
-			entity_id, species, Vector2(x_pos, GROUND_Y), min_x, max_x
+			entity_id, species, Vector2(x_pos, z_pos), min_x, max_x
 		)
 
 

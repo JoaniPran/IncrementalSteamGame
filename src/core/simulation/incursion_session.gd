@@ -12,6 +12,9 @@ const RETREAT_DURATION_SECONDS: float = 1.5
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE
+var belt_scroller_hover_altitude: float = 0.0
+var ground_z_min: float = 560.0
+var ground_z_max: float = 960.0
 var antimatter: AntimatterReserve = null
 var ufo_integrity_percent: float = ZONE_1_UFO_INTEGRITY_PERCENT
 var ufo_spawn_anchor: Vector2 = ZONE_1_UFO_SPAWN_ANCHOR
@@ -131,13 +134,20 @@ func step_frame(
 		flight_state.velocity = Vector2.ZERO
 	else:
 		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
+	var effective_ground_y: float = (
+		clampf(
+			flight_state.position.y + belt_scroller_hover_altitude, ground_z_min, ground_z_max
+		)
+		if belt_scroller_hover_altitude > 0.0
+		else airspace_bounds.ground_y
+	)
 	var released: Array[StringName] = beam_state.step(
 		safe_dt,
 		beam_held,
 		blocked,
 		flight_state.position,
 		flight_state.tilt_angle_rad,
-		airspace_bounds.ground_y
+		effective_ground_y
 	)
 	tractor_beam_active = beam_state.is_suction_enabled()
 	last_abduction_events = abduction_controller.step(
