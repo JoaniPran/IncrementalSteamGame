@@ -68,9 +68,11 @@ const SCRAP_SCREW_TEXTURE: Texture2D = preload(
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
 
-const PARALLAX_FAR_FACTOR: float = 0.12
-const PARALLAX_MID_FACTOR: float = 0.28
+const PARALLAX_FAR_SCROLL_FACTOR: float = 0.45
+const PARALLAX_MID_SCROLL_FACTOR: float = 0.22
 const PARALLAX_CENTER_X: float = 960.0
+const TILE_WIDTH: float = 3840.0
+const TILE_COPY_COUNT: int = 8
 const SHADOW_ALTITUDE_SPAN: float = 700.0
 const SHADOW_MIN_SCALE: float = 0.52
 const SHADOW_MAX_SCALE: float = 1.15
@@ -123,6 +125,13 @@ class CowRig:
 	var phase_offset: float = 0.0
 
 
+class TiledLayer:
+	var layer: Node2D
+	var factor: float = 0.0
+	var tile_template: Node2D
+	var copies: Array[Node2D] = []
+
+
 var _entity_nodes: Dictionary = {}
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
@@ -138,10 +147,14 @@ var _retreating: bool = false
 var _invulnerable: bool = false
 var _invulnerable_pulse_phase: float = 0.0
 var _camera_follow: CameraHorizontalFollow = null
+var _horizontal_tiler: HorizontalTiler = null
+var _tiled_layers: Array[TiledLayer] = []
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
+@onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
 @onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
 @onready var _midground_parallax: Node2D = %MidgroundParallax
+@onready var _ground_layer: Node2D = %Ground25DLayer
 @onready var _ufo_ground_shadow: Sprite2D = %UfoGroundShadow
 @onready var _ufo_node: Node2D = %UfoNode
 @onready var _ufo_hull_sprite: Sprite2D = %UfoHullSprite
@@ -157,8 +170,10 @@ var _camera_follow: CameraHorizontalFollow = null
 
 func _ready() -> void:
 	_camera_follow = CameraHorizontalFollow.new(
-		CAMERA_VIEWPORT_HALF_WIDTH, CAMERA_FOLLOW_SMOOTHNESS, WORLD_MIN_X, WORLD_MAX_X
+		CAMERA_VIEWPORT_HALF_WIDTH, CAMERA_FOLLOW_SMOOTHNESS, WORLD_MIN_X, WORLD_MAX_X, false
 	)
+	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)
+	_setup_tiled_layers()
 	_tractor_beam.visible = false
 	_beam_ground_ring.visible = false
 	_tractor_beam_sfx.bus = GameSession.BUS_SFX
@@ -188,12 +203,11 @@ func _configure_belt_scroller_session() -> void:
 		PLAYFIELD_MAX_X,
 		GROUND_Z_MIN - hover_alt,
 		GROUND_Z_MAX - hover_alt,
-		GROUND_Z_MAX
+		GROUND_Z_MAX,
+		false
 	)
 	if incursion.flight_state != null:
 		incursion.flight_state.position = Vector2(960.0, 760.0 - hover_alt)
-	_zone_camera.limit_left = int(WORLD_MIN_X)
-	_zone_camera.limit_right = int(WORLD_MAX_X)
 	_zone_camera.position = Vector2(960.0, 540.0)
 
 
@@ -229,6 +243,7 @@ func _process(delta: float) -> void:
 		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
 	_sync_from_session()
 	_update_camera_follow(delta)
+	_update_tiled_layers()
 
 
 func _update_camera_follow(delta: float) -> void:
@@ -438,9 +453,49 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	_beam_ground_ring.z_index = shadow_z
 	_tractor_beam.z_index = shadow_z + 1
 
-	var parallax_delta: float = _zone_camera.position.x - PARALLAX_CENTER_X
-	_far_horizon_parallax.position.x = parallax_delta * 0.45
-	_midground_parallax.position.x = parallax_delta * 0.22
+func _setup_tiled_layers() -> void:
+	_register_tiled_layer(_orbital_sky_layer, 0.0)
+	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)
+	_register_tiled_layer(_midground_parallax, PARALLAX_MID_SCROLL_FACTOR)
+	_register_tiled_layer(_ground_layer, 0.0)
+
+
+func _register_tiled_layer(layer: Node2D, factor: float) -> void:
+	var tiled: TiledLayer = TiledLayer.new()
+	tiled.layer = layer
+	tiled.factor = factor
+	tiled.tile_template = Node2D.new()
+	tiled.tile_template.name = "TileTemplate"
+	for child: Node in layer.get_children():
+		child.reparent(tiled.tile_template, false)
+	layer.add_child(tiled.tile_template)
+	tiled.copies.append(tiled.tile_template)
+	for i: int in range(1, TILE_COPY_COUNT):
+		var copy: Node2D = tiled.tile_template.duplicate() as Node2D
+		copy.name = "TileCopy%d" % i
+		layer.add_child(copy)
+		tiled.copies.append(copy)
+	_tiled_layers.append(tiled)
+
+
+func _update_tiled_layers() -> void:
+	var camera_x: float = _zone_camera.position.x
+	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
+	var half_view: float = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
+	for tiled: TiledLayer in _tiled_layers:
+		var positions: Array[float] = _horizontal_tiler.tile_positions(
+			tiled.factor, camera_x, PARALLAX_CENTER_X, half_view
+		)
+		for i: int in range(positions.size()):
+			if i >= tiled.copies.size():
+				var extra: Node2D = tiled.tile_template.duplicate() as Node2D
+				extra.name = "TileCopy%d" % tiled.copies.size()
+				tiled.layer.add_child(extra)
+				tiled.copies.append(extra)
+			tiled.copies[i].position.x = positions[i]
+			tiled.copies[i].visible = true
+		for i: int in range(positions.size(), tiled.copies.size()):
+			tiled.copies[i].visible = false
 
 
 func _sync_tractor_beam(beam: TractorBeamState) -> void:

@@ -114,7 +114,13 @@ func set_framing_scale(scale: float) -> void:
 	framing_scale = scale
 	flight_state.set_framing_scale(scale)
 	airspace_bounds = SafeAirspaceBounds.from_viewport(
-		Vector2(1920.0, 1080.0), scale, airspace_bounds.ground_y
+		Vector2(1920.0, 1080.0),
+		scale,
+		airspace_bounds.ground_y,
+		SafeAirspaceBounds.DEFAULT_HORIZONTAL_MARGIN,
+		SafeAirspaceBounds.DEFAULT_TOP_MARGIN,
+		SafeAirspaceBounds.DEFAULT_MIN_ALTITUDE_ABOVE_GROUND,
+		airspace_bounds.horizontal_bounded
 	)
 	flight_state.position = airspace_bounds.clamp_position(flight_state.position)
 

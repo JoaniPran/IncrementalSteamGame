@@ -12,13 +12,12 @@ script = ExtResource("1_zone1")
 [node name="ZoneCamera" type="Camera2D" parent="."]
 unique_name_in_owner = true
 position = Vector2(960, 540)
-limit_left = 0
 limit_top = 0
-limit_right = 3840
 limit_bottom = 1080
 limit_smoothed = true
 
 [node name="OrbitalSkyLayer" type="Node2D" parent="."]
+unique_name_in_owner = true
 z_index = 1
 
 [node name="SkyRect" type="ColorRect" parent="OrbitalSkyLayer"]
@@ -88,6 +87,7 @@ width = 3.0
 default_color = Color(0.06, 0.06, 0.08, 1)
 
 [node name="Ground25DLayer" type="Node2D" parent="."]
+unique_name_in_owner = true
 z_index = 4
 
 [node name="GroundDepthBand" type="Polygon2D" parent="Ground25DLayer"]

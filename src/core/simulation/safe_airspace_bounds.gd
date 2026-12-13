@@ -12,6 +12,7 @@ var max_x: float = 1824.0
 var min_y: float = 80.0
 var max_y: float = 660.0
 var ground_y: float = 820.0
+var horizontal_bounded: bool = true
 
 
 func _init(
@@ -20,6 +21,7 @@ func _init(
 	p_min_y: float = 80.0,
 	p_max_y: float = 660.0,
 	p_ground_y: float = DEFAULT_GROUND_Y,
+	p_horizontal_bounded: bool = true,
 ) -> void:
 	var safe_ground_y: float = p_ground_y if _is_finite(p_ground_y) else DEFAULT_GROUND_Y
 	var safe_min_x: float = p_min_x if _is_finite(p_min_x) else DEFAULT_HORIZONTAL_MARGIN
@@ -47,6 +49,7 @@ func _init(
 	min_y = safe_min_y
 	max_y = safe_max_y
 	ground_y = safe_ground_y
+	horizontal_bounded = p_horizontal_bounded
 
 
 static func from_viewport(
@@ -56,6 +59,7 @@ static func from_viewport(
 	horizontal_margin: float = DEFAULT_HORIZONTAL_MARGIN,
 	top_margin: float = DEFAULT_TOP_MARGIN,
 	min_altitude_above_ground: float = DEFAULT_MIN_ALTITUDE_ABOVE_GROUND,
+	horizontal_bounded: bool = true,
 ) -> SafeAirspaceBounds:
 	var safe_viewport: Vector2 = viewport_size
 	if (
@@ -96,7 +100,9 @@ static func from_viewport(
 	var visible_top: float = safe_ground - visible_size.y * ground_ratio
 	var new_min_y: float = visible_top + scaled_top_margin
 
-	return SafeAirspaceBounds.new(new_min_x, new_max_x, new_min_y, new_max_y, safe_ground)
+	return SafeAirspaceBounds.new(
+		new_min_x, new_max_x, new_min_y, new_max_y, safe_ground, horizontal_bounded
+	)
 
 
 func get_safe_center() -> Vector2:
@@ -106,12 +112,15 @@ func get_safe_center() -> Vector2:
 func clamp_position(pos: Vector2) -> Vector2:
 	if not _is_finite(pos.x) or not _is_finite(pos.y):
 		return get_safe_center()
-	return Vector2(clampf(pos.x, min_x, max_x), clampf(pos.y, min_y, max_y))
+	var clamped_x: float = clampf(pos.x, min_x, max_x) if horizontal_bounded else pos.x
+	return Vector2(clamped_x, clampf(pos.y, min_y, max_y))
 
 
 func contains(pos: Vector2) -> bool:
 	if not _is_finite(pos.x) or not _is_finite(pos.y):
 		return false
+	if not horizontal_bounded:
+		return pos.y >= min_y and pos.y <= max_y
 	return pos.x >= min_x and pos.x <= max_x and pos.y >= min_y and pos.y <= max_y
 
 

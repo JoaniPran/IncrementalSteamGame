@@ -80,3 +80,33 @@ func test_constructor_enforces_invariants_on_invalid_inputs() -> void:
 	assert_lt(nan_bounds.min_x, nan_bounds.max_x)
 	assert_lt(nan_bounds.min_y, nan_bounds.max_y)
 	assert_lt(nan_bounds.max_y, nan_bounds.ground_y)
+
+
+func test_horizontal_unbounded_passes_x_through_and_clamps_y() -> void:
+	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(96.0, 1824.0, 80.0, 660.0, 820.0, false)
+	assert_false(bounds.horizontal_bounded)
+
+	var far_right: Vector2 = bounds.clamp_position(Vector2(50000.0, 300.0))
+	assert_almost_eq(far_right.x, 50000.0, 1e-6, "x must pass through when horizontal_bounded = false")
+	assert_almost_eq(far_right.y, 300.0, 1e-6)
+
+	var far_left: Vector2 = bounds.clamp_position(Vector2(-50000.0, 950.0))
+	assert_almost_eq(far_left.x, -50000.0, 1e-6, "x must pass through on the left too")
+	assert_almost_eq(far_left.y, bounds.max_y, 1e-6, "y must still clamp underground")
+
+
+func test_horizontal_unbounded_contains_ignores_x() -> void:
+	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(96.0, 1824.0, 80.0, 660.0, 820.0, false)
+	assert_true(bounds.contains(Vector2(50000.0, 300.0)), "x is ignored when horizontal_bounded = false")
+	assert_true(bounds.contains(Vector2(-50000.0, 300.0)), "negative x is also ignored")
+	assert_false(bounds.contains(Vector2(0.0, 950.0)), "y still bounds the containment check")
+
+
+func test_from_viewport_preserves_horizontal_bounded_flag() -> void:
+	var unbounded: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 1.0, 820.0, 96.0, 80.0, 160.0, false
+	)
+	assert_false(unbounded.horizontal_bounded)
+
+	var bounded: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport()
+	assert_true(bounded.horizontal_bounded)

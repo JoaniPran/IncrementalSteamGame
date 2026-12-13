@@ -98,3 +98,20 @@ func test_repeated_steps_converge_to_scroll_target() -> void:
 		camera_x = follow.step(target_x, camera_x, 0.1).camera_x
 		iterations += 1
 	assert_almost_eq(camera_x, expected, 0.5, "camera must converge to the clamped scroll target")
+
+
+func test_world_unbounded_does_not_clamp_camera_x() -> void:
+	var follow: CameraHorizontalFollow = CameraHorizontalFollow.new(960.0, 8.0, 0.0, 3840.0, false)
+	assert_false(follow.world_bounded)
+	assert_almost_eq(follow.get_clamped_camera_x(-500.0), -500.0, 1e-6)
+	assert_almost_eq(follow.get_clamped_camera_x(99999.0), 99999.0, 1e-6)
+	assert_almost_eq(follow.get_clamped_camera_x(1920.0), 1920.0, 1e-6)
+
+
+func test_world_unbounded_step_follows_far_target() -> void:
+	var follow: CameraHorizontalFollow = CameraHorizontalFollow.new(960.0, 8.0, 0.0, 3840.0, false)
+	var camera_x: float = 49000.0
+	var target_x: float = 50000.0
+	var result: CameraHorizontalFollow.StepResult = follow.step(target_x, camera_x, 0.016)
+	assert_gt(result.camera_x, camera_x, "camera must move right without world clamp")
+	assert_true(result.scroll_active)

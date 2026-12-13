@@ -19,6 +19,7 @@ var viewport_half_width: float = DEFAULT_VIEWPORT_HALF_WIDTH
 var smoothness: float = DEFAULT_SMOOTHNESS
 var world_min_x: float = DEFAULT_WORLD_MIN_X
 var world_max_x: float = DEFAULT_WORLD_MAX_X
+var world_bounded: bool = true
 
 
 class StepResult:
@@ -31,6 +32,7 @@ func _init(
 	p_smoothness: float = DEFAULT_SMOOTHNESS,
 	p_world_min_x: float = DEFAULT_WORLD_MIN_X,
 	p_world_max_x: float = DEFAULT_WORLD_MAX_X,
+	p_world_bounded: bool = true,
 ) -> void:
 	viewport_half_width = _sanitize_positive(p_viewport_half_width, DEFAULT_VIEWPORT_HALF_WIDTH)
 	smoothness = _sanitize_positive(p_smoothness, DEFAULT_SMOOTHNESS)
@@ -40,6 +42,7 @@ func _init(
 		var mid_x: float = (world_min_x + world_max_x) * 0.5
 		world_min_x = mid_x
 		world_max_x = mid_x
+	world_bounded = p_world_bounded
 
 
 func get_deadzone_half_width() -> float:
@@ -67,6 +70,8 @@ func get_scroll_target_x(target_x: float, camera_x: float) -> float:
 
 func get_clamped_camera_x(x: float) -> float:
 	var safe_x: float = x if _is_finite(x) else _get_world_center_x()
+	if not world_bounded:
+		return safe_x
 	var min_x: float = world_min_x + viewport_half_width
 	var max_x: float = maxf(min_x, world_max_x - viewport_half_width)
 	return clampf(safe_x, min_x, max_x)
