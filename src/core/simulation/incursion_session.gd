@@ -139,6 +139,10 @@ func step_frame(
 	if blocked:
 		flight_state.velocity = Vector2.ZERO
 	else:
+		var is_abducting: bool = abduction_controller.has_active_abduction()
+		flight_state.speed_multiplier = (
+			abduction_controller.params.abduction_speed_multiplier if is_abducting else 1.0
+		)
 		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
 	var effective_ground_y: float = (
 		clampf(flight_state.position.y + belt_scroller_hover_altitude, ground_z_min, ground_z_max)

@@ -13,8 +13,9 @@ const BASE_KEYBOARD_MAX_SPEED: float = 760.0
 const BASE_KEYBOARD_ACCEL: float = 3800.0
 const BASE_KEYBOARD_DECEL: float = 4200.0
 const MAX_TILT_ANGLE_RAD: float = 0.6
-const VISUAL_MAX_TILT_RAD: float = 0.22
-const TILT_SMOOTHNESS: float = 10.0
+const TILT_PER_SPEED: float = 0.00045
+const MAX_DERIVED_TILT_RAD: float = 0.35
+const TILT_SMOOTHNESS: float = 8.0
 
 var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var velocity: Vector2 = Vector2.ZERO
@@ -23,12 +24,19 @@ var target_world_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var keyboard_entry_mouse_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var tilt_angle_rad: float = 0.0
 var framing_scale: float = 1.0
+var speed_multiplier: float = 1.0
 
 
 func _init(initial_position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR) -> void:
 	position = initial_position
 	target_world_pos = initial_position
 	keyboard_entry_mouse_pos = initial_position
+
+
+static func derive_tilt_target(velocity_x: float) -> float:
+	if is_nan(velocity_x) or is_inf(velocity_x):
+		return 0.0
+	return clampf(velocity_x * TILT_PER_SPEED, -MAX_DERIVED_TILT_RAD, MAX_DERIVED_TILT_RAD)
 
 
 func set_tilt_angle(angle_rad: float) -> void:
@@ -108,8 +116,8 @@ func _apply_movement_physics(
 	bounds: SafeAirspaceBounds,
 ) -> void:
 	var scale_inv: float = 1.0 / framing_scale
-	var max_speed: float = BASE_KEYBOARD_MAX_SPEED * scale_inv
-	var accel: float = BASE_KEYBOARD_ACCEL * scale_inv
+	var max_speed: float = BASE_KEYBOARD_MAX_SPEED * scale_inv * speed_multiplier
+	var accel: float = BASE_KEYBOARD_ACCEL * scale_inv * speed_multiplier
 	var decel: float = BASE_KEYBOARD_DECEL * scale_inv
 
 	var input_len: float = input_direction.length()
@@ -123,11 +131,10 @@ func _apply_movement_physics(
 		velocity = velocity.move_toward(Vector2.ZERO, decel * safe_dt)
 
 	position = bounds.clamp_position(position + velocity * safe_dt)
+	_update_tilt(safe_dt)
 
-	var target_tilt: float = clampf(
-		(velocity.x / maxf(max_speed, 1.0)) * VISUAL_MAX_TILT_RAD,
-		-MAX_TILT_ANGLE_RAD,
-		MAX_TILT_ANGLE_RAD
-	)
-	var tilt_factor: float = 1.0 - exp(-TILT_SMOOTHNESS * safe_dt)
-	tilt_angle_rad = lerpf(tilt_angle_rad, target_tilt, tilt_factor)
+
+func _update_tilt(dt: float) -> void:
+	var target: float = derive_tilt_target(velocity.x)
+	var k: float = 1.0 - exp(-TILT_SMOOTHNESS * dt)
+	tilt_angle_rad = lerpf(tilt_angle_rad, target, k)

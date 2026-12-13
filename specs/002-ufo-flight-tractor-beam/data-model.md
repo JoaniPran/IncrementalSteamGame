@@ -37,8 +37,9 @@ Estado espacial y cinemático del OVNI durante una incursión activa.
 | `control_mode` | `ControlMode` (`MOUSE = 0`, `KEYBOARD = 1`) | `ControlMode.MOUSE` | Cambia a `KEYBOARD` ante vector de teclado `!= Vector2.ZERO`; vuelve a `MOUSE` solo si el cursor supera `4.5 px` desde `keyboard_entry_mouse_pos` |
 | `target_world_pos` | `Vector2` | `position` | Último objetivo acotado del cursor |
 | `keyboard_entry_mouse_pos` | `Vector2` | `position` | Posición del cursor registrada al activar modo teclado (para evaluar umbral `4.5 px`) |
-| `tilt_angle_rad` | `float` | `0.0` | Parámetro de inclinación lateral (contrato para US `2.1.2`, acotado a `[-0.6, 0.6]` rad) |
+| `tilt_angle_rad` | `float` | `0.0` | Inclinación lateral del casco, **derivada automáticamente** de `velocity.x` en `step()` (suavizado exponencial `k≈8`); `set_tilt_angle` conserva el clamp duro `[-0.6, 0.6]` rad |
 | `framing_scale` | `float` | `1.0` | Factor de escala/zoom vigente (`> 0.0`, contrato para US `3.2.4`) |
+| `speed_multiplier` | `float` | `1.0` | Multiplicador de velocidad aplicado durante abducción activa (`0.40` en `ABDUCTING`, `1.0` en reposo); lo fija `IncursionSession.step_frame` |
 
 **Constantes de tuning**:
 - `CURSOR_STOP_THRESHOLD_PX: float = 2.0` (zona muerta sin *jitter*)
@@ -47,6 +48,9 @@ Estado espacial y cinemático del OVNI durante una incursión activa.
 - `BASE_KEYBOARD_MAX_SPEED: float = 760.0` (px/s en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
 - `BASE_KEYBOARD_ACCEL: float = 3800.0` (px/s² en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
 - `BASE_KEYBOARD_DECEL: float = 4200.0` (px/s² en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
+- `TILT_PER_SPEED: float = 0.00045` (rad por px/s de `velocity.x`)
+- `MAX_DERIVED_TILT_RAD: float = 0.35` (tope del tilt auto-derivado)
+- `TILT_SMOOTHNESS: float = 8.0` (tasa exponencial del suavizado de tilt)
 
 ---
 
@@ -61,13 +65,39 @@ Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
 | `auto_fire_enabled` | `bool` | `false` | Contrato para US `5.3.1` |
 | `require_fresh_press` | `bool` | `true` | Se activa al iniciar incursión y tras cualquier bloqueo; exige `input_held == false` antes de aceptar un nuevo `input_held == true` |
 | `hatch_local_offset` | `Vector2` | `Vector2(0.0, 24.0)` | Anclaje de la compuerta inferior en coordenadas locales del OVNI |
-| `effective_width` | `float` | `120.0` | Ancho de la columna rectangular uniforme (`> 0.0`, contrato para US `6.1.1`) |
+| `effective_width` | `float` | `180.0` | Ancho de la columna rectangular de detección (`> 0.0`, parametrizable vía `set_tractor_beam_params`, contrato para US `6.1.1`); también es `bottom_width` (base ancha del trapecio visual) |
+| `top_width` | `float` | `44.0` | Ancho de la base superior (estrecha) del trapecio visual (`0 < top_width < effective_width`, parametrizable vía `set_tractor_beam_params`); no afecta la hitbox física |
 | `effective_vertical_reach` | `float` | `720.0` | Alcance efectivo para cálculo de fuerza/efectividad de succión (`> 0.0`, contrato para US `6.1.2`, no recorta el haz visual antes del suelo) |
-| `hatch_world_origin` | `Vector2` | `(960.0, 164.0)` | `ufo_pos + hatch_local_offset.rotated(tilt_angle_rad)` |
-| `beam_direction` | `Vector2` | `Vector2.DOWN` | `Vector2.DOWN.rotated(tilt_angle_rad)` |
-| `ground_contact_point` | `Vector2` | `(960.0, 820.0)` | Intersección exacta del eje del rayo con `ground_y` |
-| `beam_length` | `float` | `656.0` | Distancia `hatch_world_origin` → `ground_contact_point` (`>= 0.0`) |
+| `beam_tilt_angle_rad` | `float` | `0.0` | Ángulo del eje del rayo tras acople `0.5` y suavizado exponencial (`k≈10`), acotado a `±0.18 rad` |
+| `hatch_world_origin` | `Vector2` | `(960.0, 164.0)` | `ufo_pos + hatch_local_offset.rotated(beam_tilt_angle_rad)` |
+| `beam_direction` | `Vector2` | `Vector2.DOWN` | `Vector2.DOWN.rotated(beam_tilt_angle_rad)` (eje de captura inclinado) |
+| `ground_contact_point` | `Vector2` | `(960.0, 820.0)` | Ancla vertical de sombra/anillo/cámara: `(ufo_pos.x, ground_y)` (NO rota con el tilt) |
+| `beam_axis_ground_intersect` | `Vector2` | `(960.0, 820.0)` | Intersección del eje inclinado del rayo con `ground_y` (recorte del polígono) |
+| `beam_length` | `float` | `656.0` | Distancia `hatch_world_origin` → `beam_axis_ground_intersect` (`>= 0.0`) |
 | `captured_entity_ids` | `Array[StringName]` | `[]` | Entidades detectadas dentro de la columna; se vacía y notifica liberación al pasar a `RETRACTING` / `OFF` |
+| `is_overloaded` | `bool` | `false` | `true` cuando al menos una entidad orgánica en el haz supera `max_weight_capacity`; lo fija `AbductionLoopController` cada frame |
+| `has_active_prey` | `bool` | `false` | `true` cuando existe al menos una presa en `ABDUCTING`; lo fija `AbductionLoopController` cada frame (gobierna gradiente vs. color de reposo) |
+| `active_radial_efficiency` | `float` | `1.0` | Eficiencia radial **mínima** entre las presas en `ABDUCTING` (`[0.25, 1.0]`, la de mayor esfuerzo); `1.0` cuando no hay presas; alimenta `suction_color(...)` |
+
+**Constantes de tuning (acople de tilt y gradiente radial)**:
+- `BEAM_TILT_COUPLING: float = 0.5` (acople multiplicativo `beam_angle = tilt · 0.5`)
+- `MAX_BEAM_TILT_RAD: float = 0.18` (tope del ángulo del eje del rayo)
+- `BEAM_TILT_SMOOTHNESS: float = 10.0` (tasa exponencial del suavizado del ángulo del rayo)
+- `RADIAL_EDGE_FLOOR: float = 0.25` (piso de eficiencia radial en el borde lateral)
+- `RADIAL_FALLOFF_EXPONENT: float = 2.0` (exponente de la caída cuadrática)
+- `SUCTION_COLOR_ORANGE: Color = Color(1.0, 0.45, 0.10)` (naranja, borde / eficiencia mínima `0.25`)
+- `SUCTION_COLOR_YELLOW: Color = Color(1.0, 0.90, 0.15)` (amarillo, eficiencia media `0.625`)
+- `SUCTION_COLOR_GREEN: Color = Color(0.20, 0.95, 0.55)` (verde, eje central / eficiencia máxima `1.0`)
+- `OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18)` (rojo de sobrecarga global, solo haz + anillo)
+
+**Operaciones puras clave (testeables)**:
+- `coupled_beam_angle(tilt: float) -> float`: `clampf(tilt · BEAM_TILT_COUPLING, −MAX_BEAM_TILT_RAD, MAX_BEAM_TILT_RAD)`.
+- `radial_efficiency(effort: float) -> float`: `RADIAL_EDGE_FLOOR + (1 − RADIAL_EDGE_FLOOR)·(1 − effort)^RADIAL_FALLOFF_EXPONENT`.
+- `suction_color(efficiency: float) -> Color`: gradiente continuo de 3 puntos claveado en `radial_efficiency ∈ [0.25, 1.0]` — `naranja` en `0.25`, `amarillo` en `0.625` (punto medio), `verde` en `1.0`; interpolación lineal por tramos (`clampf` fuera de rango).
+- `get_radial_effort(world_point) -> float`: esfuerzo lateral normalizado `[0, 1]` (`0` eje, `1` borde).
+- `is_point_in_beam(world_point, body_radius = 0.0) -> bool`: `lateral <= ancho/2 + radio_cuerpo`.
+- `get_suction_effectiveness_at(world_point, min_floor = 0.20, body_radius = 0.0) -> float`: `vertical · radial`.
+- `get_beam_trapezoid_vertices() -> PackedVector2Array`: calcula los `4` vértices del trapecio visual (orden `[top_left, top_right, bottom_right, bottom_left]`) a partir de la geometría vigente. Base superior centrada en `hatch_world_origin` con semiancho `top_width/2` orientada perpendicular a `beam_direction` (vector `right = (beam_direction.y, −beam_direction.x)`); base inferior centrada en `hatch_world_origin.lerp(beam_axis_ground_intersect, phase_progress)` con borde horizontal y semiancho `lerpf(top_width/2, effective_width/2, phase_progress)`. Retorna `PackedVector2Array()` vacío si `beam_length <= 0` o algún ancho `<= 0`.
 
 **Transiciones de estado**:
 ```text

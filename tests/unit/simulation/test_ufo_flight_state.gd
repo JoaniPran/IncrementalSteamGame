@@ -223,3 +223,67 @@ func test_mouse_smooth_deadzone_scales_direction_and_beam_activation_never_recen
 		1e-3,
 		"Beam ground contact must stay at current shadow X"
 	)
+
+
+func test_derive_tilt_target_proportional_and_clamped() -> void:
+	assert_almost_eq(UfoFlightState.derive_tilt_target(0.0), 0.0, 1e-6)
+	# 760 px/s * 0.00045 = 0.342 rad (below the 0.35 bound)
+	assert_almost_eq(UfoFlightState.derive_tilt_target(760.0), 0.342, 1e-6)
+	# Above the 0.35 rad bound clamps
+	assert_almost_eq(UfoFlightState.derive_tilt_target(1000.0), 0.35, 1e-6)
+	assert_almost_eq(UfoFlightState.derive_tilt_target(-1000.0), -0.35, 1e-6)
+
+
+func test_step_derives_tilt_angle_from_horizontal_velocity() -> void:
+	var bounds: SafeAirspaceBounds = _make_default_bounds()
+	var start_pos: Vector2 = Vector2(400.0, 400.0)
+	var flight: UfoFlightState = UfoFlightState.new(start_pos)
+	for _i: int in range(60):
+		flight.step(0.05, start_pos, Vector2(1.0, 0.0), bounds)
+	assert_gt(flight.tilt_angle_rad, 0.0, "Moving right must bank the hull positive")
+	assert_almost_eq(
+		flight.tilt_angle_rad,
+		UfoFlightState.derive_tilt_target(flight.velocity.x),
+		0.01,
+		"Tilt must converge to the velocity-derived target"
+	)
+
+	# Moving left banks negative
+	var left_flight: UfoFlightState = UfoFlightState.new(start_pos)
+	for _i: int in range(60):
+		left_flight.step(0.05, start_pos, Vector2(-1.0, 0.0), bounds)
+	assert_lt(left_flight.tilt_angle_rad, 0.0, "Moving left must bank the hull negative")
+
+
+func test_speed_multiplier_slows_keyboard_and_restores() -> void:
+	var bounds: SafeAirspaceBounds = _make_default_bounds()
+	var start_pos: Vector2 = Vector2(400.0, 400.0)
+
+	var full: UfoFlightState = UfoFlightState.new(start_pos)
+	for _i: int in range(60):
+		full.step(0.05, start_pos, Vector2(1.0, 0.0), bounds)
+
+	var braked: UfoFlightState = UfoFlightState.new(start_pos)
+	braked.speed_multiplier = 0.40
+	for _i: int in range(60):
+		braked.step(0.05, start_pos, Vector2(1.0, 0.0), bounds)
+
+	assert_almost_eq(braked.velocity.x, full.velocity.x * 0.40, 1.0)
+	assert_almost_eq(braked.speed_multiplier, 0.40, 1e-6)
+
+
+func test_speed_multiplier_slows_mouse_approach() -> void:
+	var bounds: SafeAirspaceBounds = _make_default_bounds()
+	var start_pos: Vector2 = Vector2(400.0, 200.0)
+	var target_pos: Vector2 = Vector2(1400.0, 200.0)
+
+	var full: UfoFlightState = UfoFlightState.new(start_pos)
+	full.step(0.05, target_pos, Vector2.ZERO, bounds)
+
+	var braked: UfoFlightState = UfoFlightState.new(start_pos)
+	braked.speed_multiplier = 0.40
+	braked.step(0.05, target_pos, Vector2.ZERO, bounds)
+
+	assert_lt(
+		braked.position.x, full.position.x, "Braking multiplier must slow cursor-follow approach"
+	)

@@ -42,12 +42,14 @@ Estado runtime de una entidad orgánica o inorgánica en el terreno, diseñado c
 | `visual_scale` | `Vector2` | `Vector2.ONE` | Escala visual actual (estiramiento en aire, `Vector2.ONE` en suelo). |
 | `active_voice_slot` | `int` | `-1` (`-1` or `0..2`) | Índice de cupo vocal activo en `AbductionPolyphonyTracker`. |
 
+> **Nota (Fix #4)**: `TerrainEntityState` **no** posee campo de tintado. El color de la presa es siempre `Color.WHITE`; todo el feedback de color reside en `TractorBeamState` (haz + anillo).
+
 **State Transitions (`CycleState`)**:
 - `GROUND_PATROL → ABDUCTING`: Entidad orgánica (`is_organic == true`), rayo activo (`is_suction_enabled()`), centro dentro del OBB del haz (`is_point_in_beam(position)`), y `weight_ratio <= max_weight_capacity`.
 - `GROUND_PATROL` (con `is_overloaded = true`): Entidad orgánica dentro del haz con `weight_ratio > max_weight_capacity`; permanece en `ground_y` vibrando sin despegar.
 - `ABDUCTING → PROCESSED`: Distancia a `hatch_world_origin` (incluyendo segmento del sub-paso) `<= hatch_capture_radius`. Marca `is_active = false`, detiene voz vocal, acredita `BigNumber` reward, incrementa `manual_streak`.
 - `ABDUCTING → FREE_FALL`: Rayo apagado/retrayéndose, antimateria `0`, integridad `0`, o entidad sale del volumen efectivo del haz. Detiene voz vocal de inmediato y reinicia `manual_streak = 0` (si fue apagado o liberado en tránsito).
-- `FREE_FALL → GROUND_PATROL`: `position.y >= ground_y`. Clampa `position.y = ground_y`, `velocity = Vector2.ZERO`, restablece `visual_rotation_rad = 0.0`, `visual_scale = Vector2.ONE`, `active_voice_slot = -1`, sin otorgar Biomasa.
+- `FREE_FALL → GROUND_PATROL`: `position.y >= ground_y`. Clampa `position.y = ground_y` (eje vertical exacto del carril), `velocity = Vector2.ZERO`, restablece `visual_rotation_rad = 0.0`, `visual_scale = Vector2.ONE`, `active_voice_slot = -1`, sin otorgar Biomasa. **Fix #4**: si el `position.x` de aterrizaje cae fuera de `[patrol_min_x, patrol_max_x]`, se **re-centran** los límites de patrulla alrededor de `position.x` (conservando el ancho), de modo que la caminata reanuda exactamente desde el punto de contacto sin salto horizontal ni vertical.
 - `PROCESSED → GROUND_PATROL`: Vía `reset(...)` para reutilización futura en pool.
 
 ### 1.3 `IncursionAbductionParams` (`RefCounted`)
@@ -63,6 +65,9 @@ Contrato parametrizado para futuras mejoras de Nave Nodriza con valores base fun
 | `gravity_accel` | `float` | `980.0` | Aceleración gravitacional en caída libre (`px/s²`). |
 | `hatch_capture_radius` | `float` | `28.0` | Radio de zona de captura en la compuerta inferior (`px`). |
 | `liftoff_vocal_threshold_px` | `float` | `10.0` | Altura mínima sobre `ground_y` para disparar vocalización (`px`). |
+| `abduction_speed_multiplier` | `float` | `0.40` | Multiplicador de velocidad de la nave durante abducción activa (`>= 0.0`, finite; `1.0` en reposo). |
+| `drag_response` | `float` | `20.0` | Tasa exponencial del amortiguamiento de velocidad de la presa hacia `target_vel` (`1/s`, `>= 0.0`). |
+| `lateral_speed_cap_factor` | `float` | `1.25` | Factor de tope de velocidad lateral/tangencial: `suction_power · factor` (`>= 0.0`). |
 
 ### 1.4 `AbductionPolyphonyTracker` (`RefCounted`)
 Controlador puro de polifonía vocal y ráfagas SFX de trituradora.
@@ -82,6 +87,9 @@ Orquestador de la simulación de abducción invocado por `IncursionSession.step_
 - **`AbductionLoopController`**:
   - Mantiene `entities: Array[TerrainEntityState]`, `params: IncursionAbductionParams`, `polyphony: AbductionPolyphonyTracker`, `manual_streak: int`.
   - Ejecuta sub-pasos acotados (`MAX_SUBSTEP_DT = 1.0 / 120.0`) para garantizar invariantes a `30 FPS`, `144 FPS` y ante *frame spikes*.
+  - Elevación con retención: `target_vel = (−beam_dir · lift_speed) + (lateral_offset · centering_stiffness)`, luego `velocity = velocity.lerp(target_vel, 1 − exp(−params.drag_response · sub_dt))` y tope de componente lateral a `params.suction_power · params.lateral_speed_cap_factor`.
+  - Color del haz (Fix #4): cada frame fija `beam_state.has_active_prey` y `beam_state.active_radial_efficiency = min(radial_efficiency)` entre las entidades en `ABDUCTING`; `beam_state.is_overloaded` se mantiene como antes. Las presas no se tiñen (`Color.WHITE`).
+  - Expone `has_active_abduction() -> bool` (`true` si existe al menos una entidad en `ABDUCTING`), usado por `IncursionSession` para fijar el frenado `speed_multiplier`.
   - Calcula recompensa exacta: `base_biomass.mul_scalar(size_multiplier).mul_scalar(metabolism_multiplier)` con saneamiento a `BigNumber.zero()` si hay entrada inválida.
 - **`AbductionFrameEvents`**:
   - `captured_events: Array[Dictionary]` (`entity_id`, `reward: BigNumber`, `reward_display: String`, `world_pos: Vector2`, `size_multiplier: float`, `is_large: bool`)

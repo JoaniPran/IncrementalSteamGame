@@ -96,3 +96,7 @@ tests/
 ## Complexity Tracking
 
 No Constitution violations or exceptions required.
+
+**Fix #2 (2026-12-13)**: gradiente radial de succión (cuadrático, piso `0.25`), retención con amortiguamiento exponencial + tope de velocidad lateral y frenado `×0.40` de la nave durante abducción activa. Sin cambios en `GameState` ni `schema_version`.
+
+**Fix #4 (2026-12-13)**: se elimina por completo el tintado de presas (`TerrainEntityState.abduction_tint` y `modulate` en UI) y el feedback de color pasa al **propio haz/anillo** (`TractorBeamState.suction_color`, campos `has_active_prey`/`active_radial_efficiency`); además, al aterrizar tras una caída/eyección, `AbductionLoopController` re-centra `[patrol_min_x, patrol_max_x]` alrededor del punto de contacto para reanudar la caminata exactamente desde el punto y eje vertical de aterrizaje, sin salto horizontal ni vertical.

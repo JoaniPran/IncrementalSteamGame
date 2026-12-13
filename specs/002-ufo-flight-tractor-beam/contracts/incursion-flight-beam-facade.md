@@ -20,7 +20,7 @@ func set_incursion_paused(paused: bool) -> void
 func set_ufo_tilt_angle(angle_rad: float) -> void        # US 2.1.2
 func set_incursion_framing_scale(scale: float) -> void   # US 3.2.4
 func set_tractor_beam_auto_fire(enabled: bool) -> void   # US 5.3.1
-func set_tractor_beam_params(effective_width: float, vertical_reach: float) -> void # US 6.1.1 / 6.1.2
+func set_tractor_beam_params(effective_width: float, vertical_reach: float, top_width: float = 44.0) -> void # US 6.1.1 / 6.1.2 (+ Fix #3)
 ```
 
 ### Reglas de bloqueo en `GameSession`
@@ -62,9 +62,32 @@ En cada `_process(delta: float)`:
 ## 4. Contrato de Detección de Entidades (`IncursionSession` / `TractorBeamState`)
 
 ```gdscript
-# Consulta pura para futuras US 3.1.1 / 3.2.2 (sin física de elevación en 002):
-func is_point_in_beam(world_point: Vector2) -> bool
-func get_suction_effectiveness_at(world_point: Vector2) -> float # [0.0, 1.0] usando effective_vertical_reach
+# Consulta pura (Fix #2: hitbox ampliada + acople de tilt + gradiente radial):
+func is_point_in_beam(world_point: Vector2, body_radius: float = 0.0) -> bool
+func get_suction_effectiveness_at(world_point: Vector2, min_floor: float = 0.20, body_radius: float = 0.0) -> float
+func get_radial_effort(world_point: Vector2) -> float
+func get_radial_effectiveness_at(world_point: Vector2) -> float
 func register_detected_entities(entity_ids: Array[StringName]) -> void
+static func coupled_beam_angle(tilt: float) -> float
+static func radial_efficiency(effort: float) -> float
+static func suction_color(efficiency: float) -> Color
 ```
+- `is_point_in_beam` engancha con `lateral <= effective_width/2 + body_radius` (tocar el cuerpo, no solo el centro).
+- `get_suction_effectiveness_at` retorna `vertical · radial` (`[0, 1]`), con caída radial cuadrática (piso `0.25` en el borde) multiplicando el alcance vertical efectivo.
 - Al pasar el rayo a `RETRACTING` u `OFF`, `captured_entity_ids` se vacía y retorna los IDs liberados para que `GameSession` emita `tractor_beam_entities_released(entity_ids)`.
+
+## 5. Contrato de Presentación del Rayo (Fix #2 + Fix #3: tilt, sombra vertical y trapecio)
+
+- `%TractorBeam` (polígono trapezoidal): el polígono se asigna directamente desde el helper puro `beam_state.get_beam_trapezoid_vertices()`. Base superior centrada en `hatch_world_origin` (perpendicular a `beam_direction`, semiancho `top_width/2`); base inferior centrada en `beam_axis_ground_intersect` (eje inclinado sobre `ground_y`, borde horizontal, semiancho `effective_width/2`). Durante despliegue/retracción, el helper interpola la base inferior según `phase_progress`.
+- `%TractorBeam.z_index`: debe permanecer **por detrás del casco** (`z_index < %UfoNode.z_index`), para que el nacimiento superior quede limpio bajo el platillo.
+- `%BeamGroundRing`: se centra en `beam_state.beam_axis_ground_intersect` (sigue el eje inclinado), sin rotar (borde horizontal sobre el suelo); su ancho visual sigue `effective_width`.
+- `%UfoGroundShadow`: permanece anclada al eje vertical en `beam_state.ground_contact_point` (`ufo.position.x, ground_y`), sin rotar con el tilt.
+- `_ufo_node.rotation = flight_state.tilt_angle_rad` (tilt del casco derivado del movimiento).
+
+### 5.1 Color del haz y anillo (Fix #4: gradiente en el haz, sin tintado de presas)
+
+- El color del `%TractorBeam` y de `%BeamGroundRing` se deriva **exclusivamente del estado del haz** (`TractorBeamState`), nunca del estado de las presas:
+  - **Sobrecarga** (`beam_state.is_overloaded == true`): `OVERLOAD_COLOR` rojo `Color(1.0, 0.25, 0.18)` con pulso.
+  - **Abduciendo presa(s)** (`beam_state.has_active_prey == true`): `TractorBeamState.suction_color(beam_state.active_radial_efficiency)` — gradiente continuo de 3 puntos (`naranja` `0.25` → `amarillo` `0.625` → `verde` `1.0`), usando la **mínima** eficiencia radial entre las presas en `ABDUCTING`.
+  - **Reposo** (sin presas ni sobrecarga): color base suave celeste/verde.
+- Las presas (`%GroundEntities`) **nunca** aplican `modulate`: su sprite permanece siempre en `Color.WHITE`.

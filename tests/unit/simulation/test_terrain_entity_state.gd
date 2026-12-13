@@ -85,6 +85,12 @@ func _get_ref(obj: Object, prop: StringName) -> RefCounted:
 	return null
 
 
+func _assert_no_abduction_tint(entity: TerrainEntityState) -> void:
+	assert_true(
+		entity.get("abduction_tint") == null, "TerrainEntityState must not expose abduction_tint"
+	)
+
+
 func test_entity_species_config_defaults_and_enum() -> void:
 	var script: GDScript = _load_script(_SPECIES_CONFIG_PATH)
 	assert_not_null(script, "EntitySpeciesConfig script must exist")
@@ -175,6 +181,9 @@ func test_incursion_abduction_params_defaults_and_sanitization() -> void:
 	assert_almost_eq(params.gravity_accel, 980.0, 1e-6)
 	assert_almost_eq(params.hatch_capture_radius, 28.0, 1e-6)
 	assert_almost_eq(params.liftoff_vocal_threshold_px, 10.0, 1e-6)
+	assert_almost_eq(params.abduction_speed_multiplier, 0.40, 1e-6)
+	assert_almost_eq(params.drag_response, 20.0, 1e-6)
+	assert_almost_eq(params.lateral_speed_cap_factor, 1.25, 1e-6)
 
 	params.suction_power = -50.0
 	params.min_suction_effectiveness = 1.5
@@ -184,6 +193,9 @@ func test_incursion_abduction_params_defaults_and_sanitization() -> void:
 	params.gravity_accel = -10.0
 	params.hatch_capture_radius = -5.0
 	params.liftoff_vocal_threshold_px = -2.0
+	params.abduction_speed_multiplier = -1.0
+	params.drag_response = NAN
+	params.lateral_speed_cap_factor = -2.0
 	params.sanitize()
 
 	assert_almost_eq(params.suction_power, 0.0, 1e-6)
@@ -194,6 +206,9 @@ func test_incursion_abduction_params_defaults_and_sanitization() -> void:
 	assert_almost_eq(params.gravity_accel, 0.0, 1e-6)
 	assert_almost_eq(params.hatch_capture_radius, 0.0, 1e-6)
 	assert_almost_eq(params.liftoff_vocal_threshold_px, 0.0, 1e-6)
+	assert_almost_eq(params.abduction_speed_multiplier, 0.0, 1e-6)
+	assert_almost_eq(params.drag_response, 0.0, 1e-6)
+	assert_almost_eq(params.lateral_speed_cap_factor, 0.0, 1e-6)
 
 
 func test_abduction_frame_events_defaults_and_clear() -> void:
@@ -267,6 +282,7 @@ func test_terrain_entity_state_defaults_cycle_enum_ground_clamp_and_reset() -> v
 	assert_almost_eq(entity.visual_rotation_rad, 0.0, 1e-6)
 	assert_eq(entity.visual_scale, Vector2.ONE)
 	assert_eq(entity.active_voice_slot, -1)
+	_assert_no_abduction_tint(entity)
 
 	# Simulate PROCESSED entity with dirty runtime fields and reset() for pool reuse
 	var new_config: EntitySpeciesConfig = EntitySpeciesConfig.new()
@@ -297,3 +313,4 @@ func test_terrain_entity_state_defaults_cycle_enum_ground_clamp_and_reset() -> v
 	assert_almost_eq(entity.visual_rotation_rad, 0.0, 1e-6)
 	assert_eq(entity.visual_scale, Vector2.ONE)
 	assert_eq(entity.active_voice_slot, -1)
+	_assert_no_abduction_tint(entity)

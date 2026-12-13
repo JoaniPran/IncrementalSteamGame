@@ -511,12 +511,18 @@ func test_us1_tractor_beam_facade_commands_signals_and_pause_contract() -> void:
 	assert_not_null(incursion)
 
 	watch_signals(session)
-	session.set_tractor_beam_params(180.0, 540.0)
+	session.set_tractor_beam_params(180.0, 540.0, 55.0)
 	var beam: TractorBeamState = incursion.beam_state
 	assert_not_null(beam)
 	if beam != null:
 		assert_almost_eq(beam.effective_width, 180.0, 1e-6)
 		assert_almost_eq(beam.effective_vertical_reach, 540.0, 1e-6)
+		assert_almost_eq(beam.top_width, 55.0, 1e-6)
+		# Invalid 3rd param (NaN/INF/<=0) is rejected and keeps the previous value.
+		session.set_tractor_beam_params(NAN, INF, -1.0)
+		assert_almost_eq(beam.effective_width, 180.0, 1e-6)
+		assert_almost_eq(beam.effective_vertical_reach, 540.0, 1e-6)
+		assert_almost_eq(beam.top_width, 55.0, 1e-6)
 
 	# Clear fresh press then activate tractor beam
 	session.step_incursion_controls(0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, false)

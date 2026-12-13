@@ -140,6 +140,59 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ---
 
+## Phase 8: Fix #2 — Hitbox Ampliada, Tilt del Rayo, Frenado y Gradiente Radial (rama `fix/tractor-beam-hitbox-and-drag`)
+
+**Purpose**: Ampliar la hitbox del rayo (ancho por defecto `180 px` + captura por cuerpo), derivar el tilt del casco del desplazamiento horizontal y acoplar suavemente el rayo a él (`×0.5`, tope `±0.18 rad`, sombra/anillo verticales), frenar la nave `×0.40` durante abducción activa y aplicar un gradiente radial de fuerza de succión (cuadrático, piso `0.25`). Se implementa sobre la rama activa `fix/tractor-beam-hitbox-and-drag` con TDD estricto (Red → Green).
+
+### Tests for Fix #2 (TDD — Red First) ⚠️
+
+- [ ] T077 [FIX2] Extender `tests/unit/simulation/test_tractor_beam_state.gd` (junto a su `.uid`) cubriendo: `effective_width` por defecto `180`, `is_point_in_beam` con `body_radius` (enganche por cuerpo, no solo centro), `coupled_beam_angle` (acople `0.5`, tope `±0.18`), geometría tilt (`beam_direction`/`hatch_world_origin` rotados, `ground_contact_point` vertical, `beam_axis_ground_intersect` en el eje inclinado), `radial_efficiency` (cuadrática, piso `0.25`), `get_radial_effort`, `get_radial_effectiveness_at` y `suction_color` (gradiente 3 puntos naranja→amarillo→verde sobre eficiencia radial)
+- [ ] T078 [P] [FIX2] Extender `tests/unit/simulation/test_ufo_flight_state.gd` cubriendo `derive_tilt_target` (`±0.35 rad`, proporcional a `velocity.x`), suavizado de `tilt_angle_rad` en `step()`, y frenado `speed_multiplier` (`0.40` reduce velocidad en ambos modos, `1.0` la restaura)
+- [ ] T079 [P] [FIX2] Extender `tests/unit/simulation/test_terrain_entity_state.gd` cubriendo los nuevos parámetros `abduction_speed_multiplier`/`drag_response`/`lateral_speed_cap_factor` (defaults + sanitize) (sin campo `abduction_tint`: las presas no se tiñen)
+
+### Implementation for Fix #2 (TDD — Green & Refactor)
+
+- [ ] T080 [FIX2] Actualizar `src/core/simulation/tractor_beam_state.gd` aplicando hitbox ampliada, acople de tilt (`beam_tilt_angle_rad`, `beam_axis_ground_intersect`) y gradiente radial + color (`coupled_beam_angle`, `radial_efficiency`, `suction_color`, `get_radial_effort`, `get_radial_effectiveness_at`) (depende de T077)
+- [ ] T081 [FIX2] Actualizar `src/core/simulation/ufo_flight_state.gd` derivando `tilt_angle_rad` del `velocity.x` (`derive_tilt_target`) y aplicando `speed_multiplier` al mouse/teclado (depende de T078)
+- [ ] T082 [FIX2] Actualizar `src/core/simulation/incursion_abduction_params.gd` (`abduction_speed_multiplier = 0.40`, `drag_response = 20.0`, `lateral_speed_cap_factor = 1.25` + sanitize), `src/core/simulation/abduction_loop_controller.gd` (damping exponencial + tope lateral) y `src/core/simulation/incursion_session.gd` (fijar `speed_multiplier` según `has_active_abduction()`), copiando los nuevos campos en `MothershipUpgradeEffects.resolve_params` (depende de T079)
+- [ ] T083 [FIX2] Actualizar `src/ui/incursion/incursion_zone_1.gd`: usar `beam_axis_ground_intersect` para el polígono del haz, mantener `ground_contact_point` vertical para sombra/anillo y **colorear el haz/anillo desde `beam_state`** (gradiente + sobrecarga + reposo), sin aplicar `modulate` a las presas (depende de T080, T081, T082)
+- [ ] T084 [FIX2] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), auditar el emparejado de `.uid`
+
+---
+
+## Phase 9: Fix #3 — Haz Visual Trapezoidal (Cono Truncado)
+
+**Purpose**: Cambiar la forma del nodo visual `%TractorBeam` de rectángulo a **trapecio (cono/pirámide truncada)** para que la base superior no sobresalga por los costados del casco inferior de la nave (regla formal **FR-018**). Se añade un helper puro `TractorBeamState.get_beam_trapezoid_vertices()` (base superior `top_width = 44.0` centrada en `hatch_world_origin` perpendicular a `beam_direction`, base inferior `bottom_width = effective_width` centrada en `beam_axis_ground_intersect` con borde horizontal), se centra el anillo en `beam_axis_ground_intersect` (solo la sombra permanece vertical) y la hitbox física rectangular uniforme permanece sin cambios. Se implementa sobre la rama activa `fix/tractor-beam-hitbox-and-drag` con TDD estricto.
+
+### Tests for Fix #3 (TDD — Red First) ⚠️
+
+- [ ] T085 [FIX3] Extender `tests/unit/simulation/test_tractor_beam_state.gd` (junto a su `.uid`) cubriendo: `top_width` por defecto `44.0` con `top_width < effective_width`; `get_beam_trapezoid_vertices()` con `4` vértices, base superior centrada en `hatch_world_origin` (perpendicular a `beam_direction`, semiancho `top_width/2`), base inferior centrada en `beam_axis_ground_intersect` (borde horizontal, semiancho `effective_width/2`); alineación de ambas bases bajo `beam_angle = 0` y `beam_angle ≠ 0` (eje inclinado, anillo en `beam_axis_ground_intersect` ≠ `ground_contact_point`); interpolación del despliegue según `phase_progress`; y `PackedVector2Array` vacío cuando `beam_length <= 0` o anchos inválidos.
+- [ ] T086 [P] [FIX3] Extender `tests/unit/services/test_game_session_contract.gd` cubriendo `set_tractor_beam_params(effective_width, vertical_reach, top_width)` (el 3er parámetro sanitiza `NaN`/`INF`/`<= 0` y persiste `top_width`).
+
+### Implementation for Fix #3 (TDD — Green & Refactor)
+
+- [ ] T087 [FIX3] Actualizar `src/core/simulation/tractor_beam_state.gd`: añadir `DEFAULT_TOP_WIDTH = 44.0`, campo `top_width` y el método puro `get_beam_trapezoid_vertices()` (depende de T085)
+- [ ] T088 [FIX3] Actualizar `src/services/game_session.gd` (`set_tractor_beam_params` con parámetro `top_width`) y `src/ui/incursion/incursion_zone_1.gd` (asignar `%TractorBeam.polygon = beam.get_beam_trapezoid_vertices()`, centrar `%BeamGroundRing` en `beam_axis_ground_intersect`, mantener `%UfoGroundShadow` en `ground_contact_point` y el `z_index` del haz por detrás del casco) (depende de T086, T087)
+- [ ] T089 [FIX3] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), `gdlint`/`gdformat --check` y auditar el emparejado de `.uid`
+
+---
+
+## Phase 10: Fix #4 — Eliminar tintado de presas y pasar el gradiente al haz (rama `fix/tractor-beam-hitbox-and-drag`)
+
+**Purpose**: Eliminar **por completo** el tintado de entidades (campo `TerrainEntityState.abduction_tint`, `TractorBeamState.suction_tint_color`, constantes `SUCTION_TINT_*`/`OVERLOAD_TINT_COLOR`, y `modulate` sobre las presas en `incursion_zone_1.gd`) y trasladar todo el feedback de color al **propio haz y anillo** del rayo tractor mediante un gradiente continuo de 3 puntos claveado en la eficiencia radial (`naranja Color(1.0,0.45,0.10)` en `0.25` → `amarillo Color(1.0,0.90,0.15)` en `0.625` → `verde Color(0.20,0.95,0.55)` en `1.0`), con `rojo Color(1.0,0.25,0.18)` en sobrecarga y color base suave en reposo. Las presas permanecen **siempre** en `Color.WHITE`. Se implementa con TDD estricto (Red → Green) sobre la rama activa.
+
+### Tests for Fix #4 (TDD — Red First) ⚠️
+
+- [ ] T090 [FIX4] Reemplazar `test_suction_tint_color_lerps_celeste_to_orange` en `tests/unit/simulation/test_tractor_beam_state.gd` por tests de `suction_color(efficiency)` (3 puntos: naranja en `0.25`, amarillo en `0.625`, verde en `1.0`, con clamp fuera de `[0.25, 1.0]`) y por tests de los nuevos campos `has_active_prey` / `active_radial_efficiency`.
+
+### Implementation for Fix #4 (TDD — Green & Refactor)
+
+- [ ] T091 [FIX4] Actualizar `src/core/simulation/tractor_beam_state.gd`: reemplazar `suction_tint_color`/constantes de tinte por `suction_color` + `SUCTION_COLOR_ORANGE`/`SUCTION_COLOR_YELLOW`/`SUCTION_COLOR_GREEN`/`OVERLOAD_COLOR`, y añadir `has_active_prey` + `active_radial_efficiency` (depende de T090)
+- [ ] T092 [FIX4] Actualizar `src/ui/incursion/incursion_zone_1.gd`: colorear `%TractorBeam`/`%BeamGroundRing` desde `beam_state` (sobrecarga → gradiente → reposo) y eliminar `visual.modulate = entity.abduction_tint` (depende de T091)
+- [ ] T093 [FIX4] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), auditar el emparejado de `.uid`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -151,6 +204,8 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 - **Phase 5 (Polish)** → depende de Phase 3 y Phase 4 completas.
 - **Phase 6 (Fix Sprint 1)** → depende de Phase 4 (`[US2]`); corrige el seguimiento horizontal de cámara de `incursion_zone_1.gd` sin alterar `[US1]`.
 - **Phase 7 (Fix Sprint 1, Parte 2)** → depende de Phase 6; extiende el vuelo horizontal a ilimitado (`horizontal_bounded = false`, `world_bounded = false`) y aplica tiling infinito de las capas visuales.
+- **Phase 8 (Fix #2)** → depende de Phase 4 y de SPEC-003 (`abduction_loop_controller.gd`); amplía hitbox, acopla el rayo al tilt, frena durante abducción y aplica gradiente radial de fuerza/color.
+- **Phase 9 (Fix #3)** → depende de Phase 8; cambia la forma visual del haz a trapecio (`get_beam_trapezoid_vertices`, `top_width`), centra el anillo en `beam_axis_ground_intersect` y mantiene la hitbox rectangular uniforme.
 
 ### Parallel Opportunities
 

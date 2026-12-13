@@ -129,6 +129,42 @@
 
 ---
 
+## Phase 7: Fix #2 — Gradiente Radial de Succión, Retención y Frenado (rama `fix/tractor-beam-hitbox-and-drag`)
+
+**Purpose**: Aplicar un gradiente radial de fuerza de succión (cuadrático, piso `0.25`), amortiguar la velocidad lateral de la presa para evitar el efecto honda/catapulta (damping exponencial + tope lateral) y el frenado de la nave durante abducción activa (`×0.40`). *(El tintado por esfuerzo de la presa, originalmente previsto aquí, queda eliminado y sustituido por el gradiente de color del haz en Fix #4.)* Se implementa sobre la rama activa `fix/tractor-beam-hitbox-and-drag` con TDD estricto.
+
+### Tests for Fix #2 (TDD — Red First) ⚠️
+
+- [ ] T099 [FIX2] Extender `tests/unit/simulation/test_abduction_loop_controller.gd` (junto a su `.uid`) cubriendo: mayor fuerza de succión cerca del eje central que en los bordes (gradiente radial), retención sin catapulta al mover la nave (velocidad lateral acotada a `suction_power · 1.25` y damping) y `has_active_abduction()`
+- [ ] T100 [P] [FIX2] Extender `tests/unit/simulation/test_terrain_entity_state.gd` cubriendo los nuevos parámetros `abduction_speed_multiplier`/`drag_response`/`lateral_speed_cap_factor` (defaults + sanitize)
+
+### Implementation for Fix #2 (TDD — Green & Refactor)
+
+- [ ] T101 [FIX2] Actualizar `src/core/simulation/incursion_abduction_params.gd` (`abduction_speed_multiplier`, `drag_response`, `lateral_speed_cap_factor` + sanitize) y `src/core/simulation/abduction_loop_controller.gd` (damping exponencial, tope lateral y `has_active_abduction()`) (depende de T099, T100)
+- [ ] T102 [FIX2] Actualizar `src/core/simulation/incursion_session.gd` (fijar `flight_state.speed_multiplier = params.abduction_speed_multiplier` si `has_active_abduction()`, `1.0` en caso contrario) y `src/core/economy/mothership_upgrade_effects.gd` (copiar los nuevos campos en `resolve_params`) (depende de T101)
+- [ ] T103 [FIX2] Actualizar `src/ui/incursion/incursion_zone_1.gd` para colorear `%TractorBeam`/`%BeamGroundRing` desde `beam_state` (sobrecarga → gradiente → reposo), sin aplicar `modulate` a las presas (depende de T101)
+- [ ] T104 [FIX2] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), auditar el emparejado de `.uid`
+
+---
+
+## Phase 8: Fix #4 — Eliminar tintado de presas, gradiente en el haz y aterrizaje exacto (rama `fix/tractor-beam-hitbox-and-drag`)
+
+**Purpose**: Eliminar **por completo** el tintado de entidades (campo `TerrainEntityState.abduction_tint` y los `entity.abduction_tint = ...` del controlador), trasladar el color al haz (`beam_state.has_active_prey` / `beam_state.active_radial_efficiency` alimentando `TractorBeamState.suction_color`) y, al aterrizar tras una caída/eyección, **re-centrar** `[patrol_min_x, patrol_max_x]` alrededor del punto de contacto para reanudar la caminata exactamente desde el punto y eje vertical de aterrizaje (sin salto horizontal ni vertical). TDD estricto sobre la rama activa.
+
+### Tests for Fix #4 (TDD — Red First) ⚠️
+
+- [ ] T105 [FIX4] Reemplazar `test_us3_abduction_tint_celeste_center_orange_edge_and_overload_red` en `tests/unit/simulation/test_abduction_loop_controller.gd` por tests que afirmen: (a) las presas **no** poseen tintado (sin campo `abduction_tint`; sprite siempre `Color.WHITE`) en borde/centro/sobrecarga; (b) `beam_state.has_active_prey` y `beam_state.active_radial_efficiency` reflejan la **mínima** eficiencia radial entre presas en `ABDUCTING`.
+- [ ] T106 [FIX4] Añadir un test GUT en `tests/unit/simulation/test_abduction_loop_controller.gd` que simule una entidad levantada, eyectada lateralmente y cayendo hasta tocar el suelo, verificando que al pasar a `GROUND_PATROL` su `position` (x, y) y `ground_y` coinciden exactamente con el punto de aterrizaje (sin offset residual) y que `[patrol_min_x, patrol_max_x]` se re-centran alrededor del `x` de aterrizaje cuando este cae fuera del rango original.
+- [ ] T107 [FIX4] Quitar las aserciones de `abduction_tint` en `tests/unit/simulation/test_terrain_entity_state.gd` (el campo ya no existe).
+
+### Implementation for Fix #4 (TDD — Green & Refactor)
+
+- [ ] T108 [FIX4] Eliminar `abduction_tint` de `src/core/simulation/terrain_entity_state.gd` y los `entity.abduction_tint = ...` de `src/core/simulation/abduction_loop_controller.gd`; en `step()` fijar `beam_state.has_active_prey` y `beam_state.active_radial_efficiency` (mínima eficiencia entre `ABDUCTING`) (depende de T105, T107)
+- [ ] T109 [FIX4] En `_step_free_fall` (transición `FREE_FALL → GROUND_PATROL`) re-centrar `[patrol_min_x, patrol_max_x]` alrededor de `position.x` cuando el aterrizaje cae fuera del rango (conservando el ancho), garantizando `position.y == ground_y` exacto (depende de T106)
+- [ ] T110 [FIX4] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), auditar el emparejado de `.uid`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -12,6 +12,9 @@ var centering_stiffness: float = 8.0
 var gravity_accel: float = 980.0
 var hatch_capture_radius: float = 28.0
 var liftoff_vocal_threshold_px: float = 10.0
+var abduction_speed_multiplier: float = 0.40
+var drag_response: float = 20.0
+var lateral_speed_cap_factor: float = 1.25
 
 
 func sanitize() -> void:
@@ -23,6 +26,9 @@ func sanitize() -> void:
 	gravity_accel = _sanitize_non_negative(gravity_accel)
 	hatch_capture_radius = _sanitize_non_negative(hatch_capture_radius)
 	liftoff_vocal_threshold_px = _sanitize_non_negative(liftoff_vocal_threshold_px)
+	abduction_speed_multiplier = _sanitize_non_negative(abduction_speed_multiplier)
+	drag_response = _sanitize_non_negative(drag_response)
+	lateral_speed_cap_factor = _sanitize_non_negative(lateral_speed_cap_factor)
 
 
 static func _sanitize_non_negative(value: float) -> float:

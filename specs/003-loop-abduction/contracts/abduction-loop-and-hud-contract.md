@@ -51,6 +51,12 @@ signal tractor_beam_overload_changed(is_overloaded: bool)
   - Inside beam OBB, returns `clampf(1.0 - (along / effective_vertical_reach), clampf(min_floor, 0.0, 1.0), 1.0)`.
 - `TractorBeamState.is_overloaded: bool`
   - Updated each frame by `AbductionLoopController`; `true` iff at least one organic entity inside the beam has `weight_ratio > params.max_weight_capacity`.
+- `IncursionAbductionParams` (Fix #2): añade `abduction_speed_multiplier` (`0.40`), `drag_response` (`20.0`) y `lateral_speed_cap_factor` (`1.25`), todos saneados a no-negativo.
+- `AbductionLoopController.has_active_abduction() -> bool`: `true` si existe al menos una entidad en `ABDUCTING`; `IncursionSession.step_frame` lo usa para fijar `flight_state.speed_multiplier`.
+- `TractorBeamState.has_active_prey: bool` (Fix #4): `true` si existe al menos una entidad en `ABDUCTING`; lo fija `AbductionLoopController` cada frame.
+- `TractorBeamState.active_radial_efficiency: float` (Fix #4): eficiencia radial **mínima** entre las entidades en `ABDUCTING` (`[0.25, 1.0]`); `1.0` cuando no hay presas.
+- `TractorBeamState.suction_color(efficiency: float) -> Color` (Fix #4): gradiente continuo de 3 puntos (`naranja` `0.25` → `amarillo` `0.625` → `verde` `1.0`).
+- `TerrainEntityState` **no** posee campo de tintado (Fix #4): las presas permanecen siempre en `Color.WHITE`.
 - `IncursionSession`:
   - Owns `abduction_controller: AbductionLoopController`.
   - `step_frame(...)` continues returning `Array[StringName]` (released entity IDs) for full backward compatibility with `SPEC-002` tests, and stores the latest `AbductionFrameEvents` in `last_abduction_events` (plus `get_last_abduction_events() -> AbductionFrameEvents`).
@@ -72,8 +78,8 @@ Modular sub-scene instantiated inside `IncursionZone1.tscn` under `HudLayer`.
 ### 3.2 `IncursionZone1.tscn` (`incursion_zone_1.gd`)
 Presentation & input layer only (zero simulation math):
 - `%UfoNode`: applies micro-impulse scale/shake (`duration < 0.12 s`, amplified when `size_multiplier >= 2.0`).
-- `%TractorBeam` & `%BeamGroundRing`: switches to overload tint/pulse when `beam_state.is_overloaded == true`.
-- `%GroundEntities`: synchronizes entity visuals from `GameSession.get_incursion_entities()`, applying `-15°..+15°` pendulum oscillation + vertical stretch in `ABDUCTING`, resistance vibration when `is_overloaded`, and resetting `scale = Vector2.ONE` / `rotation = 0.0` on `GROUND_PATROL`.
+- `%TractorBeam` & `%BeamGroundRing`: coloreados exclusivamente desde `beam_state` — `OVERLOAD_COLOR` rojo con pulso cuando `beam_state.is_overloaded == true`; `suction_color(beam_state.active_radial_efficiency)` (gradiente `naranja→amarillo→verde`) cuando `beam_state.has_active_prey == true`; color base suave en reposo.
+- `%GroundEntities`: synchronizes entity visuals from `GameSession.get_incursion_entities()`, applying `-15°..+15°` pendulum oscillation + vertical stretch in `ABDUCTING`, resistance vibration when `is_overloaded`, resetting `scale = Vector2.ONE` / `rotation = 0.0` on `GROUND_PATROL`, and **never** applying `modulate` (sprites always `Color.WHITE`).
 - `%FloatingPopupLayer`: spawns ascending `+<reward_display>` labels at capture `world_pos`.
 - `%HatchParticles`: emits downward burst from hatch; color is cartoon red when `gore_enabled == true`, `#39FF14` when `gore_enabled == false`.
 - `%AudioPool`: dedicated `AudioStreamPlayer` nodes on bus `SFX` (`3` panic voice players indexed by `slot_index` with `pitch_scale` `0.9–1.15`, plus `3` blender layer players with `pitch_scale` `0.92–1.12`).
