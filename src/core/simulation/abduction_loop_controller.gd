@@ -30,6 +30,17 @@ func register_entity(entity: TerrainEntityState) -> void:
 		entities.append(entity)
 
 
+func has_active_abduction() -> bool:
+	for entity: TerrainEntityState in entities:
+		if (
+			entity != null
+			and entity.is_active
+			and entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+		):
+			return true
+	return false
+
+
 func stop_all_vocals() -> AbductionFrameEvents:
 	_pending_unpause_release = true
 	var events: AbductionFrameEvents = AbductionFrameEvents.new()
@@ -90,9 +101,10 @@ func _step_substep(
 			_step_ground_patrol(entity, sub_dt)
 			continue
 
+		var body_radius: float = _body_radius(entity.config)
 		var suction_eff: float = (
 			beam_state.get_suction_effectiveness_at(
-				entity.position, params.min_suction_effectiveness
+				entity.position, params.min_suction_effectiveness, body_radius
 			)
 			if beam_enabled
 			else 0.0
@@ -111,6 +123,7 @@ func _step_substep(
 				entity.overload_shake_phase += sub_dt * OVERLOAD_SHAKE_SPEED_RAD
 				entity.velocity = Vector2.ZERO
 				entity.position.y = entity.ground_y
+				entity.abduction_tint = TractorBeamState.OVERLOAD_TINT_COLOR
 				any_overloaded = true
 				continue
 			entity.is_overloaded = false
@@ -156,7 +169,24 @@ func _step_substep(
 			var target_vel: Vector2 = (
 				(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
 			)
-			entity.velocity = target_vel
+
+			# Retention: smooth velocity toward target (exponential damping -> no slingshot).
+			var damp_factor: float = 1.0 - exp(-params.drag_response * sub_dt)
+			entity.velocity = entity.velocity.lerp(target_vel, damp_factor)
+
+			# Cap the lateral/tangential speed so turning the ship never flings prey out.
+			var perp_dir: Vector2 = Vector2(-beam_dir.y, beam_dir.x)
+			var lateral_cap: float = params.suction_power * params.lateral_speed_cap_factor
+			var axial_speed: float = entity.velocity.dot(beam_dir)
+			var lateral_speed: float = entity.velocity.dot(perp_dir)
+			var clamped_lateral: float = clampf(lateral_speed, -lateral_cap, lateral_cap)
+			entity.velocity = (beam_dir * axial_speed) + (perp_dir * clamped_lateral)
+
+			# Cosmetic effort tint: celeste at the axis, orange near the edge.
+			entity.abduction_tint = TractorBeamState.suction_tint_color(
+				beam_state.get_radial_effort(entity.position)
+			)
+
 			var next_pos: Vector2 = entity.position + (entity.velocity * sub_dt)
 			if next_pos.y > entity.ground_y:
 				next_pos.y = entity.ground_y
@@ -203,11 +233,13 @@ func _step_ground_patrol(entity: TerrainEntityState, sub_dt: float) -> void:
 	entity.position.y = entity.ground_y
 	entity.visual_rotation_rad = 0.0
 	entity.visual_scale = Vector2.ONE
+	entity.abduction_tint = Color.WHITE
 
 
 func _step_free_fall(entity: TerrainEntityState, sub_dt: float) -> void:
 	entity.velocity.y += params.gravity_accel * sub_dt
 	entity.position += entity.velocity * sub_dt
+	entity.abduction_tint = Color.WHITE
 	if entity.position.y >= entity.ground_y:
 		entity.position.y = entity.ground_y
 		entity.velocity = Vector2.ZERO
@@ -317,3 +349,9 @@ static func _sanitize_non_negative(value: float) -> float:
 	if is_nan(value) or is_inf(value) or value < 0.0:
 		return 0.0
 	return value
+
+
+static func _body_radius(config: EntitySpeciesConfig) -> float:
+	if config == null:
+		return 0.0
+	return maxf(config.visual_size.x, config.visual_size.y) * 0.5

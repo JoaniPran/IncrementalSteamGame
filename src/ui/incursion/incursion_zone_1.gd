@@ -511,9 +511,10 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 	_tractor_beam.visible = show_beam
 	if show_beam:
 		var world_origin: Vector2 = beam.hatch_world_origin
-		var world_end: Vector2 = beam.ground_contact_point
+		var world_end: Vector2 = beam.beam_axis_ground_intersect
 		var half_width: float = maxf(beam.effective_width, 0.0) * 0.5
-		var perp: Vector2 = Vector2(half_width, 0.0)
+		var perp_axis: Vector2 = Vector2(-beam.beam_direction.y, beam.beam_direction.x)
+		var perp: Vector2 = perp_axis * half_width
 		var current_end: Vector2 = world_origin.lerp(world_end, progress)
 		_tractor_beam.polygon = PackedVector2Array(
 			[
@@ -564,6 +565,7 @@ func _sync_ground_entities() -> void:
 			visual.rotation = entity.visual_rotation_rad
 			visual.scale = entity.visual_scale
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+			visual.modulate = entity.abduction_tint
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
 

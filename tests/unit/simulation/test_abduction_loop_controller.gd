@@ -550,3 +550,118 @@ func test_us4_inorganic_entities_yield_no_biomass_and_leave_scrap_untouched() ->
 	assert_ne(entity.cycle_state, TerrainEntityState.CycleState.PROCESSED)
 	assert_true(entity.is_active, "Inorganic entities must remain untouched by metabolism")
 	assert_eq(controller.manual_streak, 0, "Inorganic captures must not advance the streak")
+
+
+func test_us3_has_active_abduction_flag_reflects_abducting_entities() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	assert_false(controller.has_active_abduction(), "No prey -> no active abduction")
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_flag", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"ant_flag_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_true(controller.has_active_abduction(), "Abducting prey must set the flag")
+
+
+func test_us3_radial_force_center_lifts_faster_than_edge() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var params: IncursionAbductionParams = IncursionAbductionParams.new()
+	params.centering_stiffness = 0.0
+	controller.set_params(params)
+
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var center_cfg: EntitySpeciesConfig = _make_organic_config(&"ant_center", 5.0, 1.0, 0.25)
+	var center: TerrainEntityState = TerrainEntityState.new()
+	center.reset(&"ant_center_01", center_cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(center)
+
+	var edge_cfg: EntitySpeciesConfig = _make_organic_config(&"ant_edge", 5.0, 1.0, 0.25)
+	var edge: TerrainEntityState = TerrainEntityState.new()
+	edge.reset(&"ant_edge_01", edge_cfg, Vector2(960.0 + 89.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(edge)
+
+	for _i: int in range(20):
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(center.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(edge.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(
+		center.position.y,
+		edge.position.y,
+		"Center-axis prey must lift faster than edge prey (radial force gradient)"
+	)
+
+
+func test_us3_retention_damps_lateral_velocity_when_ship_moves() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_drag", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"ant_drag_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(ent)
+
+	# Ship moves right each frame; prey must be dragged toward the axis without catapulting
+	var max_lateral_speed: float = 0.0
+	for _i: int in range(60):
+		ufo_pos = Vector2(ufo_pos.x + 30.0, ufo_pos.y)
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		var perp: Vector2 = Vector2(-beam.beam_direction.y, beam.beam_direction.x)
+		var lateral_speed: float = absf(ent.velocity.dot(perp))
+		max_lateral_speed = maxf(max_lateral_speed, lateral_speed)
+
+	assert_lte(
+		max_lateral_speed,
+		controller.params.suction_power * controller.params.lateral_speed_cap_factor + 1e-3,
+		"Lateral/tangential prey speed must stay capped (no slingshot)"
+	)
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_us3_abduction_tint_celeste_center_orange_edge_and_overload_red() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_tint", 5.0, 1.0, 0.25)
+	var center: TerrainEntityState = TerrainEntityState.new()
+	center.reset(&"ant_tint_center", cfg, Vector2(960.0, 400.0), 820.0, 800.0, 1100.0, 1.0)
+	center.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(center)
+
+	var edge: TerrainEntityState = TerrainEntityState.new()
+	edge.reset(&"ant_tint_edge", cfg, Vector2(960.0 + 89.0, 400.0), 820.0, 800.0, 1100.0, 1.0)
+	edge.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(edge)
+
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	# Center prey -> celeste tint; edge prey -> orange tint
+	assert_almost_eq(center.abduction_tint.g, 0.85, 0.05)
+	assert_gt(edge.abduction_tint.r, center.abduction_tint.r)
+	assert_gt(center.abduction_tint.b, edge.abduction_tint.b)
+
+	# Overloaded prey (global) -> red tint overrides the gradient
+	var heavy_cfg: EntitySpeciesConfig = _make_organic_config(&"heavy_tint", 50.0, 2.5, 1.25)
+	var heavy: TerrainEntityState = TerrainEntityState.new()
+	heavy.reset(&"heavy_tint_01", heavy_cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	var heavy_controller: AbductionLoopController = _create_controller()
+	heavy_controller.register_entity(heavy)
+	heavy_controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_true(heavy.is_overloaded)
+	assert_almost_eq(heavy.abduction_tint.r, 1.0, 1e-4)
+	assert_almost_eq(heavy.abduction_tint.g, 0.25, 1e-4)
+	assert_almost_eq(heavy.abduction_tint.b, 0.18, 1e-4)

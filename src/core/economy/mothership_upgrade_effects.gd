@@ -35,5 +35,8 @@ static func resolve_params(
 	resolved.gravity_accel = base.gravity_accel
 	resolved.hatch_capture_radius = base.hatch_capture_radius
 	resolved.liftoff_vocal_threshold_px = base.liftoff_vocal_threshold_px
+	resolved.abduction_speed_multiplier = base.abduction_speed_multiplier
+	resolved.drag_response = base.drag_response
+	resolved.lateral_speed_cap_factor = base.lateral_speed_cap_factor
 	resolved.sanitize()
 	return resolved
