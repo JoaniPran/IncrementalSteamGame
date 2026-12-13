@@ -87,7 +87,9 @@ func test_horizontal_unbounded_passes_x_through_and_clamps_y() -> void:
 	assert_false(bounds.horizontal_bounded)
 
 	var far_right: Vector2 = bounds.clamp_position(Vector2(50000.0, 300.0))
-	assert_almost_eq(far_right.x, 50000.0, 1e-6, "x must pass through when horizontal_bounded = false")
+	assert_almost_eq(
+		far_right.x, 50000.0, 1e-6, "x must pass through when horizontal_bounded = false"
+	)
 	assert_almost_eq(far_right.y, 300.0, 1e-6)
 
 	var far_left: Vector2 = bounds.clamp_position(Vector2(-50000.0, 950.0))
@@ -97,7 +99,9 @@ func test_horizontal_unbounded_passes_x_through_and_clamps_y() -> void:
 
 func test_horizontal_unbounded_contains_ignores_x() -> void:
 	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(96.0, 1824.0, 80.0, 660.0, 820.0, false)
-	assert_true(bounds.contains(Vector2(50000.0, 300.0)), "x is ignored when horizontal_bounded = false")
+	assert_true(
+		bounds.contains(Vector2(50000.0, 300.0)), "x is ignored when horizontal_bounded = false"
+	)
 	assert_true(bounds.contains(Vector2(-50000.0, 300.0)), "negative x is also ignored")
 	assert_false(bounds.contains(Vector2(0.0, 950.0)), "y still bounds the containment check")
 

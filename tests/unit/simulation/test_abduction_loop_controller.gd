@@ -69,8 +69,7 @@ func _as_frame_events(val: Variant) -> AbductionFrameEvents:
 
 func _assert_entity_has_no_tint(entity: TerrainEntityState) -> void:
 	assert_true(
-		entity.get("abduction_tint") == null,
-		"TerrainEntityState must not expose abduction_tint"
+		entity.get("abduction_tint") == null, "TerrainEntityState must not expose abduction_tint"
 	)
 
 

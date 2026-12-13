@@ -453,6 +453,7 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	_beam_ground_ring.z_index = shadow_z
 	_tractor_beam.z_index = shadow_z + 1
 
+
 func _setup_tiled_layers() -> void:
 	_register_tiled_layer(_orbital_sky_layer, 0.0)
 	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)

@@ -213,7 +213,5 @@ func test_speed_multiplier_slows_mouse_approach() -> void:
 	braked.step(0.05, target_pos, Vector2.ZERO, bounds)
 
 	assert_lt(
-		braked.position.x,
-		full.position.x,
-		"Braking multiplier must slow cursor-follow approach"
+		braked.position.x, full.position.x, "Braking multiplier must slow cursor-follow approach"
 	)

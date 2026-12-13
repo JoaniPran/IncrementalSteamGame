@@ -87,8 +87,7 @@ func _get_ref(obj: Object, prop: StringName) -> RefCounted:
 
 func _assert_no_abduction_tint(entity: TerrainEntityState) -> void:
 	assert_true(
-		entity.get("abduction_tint") == null,
-		"TerrainEntityState must not expose abduction_tint"
+		entity.get("abduction_tint") == null, "TerrainEntityState must not expose abduction_tint"
 	)
 
 

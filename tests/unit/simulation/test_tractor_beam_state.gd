@@ -221,9 +221,7 @@ func test_radial_efficiency_quadratic_with_edge_floor() -> void:
 	assert_almost_eq(TractorBeamState.radial_efficiency(-1.0), 1.0, 1e-6)
 	assert_almost_eq(TractorBeamState.radial_efficiency(2.0), 0.25, 1e-6)
 	# Strictly greater near the center than at the edge
-	assert_gt(
-		TractorBeamState.radial_efficiency(0.25), TractorBeamState.radial_efficiency(0.75)
-	)
+	assert_gt(TractorBeamState.radial_efficiency(0.25), TractorBeamState.radial_efficiency(0.75))
 
 
 func _assert_color_almost_eq(got: Color, expected: Color, tolerance: float = 1e-4) -> void:
@@ -280,12 +278,8 @@ func test_get_radial_effort_and_effectiveness_at_edge_vs_center() -> void:
 	assert_almost_eq(beam.get_radial_effort(Vector2(960.0 + 90.0, 500.0)), 1.0, 1e-6)
 
 	assert_almost_eq(beam.get_radial_effectiveness_at(Vector2(960.0, 500.0)), 1.0, 1e-6)
-	assert_almost_eq(
-		beam.get_radial_effectiveness_at(Vector2(960.0 + 45.0, 500.0)), 0.4375, 1e-6
-	)
-	assert_almost_eq(
-		beam.get_radial_effectiveness_at(Vector2(960.0 + 90.0, 500.0)), 0.25, 1e-6
-	)
+	assert_almost_eq(beam.get_radial_effectiveness_at(Vector2(960.0 + 45.0, 500.0)), 0.4375, 1e-6)
+	assert_almost_eq(beam.get_radial_effectiveness_at(Vector2(960.0 + 90.0, 500.0)), 0.25, 1e-6)
 
 
 func test_suction_effectiveness_multiplies_vertical_by_radial() -> void:
@@ -348,7 +342,8 @@ func test_trapezoid_vertices_align_to_hatch_and_ring_at_zero_tilt() -> void:
 	assert_almost_eq(bottom_edge.length(), beam.effective_width, 1e-3)
 	assert_lt(top_edge.length(), bottom_edge.length())
 
-	# Bottom edge horizontal, centered on the ground-ring anchor (== ground_contact_point at zero tilt).
+	# Bottom edge horizontal, centered on the ground-ring anchor
+	# (== ground_contact_point at zero tilt).
 	assert_almost_eq(verts[2].y, verts[3].y, 1e-3)
 	assert_almost_eq((verts[2].x + verts[3].x) * 0.5, beam.beam_axis_ground_intersect.x, 1e-3)
 
