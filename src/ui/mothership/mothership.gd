@@ -1,16 +1,16 @@
 extends Control
 
-const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
-const UiButtonFx = preload("res://src/ui/shared/ui_button_fx.gd")
-
-const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force", &"metabolism"]
-
 enum BranchFilter {
 	ALL = -1,
 	BIOLOGICAL = 0,
 	ENGINEERING = 1,
 	MUTATIONS = 2,
 }
+
+const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
+const UiButtonFx = preload("res://src/ui/shared/ui_button_fx.gd")
+
+const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force", &"metabolism"]
 
 var _current_filter: int = BranchFilter.ALL
 var _button_fx: UiButtonFx = null
@@ -111,17 +111,22 @@ func _setup_fx() -> void:
 
 func _apply_scifi_theme() -> void:
 	_header_panel.add_theme_stylebox_override(
-		&"panel", BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 12)
+		&"panel",
+		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 12)
 	)
 	_round_summary_panel.add_theme_stylebox_override(
-		&"panel", BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.BIOMASS_NEON, 1, 10)
+		&"panel",
+		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.BIOMASS_NEON, 1, 10)
 	)
 	_upgrades_panel.add_theme_stylebox_override(
-		&"panel", BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 12)
+		&"panel",
+		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 12)
 	)
 	_settings_panel.add_theme_stylebox_override(
 		&"panel",
-		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG_DEEP, BioUiPalette.CYAN_PRIMARY, 2, 14)
+		BioUiPalette.create_panel_style(
+			BioUiPalette.PANEL_BG_DEEP, BioUiPalette.CYAN_PRIMARY, 2, 14
+		)
 	)
 
 	BioUiPalette.apply_comic_label_style(_header_label, BioUiPalette.COMIC_YELLOW, 30, 8)
@@ -330,9 +335,11 @@ func _on_settings_pressed() -> void:
 
 func _on_save_settings_pressed() -> void:
 	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_FULLSCREEN
-		if _fullscreen_check_box.button_pressed
-		else DisplayServer.WINDOW_MODE_WINDOWED
+		(
+			DisplayServer.WINDOW_MODE_FULLSCREEN
+			if _fullscreen_check_box.button_pressed
+			else DisplayServer.WINDOW_MODE_WINDOWED
+		)
 	)
 	var saved: bool = GameSession.save_user_settings(
 		int(_master_slider.value),

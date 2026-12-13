@@ -60,8 +60,7 @@ func _sync_startup_notice() -> void:
 
 func _apply_scifi_theme() -> void:
 	_saved_toast_panel.add_theme_stylebox_override(
-		&"panel",
-		BioUiPalette.create_plaque_style(BioUiPalette.BIOMASS_NEON, 3, 12)
+		&"panel", BioUiPalette.create_plaque_style(BioUiPalette.BIOMASS_NEON, 3, 12)
 	)
 	BioUiPalette.apply_comic_label_style(_saved_toast_label, BioUiPalette.TEXT_PRIMARY, 17, 5)
 	_warning_banner.add_theme_stylebox_override(

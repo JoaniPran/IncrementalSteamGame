@@ -118,7 +118,8 @@ func _exit_tree() -> void:
 
 func _apply_scifi_theme() -> void:
 	_menu_panel.add_theme_stylebox_override(
-		&"panel", BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 14)
+		&"panel",
+		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 14)
 	)
 	_overwrite_modal.add_theme_stylebox_override(
 		&"panel",
@@ -126,7 +127,9 @@ func _apply_scifi_theme() -> void:
 	)
 	_options_modal.add_theme_stylebox_override(
 		&"panel",
-		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG_DEEP, BioUiPalette.CYAN_PRIMARY, 2, 12)
+		BioUiPalette.create_panel_style(
+			BioUiPalette.PANEL_BG_DEEP, BioUiPalette.CYAN_PRIMARY, 2, 12
+		)
 	)
 	BioUiPalette.apply_comic_label_style(_title_label, BioUiPalette.COMIC_YELLOW, 46, 10)
 	BioUiPalette.apply_comic_label_style(_subtitle_label, BioUiPalette.CYAN_GLOW, 14, 4)
@@ -159,9 +162,19 @@ func _setup_live_backdrop() -> void:
 			mote.size = Vector2(22.0, 14.0)
 			mote.position = Vector2(float(i * 190 % 1840), 806.0)
 			mote.color = (
-				Color(BioUiPalette.SCRAP_AMBER.r, BioUiPalette.SCRAP_AMBER.g, BioUiPalette.SCRAP_AMBER.b, 0.55)
+				Color(
+					BioUiPalette.SCRAP_AMBER.r,
+					BioUiPalette.SCRAP_AMBER.g,
+					BioUiPalette.SCRAP_AMBER.b,
+					0.55
+				)
 				if i % 2 == 0
-				else Color(BioUiPalette.BIOMASS_NEON.r, BioUiPalette.BIOMASS_NEON.g, BioUiPalette.BIOMASS_NEON.b, 0.45)
+				else Color(
+					BioUiPalette.BIOMASS_NEON.r,
+					BioUiPalette.BIOMASS_NEON.g,
+					BioUiPalette.BIOMASS_NEON.b,
+					0.45
+				)
 			)
 			_ambient_speeds.append(18.0 + float(i % 3) * 10.0)
 		else:
@@ -252,9 +265,11 @@ func _on_options_pressed() -> void:
 
 func _on_close_options_pressed() -> void:
 	DisplayServer.window_set_mode(
-		DisplayServer.WINDOW_MODE_FULLSCREEN
-		if _fullscreen_checkbox.button_pressed
-		else DisplayServer.WINDOW_MODE_WINDOWED
+		(
+			DisplayServer.WINDOW_MODE_FULLSCREEN
+			if _fullscreen_checkbox.button_pressed
+			else DisplayServer.WINDOW_MODE_WINDOWED
+		)
 	)
 	@warning_ignore("return_value_discarded")
 	GameSession.save_user_settings(

@@ -1,10 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=6 format=3 uid="uid://gy4ipwbgt07d"]
 
-[ext_resource type="Script" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
-[ext_resource type="PackedScene" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
-[ext_resource type="PackedScene" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
-[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_scale_1.png" id="4_ufo1"]
-[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_shadow.png" id="5_shadow"]
+[ext_resource type="Script" uid="uid://bld5u1pc4ihop" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
+[ext_resource type="PackedScene" uid="uid://tso8mvreq6g3" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
+[ext_resource type="PackedScene" uid="uid://c0xxh5m85aajl" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
+[ext_resource type="Texture2D" uid="uid://3y2lryfh68m6" path="res://assets/sprites/castle_crashers/ufo_scale_1.png" id="4_ufo1"]
+[ext_resource type="Texture2D" uid="uid://jrslky6ah27t" path="res://assets/sprites/castle_crashers/ufo_shadow.png" id="5_shadow"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")
@@ -12,7 +12,6 @@ script = ExtResource("1_zone1")
 [node name="ZoneCamera" type="Camera2D" parent="."]
 unique_name_in_owner = true
 position = Vector2(960, 540)
-zoom = Vector2(1, 1)
 limit_left = 0
 limit_top = 0
 limit_right = 3840
@@ -204,7 +203,6 @@ lifetime = 0.35
 one_shot = true
 explosiveness = 0.85
 direction = Vector2(0, 1)
-spread = 45.0
 gravity = Vector2(0, 220)
 initial_velocity_min = 90.0
 initial_velocity_max = 180.0
@@ -219,7 +217,6 @@ offset_top = -58.0
 offset_right = 64.0
 offset_bottom = -38.0
 value = 100.0
-show_percentage = true
 
 [node name="HudLayer" type="CanvasLayer" parent="."]
 layer = 9

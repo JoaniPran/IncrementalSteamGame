@@ -570,15 +570,7 @@ func spawn_incursion_entity(
 		if _active_incursion.belt_scroller_hover_altitude > 0.0
 		else _active_incursion.airspace_bounds.ground_y
 	)
-	entity.reset(
-		entity_id,
-		cfg,
-		world_pos,
-		entity_ground_y,
-		patrol_min_x,
-		patrol_max_x,
-		1.0
-	)
+	entity.reset(entity_id, cfg, world_pos, entity_ground_y, patrol_min_x, patrol_max_x, 1.0)
 	_active_incursion.abduction_controller.register_entity(entity)
 	return true
 

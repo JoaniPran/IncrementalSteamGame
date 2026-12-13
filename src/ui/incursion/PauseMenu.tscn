@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=2 format=3 uid="uid://c0xxh5m85aajl"]
 
-[ext_resource type="Script" path="res://src/ui/incursion/pause_menu.gd" id="1_pause"]
+[ext_resource type="Script" uid="uid://bdbh5q5wh1vka" path="res://src/ui/incursion/pause_menu.gd" id="1_pause"]
 
 [node name="PauseMenu" type="Control"]
 process_mode = 3

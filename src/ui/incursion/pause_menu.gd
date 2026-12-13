@@ -83,7 +83,9 @@ func _animate_fade(target_alpha: float) -> void:
 func _apply_scifi_theme() -> void:
 	_pause_panel.add_theme_stylebox_override(
 		&"panel",
-		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG_DEEP, BioUiPalette.CYAN_PRIMARY, 4, 14)
+		BioUiPalette.create_panel_style(
+			BioUiPalette.PANEL_BG_DEEP, BioUiPalette.CYAN_PRIMARY, 4, 14
+		)
 	)
 	BioUiPalette.apply_comic_label_style(_pause_title_label, BioUiPalette.COMIC_YELLOW, 30, 8)
 	BioUiPalette.apply_comic_label_style(_pause_subtitle_label, BioUiPalette.TEXT_MUTED, 14, 4)

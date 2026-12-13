@@ -135,9 +135,7 @@ func step_frame(
 	else:
 		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
 	var effective_ground_y: float = (
-		clampf(
-			flight_state.position.y + belt_scroller_hover_altitude, ground_z_min, ground_z_max
-		)
+		clampf(flight_state.position.y + belt_scroller_hover_altitude, ground_z_min, ground_z_max)
 		if belt_scroller_hover_altitude > 0.0
 		else airspace_bounds.ground_y
 	)

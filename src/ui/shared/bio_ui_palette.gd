@@ -70,10 +70,7 @@ static func create_plaque_style(
 
 
 static func apply_comic_label_style(
-	label: Label,
-	font_color: Color = TEXT_PRIMARY,
-	font_size: int = 18,
-	outline_size: int = 5
+	label: Label, font_color: Color = TEXT_PRIMARY, font_size: int = 18, outline_size: int = 5
 ) -> void:
 	label.add_theme_color_override(&"font_color", font_color)
 	label.add_theme_color_override(&"font_outline_color", INK_BLACK)
@@ -142,9 +139,7 @@ static func apply_destructive_button_style(button: Button) -> void:
 	button.add_theme_font_size_override(&"font_size", 19)
 
 
-static func apply_tab_button_style(
-	button: Button, accent_color: Color, is_active: bool
-) -> void:
+static func apply_tab_button_style(button: Button, accent_color: Color, is_active: bool) -> void:
 	if is_active:
 		apply_primary_button_style(button, accent_color)
 		button.add_theme_font_size_override(&"font_size", 16)
@@ -204,9 +199,7 @@ static func apply_checkbox_style(checkbox: CheckBox, accent_color: Color = CYAN_
 	checkbox.add_theme_font_size_override(&"font_size", 16)
 
 
-static func apply_progress_bar_style(
-	bar: ProgressBar, fill_color: Color = CYAN_PRIMARY
-) -> void:
+static func apply_progress_bar_style(bar: ProgressBar, fill_color: Color = CYAN_PRIMARY) -> void:
 	var bg: StyleBoxFlat = create_plaque_style(Color("#121826"), 3, 10)
 	bg.content_margin_left = 0.0
 	bg.content_margin_right = 0.0
@@ -230,9 +223,7 @@ static func apply_progress_bar_style(
 	bar.add_theme_constant_override(&"outline_size", 4)
 
 
-static func fade_control(
-	ctrl: Control, show_ctrl: bool, duration_sec: float = 0.20
-) -> Tween:
+static func fade_control(ctrl: Control, show_ctrl: bool, duration_sec: float = 0.20) -> Tween:
 	if ctrl == null:
 		return null
 	ctrl.pivot_offset = ctrl.size * 0.5

@@ -61,10 +61,12 @@ const COW_RIG_SCALE: float = 0.18
 const COW_WALK_SPEED_RAD: float = 8.5
 const COW_WALK_SWING_RAD: float = 0.42
 const COW_PANIC_SWING_RAD: float = 0.85
-const BOULDER_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/boulder_beast.png"
-)
+const BOULDER_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/boulder_beast.png")
 const SCRAP_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/scrap_pebble.png")
+const SCRAP_SCREW_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/scrap_screw.png"
+)
+const SCRAP_TARGET_HEIGHT_PX: float = 52.0
 
 const PARALLAX_FAR_FACTOR: float = 0.12
 const PARALLAX_MID_FACTOR: float = 0.28
@@ -109,6 +111,7 @@ const POPUP_DURATION_SEC: float = 0.65
 const RETREAT_OFFSCREEN_Y: float = -320.0
 const INVULNERABLE_COLOR: Color = Color(0.62, 0.95, 1.0, 1.0)
 const INVULNERABLE_PULSE_SPEED_RAD: float = 9.0
+
 
 class CowRig:
 	var rig: Node2D
@@ -417,12 +420,8 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 		if incursion.beam_state != null
 		else Vector2(ufo_pos.x, GROUND_Y)
 	)
-	var altitude_norm: float = clampf(
-		(ground_point.y - ufo_pos.y) / SHADOW_ALTITUDE_SPAN, 0.0, 1.0
-	)
-	var shadow_scale: float = (
-		lerpf(SHADOW_MAX_SCALE, SHADOW_MIN_SCALE, altitude_norm) * scale_mult
-	)
+	var altitude_norm: float = clampf((ground_point.y - ufo_pos.y) / SHADOW_ALTITUDE_SPAN, 0.0, 1.0)
+	var shadow_scale: float = lerpf(SHADOW_MAX_SCALE, SHADOW_MIN_SCALE, altitude_norm) * scale_mult
 	var shadow_alpha: float = lerpf(SHADOW_MAX_ALPHA, SHADOW_MIN_ALPHA, altitude_norm)
 	_ufo_ground_shadow.position = ground_point
 	_ufo_ground_shadow.scale = Vector2(shadow_scale, shadow_scale)
@@ -524,12 +523,17 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 		var visual_size: Vector2 = (
 			entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
 		)
-		var tex_size: Vector2 = (
-			sprite.texture.get_size() if sprite.texture != null else visual_size
-		)
-		if tex_size.x > 0.0 and tex_size.y > 0.0:
-			sprite.scale = Vector2(visual_size.x / tex_size.x, visual_size.y / tex_size.y)
-		sprite.position = Vector2(0.0, -visual_size.y * 0.5)
+		var tex_size: Vector2 = sprite.texture.get_size() if sprite.texture != null else visual_size
+		if String(entity.entity_id).begins_with("scrap") and tex_size.y > 0.0:
+			var uniform_scale: float = SCRAP_TARGET_HEIGHT_PX / tex_size.y
+			sprite.scale = Vector2(uniform_scale, uniform_scale)
+			sprite.position = Vector2(0.0, -SCRAP_TARGET_HEIGHT_PX * 0.5)
+			if sprite.texture == SCRAP_SCREW_TEXTURE:
+				sprite.rotation_degrees = 65.0
+		else:
+			if tex_size.x > 0.0 and tex_size.y > 0.0:
+				sprite.scale = Vector2(visual_size.x / tex_size.x, visual_size.y / tex_size.y)
+			sprite.position = Vector2(0.0, -visual_size.y * 0.5)
 		holder.add_child(sprite)
 	_ground_entities.add_child(holder)
 	_entity_nodes[entity.entity_id] = holder
@@ -596,15 +600,11 @@ func _animate_cow_rig(entity: TerrainEntityState) -> void:
 
 	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
 	var is_in_beam: bool = is_abducting or entity.is_overloaded
-	var target_body_tex: Texture2D = (
-		COW_BODY_PANIC_TEXTURE if is_in_beam else COW_BODY_TEXTURE
-	)
+	var target_body_tex: Texture2D = COW_BODY_PANIC_TEXTURE if is_in_beam else COW_BODY_TEXTURE
 	if cow_rig.body.texture != target_body_tex:
 		cow_rig.body.texture = target_body_tex
 		cow_rig.body.scale = (
-			Vector2(COW_PANIC_BODY_SCALE, COW_PANIC_BODY_SCALE)
-			if is_in_beam
-			else Vector2.ONE
+			Vector2(COW_PANIC_BODY_SCALE, COW_PANIC_BODY_SCALE) if is_in_beam else Vector2.ONE
 		)
 	var phase: float = (_cow_walk_phase * (2.6 if is_abducting else 1.0)) + cow_rig.phase_offset
 	var amp: float = COW_PANIC_SWING_RAD if is_abducting else COW_WALK_SWING_RAD
@@ -698,6 +698,8 @@ func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
 		return COW_TEXTURE
 	if id_str.begins_with("boulder"):
 		return BOULDER_TEXTURE
+	if id_str.ends_with("_1") or id_str.ends_with("_3"):
+		return SCRAP_SCREW_TEXTURE
 	return SCRAP_TEXTURE
 
 
@@ -718,9 +720,7 @@ func _spawn_species_group(
 		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
 		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
 		@warning_ignore("return_value_discarded")
-		GameSession.spawn_incursion_entity(
-			entity_id, species, Vector2(x_pos, z_pos), min_x, max_x
-		)
+		GameSession.spawn_incursion_entity(entity_id, species, Vector2(x_pos, z_pos), min_x, max_x)
 
 
 func _on_entity_abducted_feedback(

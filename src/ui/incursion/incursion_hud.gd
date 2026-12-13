@@ -81,7 +81,9 @@ func sync_from_session(incursion: IncursionSession) -> void:
 	_antimatter_label.text = "Antimateria: %.1f s" % _antimatter_seconds(incursion)
 	_antimatter_bar.value = pct_100
 	_fuel_critical_label.visible = incursion.antimatter.is_critical()
-	_set_antimatter_warning(pct_100 < ANTIMATTER_WARNING_THRESHOLD_PCT and not incursion.is_retreating)
+	_set_antimatter_warning(
+		pct_100 < ANTIMATTER_WARNING_THRESHOLD_PCT and not incursion.is_retreating
+	)
 	_integrity_label.text = (
 		"Integridad: %d%%" % int(roundf(clampf(incursion.ufo_integrity_percent, 0.0, 100.0)))
 	)
