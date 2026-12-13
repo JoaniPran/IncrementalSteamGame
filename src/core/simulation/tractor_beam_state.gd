@@ -15,9 +15,10 @@ const MAX_BEAM_TILT_RAD: float = 0.18
 const BEAM_TILT_SMOOTHNESS: float = 10.0
 const RADIAL_EDGE_FLOOR: float = 0.25
 const RADIAL_FALLOFF_EXPONENT: float = 2.0
-const SUCTION_TINT_CENTER_COLOR: Color = Color(0.35, 0.85, 1.0)
-const SUCTION_TINT_EDGE_COLOR: Color = Color(1.0, 0.45, 0.10)
-const OVERLOAD_TINT_COLOR: Color = Color(1.0, 0.25, 0.18)
+const SUCTION_COLOR_ORANGE: Color = Color(1.0, 0.45, 0.10)
+const SUCTION_COLOR_YELLOW: Color = Color(1.0, 0.90, 0.15)
+const SUCTION_COLOR_GREEN: Color = Color(0.20, 0.95, 0.55)
+const OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18)
 
 var phase: BeamPhase = BeamPhase.OFF
 var phase_progress: float = 0.0
@@ -35,6 +36,8 @@ var beam_axis_ground_intersect: Vector2 = Vector2(960.0, 820.0)
 var beam_length: float = 656.0
 var captured_entity_ids: Array[StringName] = []
 var is_overloaded: bool = false
+var has_active_prey: bool = false
+var active_radial_efficiency: float = 1.0
 
 
 static func coupled_beam_angle(tilt: float) -> float:
@@ -48,9 +51,14 @@ static func radial_efficiency(effort: float) -> float:
 	return RADIAL_EDGE_FLOOR + ((1.0 - RADIAL_EDGE_FLOOR) * pow(1.0 - t, RADIAL_FALLOFF_EXPONENT))
 
 
-static func suction_tint_color(effort: float) -> Color:
-	var t: float = clampf(_sanitize_effort(effort), 0.0, 1.0)
-	return SUCTION_TINT_CENTER_COLOR.lerp(SUCTION_TINT_EDGE_COLOR, t)
+static func suction_color(efficiency: float) -> Color:
+	var e: float = clampf(_sanitize_effort(efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	var mid: float = (RADIAL_EDGE_FLOOR + 1.0) * 0.5
+	if e <= mid:
+		var lower_t: float = (e - RADIAL_EDGE_FLOOR) / (mid - RADIAL_EDGE_FLOOR)
+		return SUCTION_COLOR_ORANGE.lerp(SUCTION_COLOR_YELLOW, lower_t)
+	var upper_t: float = (e - mid) / (1.0 - mid)
+	return SUCTION_COLOR_YELLOW.lerp(SUCTION_COLOR_GREEN, upper_t)
 
 
 func is_suction_enabled() -> bool:

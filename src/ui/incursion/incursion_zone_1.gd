@@ -87,7 +87,7 @@ const INITIAL_SCRAP_X: Array[float] = [480.0, 1180.0, 2180.0, 3440.0]
 const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 0.32)
 const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 0.55)
 const BEAM_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.42)
-const RING_OVERLOAD_COLOR: Color = Color(1.0, 0.30, 0.20, 0.72)
+const RING_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.72)
 const OVERLOAD_SHAKE_AMPLITUDE_PX: float = 4.0
 const OVERLOAD_PULSE_SPEED_RAD: float = 16.0
 const GORE_RED_COLOR: Color = Color(0.88, 0.12, 0.14, 1.0)
@@ -508,12 +508,12 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 
 	var progress: float = clampf(beam.phase_progress, 0.0, 1.0)
 	var show_beam: bool = beam.phase != TractorBeamState.BeamPhase.OFF and progress > 0.0
+	var is_ov: bool = beam.is_overloaded or _beam_overloaded
 	_tractor_beam.visible = show_beam
 	if show_beam:
 		_tractor_beam.polygon = beam.get_beam_trapezoid_vertices()
-		var is_ov: bool = beam.is_overloaded or _beam_overloaded
 		var pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
-		var beam_col: Color = BEAM_OVERLOAD_COLOR if is_ov else BEAM_BASE_COLOR
+		var beam_col: Color = _beam_surface_color(beam, is_ov, BEAM_OVERLOAD_COLOR, BEAM_BASE_COLOR)
 		_tractor_beam.color = Color(
 			beam_col.r, beam_col.g, beam_col.b, beam_col.a * progress * pulse
 		)
@@ -521,9 +521,8 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 	var suction_active: bool = beam.is_suction_enabled()
 	_beam_ground_ring.visible = suction_active
 	if suction_active:
-		var ring_ov: bool = beam.is_overloaded or _beam_overloaded
-		var ring_pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if ring_ov else 1.0
-		var ring_col: Color = RING_OVERLOAD_COLOR if ring_ov else RING_BASE_COLOR
+		var ring_pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
+		var ring_col: Color = _beam_surface_color(beam, is_ov, RING_OVERLOAD_COLOR, RING_BASE_COLOR)
 		_beam_ground_ring.position = beam.beam_axis_ground_intersect
 		_beam_ground_ring.scale = Vector2(maxf(beam.effective_width, 0.0), 1.0)
 		_beam_ground_ring.color = Color(
@@ -533,6 +532,17 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 			_tractor_beam_sfx.play()
 	elif _tractor_beam_sfx.playing:
 		_tractor_beam_sfx.stop()
+
+
+func _beam_surface_color(
+	beam: TractorBeamState, is_ov: bool, overload_col: Color, rest_col: Color
+) -> Color:
+	if is_ov:
+		return overload_col
+	if beam.has_active_prey:
+		var gradient: Color = TractorBeamState.suction_color(beam.active_radial_efficiency)
+		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)
+	return rest_col
 
 
 func _sync_ground_entities() -> void:
@@ -552,7 +562,6 @@ func _sync_ground_entities() -> void:
 			visual.rotation = entity.visual_rotation_rad
 			visual.scale = entity.visual_scale
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
-			visual.modulate = entity.abduction_tint
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
 

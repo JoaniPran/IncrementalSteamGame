@@ -226,19 +226,30 @@ func test_radial_efficiency_quadratic_with_edge_floor() -> void:
 	)
 
 
-func test_suction_tint_color_lerps_celeste_to_orange() -> void:
-	var center: Color = TractorBeamState.suction_tint_color(0.0)
-	assert_almost_eq(center.r, 0.35, 1e-6)
-	assert_almost_eq(center.g, 0.85, 1e-6)
-	assert_almost_eq(center.b, 1.0, 1e-6)
-	var edge: Color = TractorBeamState.suction_tint_color(1.0)
-	assert_almost_eq(edge.r, 1.0, 1e-6)
-	assert_almost_eq(edge.g, 0.45, 1e-6)
-	assert_almost_eq(edge.b, 0.10, 1e-6)
-	var mid: Color = TractorBeamState.suction_tint_color(0.5)
-	assert_almost_eq(mid.r, 0.675, 1e-4)
-	assert_almost_eq(mid.g, 0.65, 1e-4)
-	assert_almost_eq(mid.b, 0.55, 1e-4)
+func _assert_color_almost_eq(got: Color, expected: Color, tolerance: float = 1e-4) -> void:
+	assert_almost_eq(got.r, expected.r, tolerance)
+	assert_almost_eq(got.g, expected.g, tolerance)
+	assert_almost_eq(got.b, expected.b, tolerance)
+
+
+func test_suction_color_three_point_gradient_over_efficiency() -> void:
+	# Endpoints (orange edge / yellow mid / green center)
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.25), Color(1.0, 0.45, 0.10))
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.625), Color(1.0, 0.90, 0.15))
+	_assert_color_almost_eq(TractorBeamState.suction_color(1.0), Color(0.20, 0.95, 0.55))
+	# Clamp outside [0.25, 1.0]
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.0), Color(1.0, 0.45, 0.10))
+	_assert_color_almost_eq(TractorBeamState.suction_color(2.0), Color(0.20, 0.95, 0.55))
+	# Midpoint orange→yellow (t = 0.5 at efficiency 0.4375)
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.4375), Color(1.0, 0.675, 0.125))
+	# Midpoint yellow→green (t = 0.5 at efficiency 0.8125)
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.8125), Color(0.60, 0.925, 0.35))
+
+
+func test_beam_color_state_defaults() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_false(beam.has_active_prey)
+	assert_almost_eq(beam.active_radial_efficiency, 1.0, 1e-6)
 
 
 func test_body_radius_expands_capture_beyond_center_point() -> void:

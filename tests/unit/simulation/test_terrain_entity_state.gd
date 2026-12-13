@@ -85,6 +85,13 @@ func _get_ref(obj: Object, prop: StringName) -> RefCounted:
 	return null
 
 
+func _assert_no_abduction_tint(entity: TerrainEntityState) -> void:
+	assert_true(
+		entity.get("abduction_tint") == null,
+		"TerrainEntityState must not expose abduction_tint"
+	)
+
+
 func test_entity_species_config_defaults_and_enum() -> void:
 	var script: GDScript = _load_script(_SPECIES_CONFIG_PATH)
 	assert_not_null(script, "EntitySpeciesConfig script must exist")
@@ -276,7 +283,7 @@ func test_terrain_entity_state_defaults_cycle_enum_ground_clamp_and_reset() -> v
 	assert_almost_eq(entity.visual_rotation_rad, 0.0, 1e-6)
 	assert_eq(entity.visual_scale, Vector2.ONE)
 	assert_eq(entity.active_voice_slot, -1)
-	assert_eq(entity.abduction_tint, Color.WHITE)
+	_assert_no_abduction_tint(entity)
 
 	# Simulate PROCESSED entity with dirty runtime fields and reset() for pool reuse
 	var new_config: EntitySpeciesConfig = EntitySpeciesConfig.new()
@@ -290,7 +297,6 @@ func test_terrain_entity_state_defaults_cycle_enum_ground_clamp_and_reset() -> v
 	entity.visual_rotation_rad = 0.25
 	entity.visual_scale = Vector2(0.85, 1.2)
 	entity.active_voice_slot = 2
-	entity.abduction_tint = Color(1.0, 0.0, 0.0, 1.0)
 
 	# Pass position.y below ground_y and inverted patrol bounds to verify clamp & invariants
 	entity.reset(&"ent_01", new_config, Vector2(500.0, 950.0), 820.0, 900.0, 300.0, -5.0)
@@ -308,4 +314,4 @@ func test_terrain_entity_state_defaults_cycle_enum_ground_clamp_and_reset() -> v
 	assert_almost_eq(entity.visual_rotation_rad, 0.0, 1e-6)
 	assert_eq(entity.visual_scale, Vector2.ONE)
 	assert_eq(entity.active_voice_slot, -1)
-	assert_eq(entity.abduction_tint, Color.WHITE)
+	_assert_no_abduction_tint(entity)

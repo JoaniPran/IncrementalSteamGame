@@ -67,6 +67,13 @@ func _as_frame_events(val: Variant) -> AbductionFrameEvents:
 	return null
 
 
+func _assert_entity_has_no_tint(entity: TerrainEntityState) -> void:
+	assert_true(
+		entity.get("abduction_tint") == null,
+		"TerrainEntityState must not expose abduction_tint"
+	)
+
+
 func test_abduction_controller_captures_entity_at_hatch_and_retires_pool_ready() -> void:
 	var controller: AbductionLoopController = _create_controller()
 
@@ -630,38 +637,89 @@ func test_us3_retention_damps_lateral_velocity_when_ship_moves() -> void:
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
 
 
-func test_us3_abduction_tint_celeste_center_orange_edge_and_overload_red() -> void:
+func test_us3_beam_color_reflects_min_radial_efficiency_and_prey_stay_white() -> void:
 	var controller: AbductionLoopController = _create_controller()
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 	beam.effective_vertical_reach = 1000000.0
 
-	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_tint", 5.0, 1.0, 0.25)
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_color", 5.0, 1.0, 0.25)
 	var center: TerrainEntityState = TerrainEntityState.new()
-	center.reset(&"ant_tint_center", cfg, Vector2(960.0, 400.0), 820.0, 800.0, 1100.0, 1.0)
+	center.reset(&"ant_color_center", cfg, Vector2(960.0, 400.0), 820.0, 800.0, 1100.0, 1.0)
 	center.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	controller.register_entity(center)
 
 	var edge: TerrainEntityState = TerrainEntityState.new()
-	edge.reset(&"ant_tint_edge", cfg, Vector2(960.0 + 89.0, 400.0), 820.0, 800.0, 1100.0, 1.0)
+	edge.reset(&"ant_color_edge", cfg, Vector2(960.0 + 89.0, 400.0), 820.0, 800.0, 1100.0, 1.0)
 	edge.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	controller.register_entity(edge)
 
+	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
-	# Center prey -> celeste tint; edge prey -> orange tint
-	assert_almost_eq(center.abduction_tint.g, 0.85, 0.05)
-	assert_gt(edge.abduction_tint.r, center.abduction_tint.r)
-	assert_gt(center.abduction_tint.b, edge.abduction_tint.b)
+	# Beam color reflects the minimum radial efficiency across ABDUCTING prey (edge prey).
+	assert_true(beam.has_active_prey)
+	assert_lt(beam.active_radial_efficiency, 1.0)
+	assert_gte(beam.active_radial_efficiency, 0.25)
 
-	# Overloaded prey (global) -> red tint overrides the gradient
-	var heavy_cfg: EntitySpeciesConfig = _make_organic_config(&"heavy_tint", 50.0, 2.5, 1.25)
+	# Prey must never carry a tint state: TerrainEntityState has no abduction_tint field.
+	_assert_entity_has_no_tint(center)
+	_assert_entity_has_no_tint(edge)
+
+
+func test_us3_overload_red_beam_without_active_prey_tint() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var heavy_cfg: EntitySpeciesConfig = _make_organic_config(&"heavy_color", 50.0, 2.5, 1.25)
 	var heavy: TerrainEntityState = TerrainEntityState.new()
-	heavy.reset(&"heavy_tint_01", heavy_cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
-	var heavy_controller: AbductionLoopController = _create_controller()
-	heavy_controller.register_entity(heavy)
-	heavy_controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	heavy.reset(&"heavy_color_01", heavy_cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(heavy)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
 	assert_true(heavy.is_overloaded)
-	assert_almost_eq(heavy.abduction_tint.r, 1.0, 1e-4)
-	assert_almost_eq(heavy.abduction_tint.g, 0.25, 1e-4)
-	assert_almost_eq(heavy.abduction_tint.b, 0.18, 1e-4)
+	assert_true(beam.is_overloaded)
+	assert_false(beam.has_active_prey, "Overloaded prey stays on ground, so no active abduction")
+	_assert_entity_has_no_tint(heavy)
+
+
+func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_eject", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# Narrow patrol bounds (span 40) so a lateral ejection lands beyond the original range.
+	ent.reset(&"ant_eject_01", cfg, Vector2(960.0, 500.0), 820.0, 940.0, 980.0, 1.0)
+	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	ent.velocity = Vector2(400.0, 0.0)
+	controller.register_entity(ent)
+
+	var orig_min: float = ent.patrol_min_x
+	var orig_max: float = ent.patrol_max_x
+	var orig_span: float = orig_max - orig_min
+
+	# Beam off -> prey ejected laterally, falls and lands.
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	for _i: int in range(400):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			break
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	# Vertical axis synced exactly to the landing lane (no residual Y offset).
+	assert_almost_eq(ent.position.y, ent.ground_y, 1e-4)
+	# Horizontal axis resumed from the landing point without snapping back to the old bounds.
+	assert_gt(ent.position.x, orig_max, "Ejected prey must land beyond its original patrol range")
+	assert_gte(ent.position.x, ent.patrol_min_x)
+	assert_lte(ent.position.x, ent.patrol_max_x)
+	# Patrol bounds recentered around the landing point, preserving the original span.
+	assert_almost_eq(ent.patrol_max_x - ent.patrol_min_x, orig_span, 1e-3)
