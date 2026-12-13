@@ -7,6 +7,7 @@ const DEPLOY_DURATION_SEC: float = 0.06
 const RETRACT_DURATION_SEC: float = 0.05
 const DEFAULT_HATCH_LOCAL_OFFSET: Vector2 = Vector2(0.0, 24.0)
 const DEFAULT_EFFECTIVE_WIDTH: float = 180.0
+const DEFAULT_TOP_WIDTH: float = 44.0
 const DEFAULT_EFFECTIVE_VERTICAL_REACH: float = 720.0
 
 const BEAM_TILT_COUPLING: float = 0.5
@@ -24,6 +25,7 @@ var auto_fire_enabled: bool = false
 var require_fresh_press: bool = true
 var hatch_local_offset: Vector2 = DEFAULT_HATCH_LOCAL_OFFSET
 var effective_width: float = DEFAULT_EFFECTIVE_WIDTH
+var top_width: float = DEFAULT_TOP_WIDTH
 var effective_vertical_reach: float = DEFAULT_EFFECTIVE_VERTICAL_REACH
 var beam_tilt_angle_rad: float = 0.0
 var hatch_world_origin: Vector2 = Vector2(960.0, 164.0)
@@ -156,6 +158,22 @@ func get_radial_effort(world_point: Vector2) -> float:
 
 func get_radial_effectiveness_at(world_point: Vector2) -> float:
 	return radial_efficiency(get_radial_effort(world_point))
+
+
+func get_beam_trapezoid_vertices() -> PackedVector2Array:
+	if beam_length <= 0.0 or effective_width <= 0.0 or top_width <= 0.0:
+		return PackedVector2Array()
+	var progress: float = clampf(phase_progress, 0.0, 1.0)
+	var right_dir: Vector2 = Vector2(beam_direction.y, -beam_direction.x)
+	var top_half: float = top_width * 0.5
+	var bottom_half: float = lerpf(top_half, effective_width * 0.5, progress)
+	var top_center: Vector2 = hatch_world_origin
+	var bottom_center: Vector2 = top_center.lerp(beam_axis_ground_intersect, progress)
+	var top_left: Vector2 = top_center - (right_dir * top_half)
+	var top_right: Vector2 = top_center + (right_dir * top_half)
+	var bottom_left: Vector2 = bottom_center + Vector2(-bottom_half, 0.0)
+	var bottom_right: Vector2 = bottom_center + Vector2(bottom_half, 0.0)
+	return PackedVector2Array([top_left, top_right, bottom_right, bottom_left])
 
 
 func _update_geometry(ufo_pos: Vector2, ground_y: float) -> void:

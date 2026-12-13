@@ -533,13 +533,17 @@ func set_tractor_beam_auto_fire(enabled: bool) -> void:
 	_active_incursion.beam_state.auto_fire_enabled = enabled
 
 
-func set_tractor_beam_params(effective_width: float, vertical_reach: float) -> void:
+func set_tractor_beam_params(
+	effective_width: float, vertical_reach: float, top_width: float = 44.0
+) -> void:
 	if _active_incursion == null:
 		return
 	if not is_nan(effective_width) and not is_inf(effective_width) and effective_width > 0.0:
 		_active_incursion.beam_state.effective_width = effective_width
 	if not is_nan(vertical_reach) and not is_inf(vertical_reach) and vertical_reach > 0.0:
 		_active_incursion.beam_state.effective_vertical_reach = vertical_reach
+	if not is_nan(top_width) and not is_inf(top_width) and top_width > 0.0:
+		_active_incursion.beam_state.top_width = top_width
 
 
 func set_ufo_tilt_angle(angle_rad: float) -> void:

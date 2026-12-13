@@ -510,20 +510,7 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 	var show_beam: bool = beam.phase != TractorBeamState.BeamPhase.OFF and progress > 0.0
 	_tractor_beam.visible = show_beam
 	if show_beam:
-		var world_origin: Vector2 = beam.hatch_world_origin
-		var world_end: Vector2 = beam.beam_axis_ground_intersect
-		var half_width: float = maxf(beam.effective_width, 0.0) * 0.5
-		var perp_axis: Vector2 = Vector2(-beam.beam_direction.y, beam.beam_direction.x)
-		var perp: Vector2 = perp_axis * half_width
-		var current_end: Vector2 = world_origin.lerp(world_end, progress)
-		_tractor_beam.polygon = PackedVector2Array(
-			[
-				world_origin - perp,
-				world_origin + perp,
-				current_end + perp,
-				current_end - perp,
-			]
-		)
+		_tractor_beam.polygon = beam.get_beam_trapezoid_vertices()
 		var is_ov: bool = beam.is_overloaded or _beam_overloaded
 		var pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
 		var beam_col: Color = BEAM_OVERLOAD_COLOR if is_ov else BEAM_BASE_COLOR
@@ -537,7 +524,7 @@ func _sync_tractor_beam(beam: TractorBeamState) -> void:
 		var ring_ov: bool = beam.is_overloaded or _beam_overloaded
 		var ring_pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if ring_ov else 1.0
 		var ring_col: Color = RING_OVERLOAD_COLOR if ring_ov else RING_BASE_COLOR
-		_beam_ground_ring.position = beam.ground_contact_point
+		_beam_ground_ring.position = beam.beam_axis_ground_intersect
 		_beam_ground_ring.scale = Vector2(maxf(beam.effective_width, 0.0), 1.0)
 		_beam_ground_ring.color = Color(
 			ring_col.r, ring_col.g, ring_col.b, ring_col.a * progress * ring_pulse
