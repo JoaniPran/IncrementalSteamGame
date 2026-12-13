@@ -25,7 +25,9 @@ func wrap_offset(scroll: float) -> float:
 	return fposmod(scroll, tile_width)
 
 
-func tile_positions(factor: float, camera_x: float, base_x: float, half_view: float) -> Array[float]:
+func tile_positions(
+	factor: float, camera_x: float, base_x: float, half_view: float
+) -> Array[float]:
 	var safe_factor: float = factor if _is_finite(factor) else 0.0
 	var safe_camera: float = camera_x if _is_finite(camera_x) else 0.0
 	var safe_base: float = base_x if _is_finite(base_x) else 0.0

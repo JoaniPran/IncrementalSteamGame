@@ -23,12 +23,9 @@ const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
 )
 const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/scrap_pebble.tres")
 
-const UFO_SCALE_TEXTURES: Array[Texture2D] = [
-	preload("res://assets/sprites/castle_crashers/ufo_scale_1.png"),
-	preload("res://assets/sprites/castle_crashers/ufo_scale_2.png"),
-	preload("res://assets/sprites/castle_crashers/ufo_scale_3.png"),
-	preload("res://assets/sprites/castle_crashers/ufo_scale_4.png"),
-]
+const UFO_CLOSED_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ufo_closed.png")
+const UFO_OPEN_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ufo_open.png")
+const UFO_BASE_WIDTH_PX: float = 200.0
 const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant.png")
 const ANT_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_body.png")
 const ANT_LEG_0_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_0.png")
@@ -415,18 +412,28 @@ func _sync_from_session() -> void:
 		_ufo_node.position = incursion.ufo_spawn_anchor
 		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
-	_sync_ufo_scale_sprite()
+	_sync_ufo_scale_sprite(incursion)
 	_sync_ufo_shadow_and_parallax(incursion)
 	_sync_tractor_beam(incursion.beam_state)
 	_sync_ground_entities()
 
 
-func _sync_ufo_scale_sprite() -> void:
+func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
 	var state: GameState = GameSession.get_game_state()
 	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
-	var target_tex: Texture2D = UFO_SCALE_TEXTURES[scale_level - 1]
+	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.20)
+	var hatch_open: bool = (
+		incursion != null
+		and incursion.beam_state != null
+		and incursion.beam_state.is_suction_enabled()
+	)
+	var target_tex: Texture2D = UFO_OPEN_TEXTURE if hatch_open else UFO_CLOSED_TEXTURE
 	if _ufo_hull_sprite.texture != target_tex:
 		_ufo_hull_sprite.texture = target_tex
+	var tex_w: float = target_tex.get_size().x if target_tex != null else UFO_BASE_WIDTH_PX
+	if tex_w > 0.0:
+		var s: float = (UFO_BASE_WIDTH_PX * scale_mult) / tex_w
+		_ufo_hull_sprite.scale = Vector2(s, s)
 
 
 func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
@@ -452,6 +459,7 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	_ufo_ground_shadow.z_index = shadow_z - 1
 	_beam_ground_ring.z_index = shadow_z
 	_tractor_beam.z_index = shadow_z + 1
+
 
 func _setup_tiled_layers() -> void:
 	_register_tiled_layer(_orbital_sky_layer, 0.0)

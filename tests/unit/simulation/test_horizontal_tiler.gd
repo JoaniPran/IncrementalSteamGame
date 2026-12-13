@@ -63,5 +63,8 @@ func _assert_cover_without_gaps(
 	)
 	for i: int in range(sorted.size() - 1):
 		assert_almost_eq(
-			sorted[i + 1] - sorted[i], tile_width, 1e-6, "consecutive tiles must be contiguous (no gaps)"
+			sorted[i + 1] - sorted[i],
+			tile_width,
+			1e-6,
+			"consecutive tiles must be contiguous (no gaps)"
 		)
