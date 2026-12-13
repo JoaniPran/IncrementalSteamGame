@@ -3,15 +3,15 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://1i437wqq4q1m"
-path="res://.godot/imported/scrap_screw.png-07f0cf1610929118d158984c934e76f6.ctex"
+path="res://.godot/imported/scrap_screw.png-5065a36471624a9c7320fcd41228e2d9.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/scrap_screw.png"
-dest_files=["res://.godot/imported/scrap_screw.png-07f0cf1610929118d158984c934e76f6.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/scrap_screw.png"
+dest_files=["res://.godot/imported/scrap_screw.png-5065a36471624a9c7320fcd41228e2d9.ctex"]
 
 [params]
 

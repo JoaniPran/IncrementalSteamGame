@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://drmg6i2rpgthh"
-path="res://.godot/imported/ufo_scale_2.png-251e4cec105c074e75ab3d686a2fdb5e.ctex"
+uid="uid://b0jm66gntfw6"
+path="res://.godot/imported/boulder_beast.png-44a68d82ae9dda185ca601580962d2a3.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/ufo_scale_2.png"
-dest_files=["res://.godot/imported/ufo_scale_2.png-251e4cec105c074e75ab3d686a2fdb5e.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/boulder_beast.png"
+dest_files=["res://.godot/imported/boulder_beast.png-44a68d82ae9dda185ca601580962d2a3.ctex"]
 
 [params]
 

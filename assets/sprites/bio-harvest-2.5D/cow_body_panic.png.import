@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0jm66gntfw6"
-path="res://.godot/imported/boulder_beast.png-eeb3226e83f24b99d0321c4a4f86c1ac.ctex"
+uid="uid://bqu0hd2luwe8m"
+path="res://.godot/imported/cow_body_panic.png-103bd590ae7b032bd7f951d28cb196d8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/boulder_beast.png"
-dest_files=["res://.godot/imported/boulder_beast.png-eeb3226e83f24b99d0321c4a4f86c1ac.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/cow_body_panic.png"
+dest_files=["res://.godot/imported/cow_body_panic.png-103bd590ae7b032bd7f951d28cb196d8.ctex"]
 
 [params]
 

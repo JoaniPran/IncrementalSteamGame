@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bjecej6f7wuw6"
-path="res://.godot/imported/ufo_closed.png-733ab9eec83584c4d868263c755f7d7b.ctex"
+uid="uid://dw6yit0ag1et3"
+path="res://.godot/imported/ufo_open.png-9a0374e3627d95d1485320ea156504db.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/ufo_closed.png"
-dest_files=["res://.godot/imported/ufo_closed.png-733ab9eec83584c4d868263c755f7d7b.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/ufo_open.png"
+dest_files=["res://.godot/imported/ufo_open.png-9a0374e3627d95d1485320ea156504db.ctex"]
 
 [params]
 

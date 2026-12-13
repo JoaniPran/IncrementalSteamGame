@@ -3,8 +3,8 @@
 [ext_resource type="Script" uid="uid://bld5u1pc4ihop" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
 [ext_resource type="PackedScene" uid="uid://tso8mvreq6g3" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" uid="uid://c0xxh5m85aajl" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
-[ext_resource type="Texture2D" path="res://assets/sprites/castle_crashers/ufo_closed.png" id="4_ufo1"]
-[ext_resource type="Texture2D" uid="uid://jrslky6ah27t" path="res://assets/sprites/castle_crashers/ufo_shadow.png" id="5_shadow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/ufo_closed.png" id="4_ufo1"]
+[ext_resource type="Texture2D" uid="uid://jrslky6ah27t" path="res://assets/sprites/bio-harvest-2.5D/ufo_shadow.png" id="5_shadow"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")

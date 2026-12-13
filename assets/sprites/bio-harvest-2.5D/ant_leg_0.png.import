@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqu0hd2luwe8m"
-path="res://.godot/imported/cow_body_panic.png-65ef860e6a559c352b6e250fbb4cc05c.ctex"
+uid="uid://dyvun8ocobqmj"
+path="res://.godot/imported/ant_leg_0.png-51a5adc93174c54070d038c607f971a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/cow_body_panic.png"
-dest_files=["res://.godot/imported/cow_body_panic.png-65ef860e6a559c352b6e250fbb4cc05c.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/ant_leg_0.png"
+dest_files=["res://.godot/imported/ant_leg_0.png-51a5adc93174c54070d038c607f971a4.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://388q7c5dfddm"
-path="res://.godot/imported/ant_leg_3.png-4f5f0e26dcbbfc387c1238d2af7b661a.ctex"
+uid="uid://burxu88wyen35"
+path="res://.godot/imported/ufo_scale_3.png-4f036d00de9586e16b16d8501bcc1186.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/ant_leg_3.png"
-dest_files=["res://.godot/imported/ant_leg_3.png-4f5f0e26dcbbfc387c1238d2af7b661a.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/ufo_scale_3.png"
+dest_files=["res://.godot/imported/ufo_scale_3.png-4f036d00de9586e16b16d8501bcc1186.ctex"]
 
 [params]
 

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://c4qr513fcs4f5"
-path="res://.godot/imported/scrap_pebble.png-8bb257316e082a4154134d5331ff1cc2.ctex"
+uid="uid://db1256bt8b2h7"
+path="res://.godot/imported/cow_body.png-53348c9427d02011ab4dc0f12613790a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/castle_crashers/scrap_pebble.png"
-dest_files=["res://.godot/imported/scrap_pebble.png-8bb257316e082a4154134d5331ff1cc2.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/cow_body.png"
+dest_files=["res://.godot/imported/cow_body.png-53348c9427d02011ab4dc0f12613790a.ctex"]
 
 [params]
 

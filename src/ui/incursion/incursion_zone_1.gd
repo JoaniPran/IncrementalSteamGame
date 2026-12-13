@@ -1,6 +1,7 @@
 extends Node2D
 
 const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
+const EntityShadowHelper = preload("res://src/ui/incursion/entity_shadow_helper.gd")
 
 const GROUND_Y: float = 820.0
 const GROUND_Z_MIN: float = 560.0
@@ -23,45 +24,49 @@ const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
 )
 const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/scrap_pebble.tres")
 
-const UFO_CLOSED_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ufo_closed.png")
-const UFO_OPEN_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ufo_open.png")
+const UFO_CLOSED_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/ufo_closed.png"
+)
+const UFO_OPEN_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ufo_open.png")
 const UFO_BASE_WIDTH_PX: float = 200.0
-const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant.png")
-const ANT_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_body.png")
-const ANT_LEG_0_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_0.png")
-const ANT_LEG_1_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_1.png")
-const ANT_LEG_2_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_2.png")
-const ANT_LEG_3_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_3.png")
+const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant.png")
+const ANT_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_body.png")
+const ANT_LEG_0_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_0.png")
+const ANT_LEG_1_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_1.png")
+const ANT_LEG_2_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_2.png")
+const ANT_LEG_3_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_3.png")
 const ANT_RIG_SCALE: float = 0.085
 const ANT_WALK_SPEED_MULT: float = 1.9
 const ANT_WALK_SWING_RAD: float = 0.48
 const ANT_PANIC_SWING_RAD: float = 0.95
-const COW_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow.png")
-const COW_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow_body.png")
+const COW_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cow.png")
+const COW_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cow_body.png")
 const COW_BODY_PANIC_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/cow_body_panic.png"
+	"res://assets/sprites/bio-harvest-2.5D/cow_body_panic.png"
 )
 const COW_PANIC_BODY_SCALE: float = 0.83
 const COW_LEG_BACK_NEAR_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/cow_leg_back_near.png"
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_back_near.png"
 )
 const COW_LEG_BACK_FAR_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/cow_leg_back_far.png"
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_back_far.png"
 )
 const COW_LEG_FRONT_NEAR_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/cow_leg_front_near.png"
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_front_near.png"
 )
 const COW_LEG_FRONT_FAR_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/cow_leg_front_far.png"
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_front_far.png"
 )
 const COW_RIG_SCALE: float = 0.18
 const COW_WALK_SPEED_RAD: float = 8.5
 const COW_WALK_SWING_RAD: float = 0.42
 const COW_PANIC_SWING_RAD: float = 0.85
-const BOULDER_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/boulder_beast.png")
-const SCRAP_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/scrap_pebble.png")
+const BOULDER_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/boulder_beast.png"
+)
+const SCRAP_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/scrap_pebble.png")
 const SCRAP_SCREW_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/castle_crashers/scrap_screw.png"
+	"res://assets/sprites/bio-harvest-2.5D/scrap_screw.png"
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
 
@@ -130,6 +135,7 @@ class TiledLayer:
 
 
 var _entity_nodes: Dictionary = {}
+var _entity_shadows: Dictionary = {}
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
 var _cow_walk_phase: float = 0.0
@@ -283,9 +289,6 @@ func _update_camera_follow(delta: float) -> void:
 		target_x, _zone_camera.position.x, delta
 	)
 	_zone_camera.position.x = result.camera_x
-	# result.scroll_active gates procedural terrain generation: it is true only
-	# when the ship left the central third, so no terrain is generated inside
-	# the deadzone. The vertical camera axis is intentionally left untouched.
 
 
 func _connect_session_signals() -> void:
@@ -586,6 +589,9 @@ func _sync_ground_entities() -> void:
 		if entity == null:
 			continue
 		var visual: Node2D = _get_or_create_entity_visual(entity)
+		EntityShadowHelper.sync_shadow(
+			_entity_shadows, _ground_entities, entity, Y_SORT_BASE_Z_INDEX
+		)
 		visual.visible = entity.is_active
 		if entity.is_active:
 			var shake_x: float = (
