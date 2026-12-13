@@ -7,12 +7,14 @@ enum ControlMode {
 }
 
 const CURSOR_STOP_THRESHOLD_PX: float = 2.0
+const CURSOR_SOFT_ZONE_PX: float = 64.0
 const MOUSE_RETAKE_THRESHOLD_PX: float = 4.5
-const CURSOR_RESPONSIVENESS: float = 14.0
 const BASE_KEYBOARD_MAX_SPEED: float = 760.0
 const BASE_KEYBOARD_ACCEL: float = 3800.0
 const BASE_KEYBOARD_DECEL: float = 4200.0
 const MAX_TILT_ANGLE_RAD: float = 0.6
+const VISUAL_MAX_TILT_RAD: float = 0.22
+const TILT_SMOOTHNESS: float = 10.0
 
 var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var velocity: Vector2 = Vector2.ZERO
@@ -77,28 +79,55 @@ func step(
 		if safe_mouse.distance_to(keyboard_entry_mouse_pos) > MOUSE_RETAKE_THRESHOLD_PX:
 			control_mode = ControlMode.MOUSE
 
+	var input_direction: Vector2 = Vector2.ZERO
 	if control_mode == ControlMode.MOUSE:
 		target_world_pos = clamped_mouse
-		var delta_pos: Vector2 = target_world_pos - position
-		if delta_pos.length() < CURSOR_STOP_THRESHOLD_PX:
-			velocity = Vector2.ZERO
-			return
-		var factor: float = 1.0 - exp(-CURSOR_RESPONSIVENESS * safe_dt)
-		var next_pos: Vector2 = bounds.clamp_position(position + delta_pos * factor)
-		velocity = (next_pos - position) / safe_dt
-		position = next_pos
-		return
+		input_direction = compute_mouse_input_direction(target_world_pos)
+	elif has_keyboard_input:
+		input_direction = keyboard_dir.normalized()
 
+	_apply_movement_physics(safe_dt, input_direction, bounds)
+
+	if control_mode == ControlMode.KEYBOARD:
+		target_world_pos = position
+
+
+func compute_mouse_input_direction(target_pos: Vector2) -> Vector2:
+	var delta_pos: Vector2 = target_pos - position
+	var dist: float = delta_pos.length()
+	if dist <= CURSOR_STOP_THRESHOLD_PX:
+		return Vector2.ZERO
+	var ramp_span: float = maxf(CURSOR_SOFT_ZONE_PX - CURSOR_STOP_THRESHOLD_PX, 1.0)
+	var strength: float = clampf((dist - CURSOR_STOP_THRESHOLD_PX) / ramp_span, 0.0, 1.0)
+	return (delta_pos / dist) * strength
+
+
+func _apply_movement_physics(
+	safe_dt: float,
+	input_direction: Vector2,
+	bounds: SafeAirspaceBounds,
+) -> void:
 	var scale_inv: float = 1.0 / framing_scale
 	var max_speed: float = BASE_KEYBOARD_MAX_SPEED * scale_inv
 	var accel: float = BASE_KEYBOARD_ACCEL * scale_inv
 	var decel: float = BASE_KEYBOARD_DECEL * scale_inv
 
-	if has_keyboard_input:
-		var desired_velocity: Vector2 = keyboard_dir.normalized() * max_speed
+	var input_len: float = input_direction.length()
+	if input_len > 0.0:
+		var clamped_dir: Vector2 = (
+			input_direction / input_len if input_len > 1.0 else input_direction
+		)
+		var desired_velocity: Vector2 = clamped_dir * max_speed
 		velocity = velocity.move_toward(desired_velocity, accel * safe_dt)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, decel * safe_dt)
 
 	position = bounds.clamp_position(position + velocity * safe_dt)
-	target_world_pos = position
+
+	var target_tilt: float = clampf(
+		(velocity.x / maxf(max_speed, 1.0)) * VISUAL_MAX_TILT_RAD,
+		-MAX_TILT_ANGLE_RAD,
+		MAX_TILT_ANGLE_RAD
+	)
+	var tilt_factor: float = 1.0 - exp(-TILT_SMOOTHNESS * safe_dt)
+	tilt_angle_rad = lerpf(tilt_angle_rad, target_tilt, tilt_factor)

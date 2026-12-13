@@ -64,6 +64,8 @@ func set_pause_open(open: bool) -> void:
 		GameSession.set_incursion_paused(false)
 		visible = false
 		modulate.a = 0.0
+		if get_viewport() != null:
+			get_viewport().gui_release_focus()
 
 
 func _animate_fade(target_alpha: float) -> void:

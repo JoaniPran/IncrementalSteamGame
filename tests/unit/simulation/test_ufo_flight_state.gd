@@ -151,3 +151,78 @@ func test_framing_scale_scales_keyboard_speed_proportionally_and_clamps_tilt() -
 	assert_almost_eq(flight_1x.tilt_angle_rad, 0.6, 1e-6)
 	flight_1x.set_tilt_angle(-2.0)
 	assert_almost_eq(flight_1x.tilt_angle_rad, -0.6, 1e-6)
+
+
+func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void:
+	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		80.0, 3760.0, 340.0, 740.0, 960.0, false
+	)
+	var start_pos: Vector2 = Vector2(960.0, 500.0)
+	var mouse_flight: UfoFlightState = UfoFlightState.new(start_pos)
+	var key_flight: UfoFlightState = UfoFlightState.new(start_pos)
+
+	var far_right_target: Vector2 = Vector2(5000.0, 500.0)
+	for _i: int in range(20):
+		mouse_flight.step(0.016, far_right_target, Vector2.ZERO, bounds)
+		key_flight.step(0.016, start_pos, Vector2.RIGHT, bounds)
+
+	assert_almost_eq(
+		mouse_flight.position.x,
+		key_flight.position.x,
+		1e-3,
+		"Mouse and keyboard must travel identically under the unified physics pipeline"
+	)
+	assert_almost_eq(
+		mouse_flight.velocity.x,
+		key_flight.velocity.x,
+		1e-3,
+		"Mouse and keyboard must share identical acceleration and max speed"
+	)
+	assert_almost_eq(
+		mouse_flight.tilt_angle_rad,
+		key_flight.tilt_angle_rad,
+		1e-4,
+		"Mouse and keyboard must produce identical visual hull tilt"
+	)
+	assert_gt(mouse_flight.tilt_angle_rad, 0.0, "Moving right must tilt hull positively")
+
+
+func test_mouse_smooth_deadzone_scales_direction_and_beam_activation_never_recenters() -> void:
+	var start_pos: Vector2 = Vector2(1800.0, 500.0)
+	var flight: UfoFlightState = UfoFlightState.new(start_pos)
+
+	assert_eq(
+		flight.compute_mouse_input_direction(start_pos + Vector2(1.5, 0.0)),
+		Vector2.ZERO,
+		"Inside inner deadzone (<= 2px), input_direction must be ZERO"
+	)
+	var mid_dir: Vector2 = flight.compute_mouse_input_direction(start_pos + Vector2(33.0, 0.0))
+	assert_gt(mid_dir.x, 0.0)
+	assert_lt(mid_dir.x, 1.0)
+	var full_dir: Vector2 = flight.compute_mouse_input_direction(start_pos + Vector2(200.0, 0.0))
+	assert_almost_eq(full_dir.x, 1.0, 1e-5)
+
+	# Activating tractor beam (Spacebar) at an off-center position must never recenter UFO
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.airspace_bounds = SafeAirspaceBounds.new(80.0, 3760.0, 340.0, 740.0, 960.0, false)
+	session.belt_scroller_hover_altitude = 220.0
+	session.flight_state.position = Vector2(2100.0, 520.0)
+	session.flight_state.keyboard_entry_mouse_pos = Vector2(2100.0, 520.0)
+	session.flight_state.control_mode = UfoFlightState.ControlMode.KEYBOARD
+
+	session.step_frame(0.016, Vector2(2100.0, 520.0), Vector2.ZERO, false)
+	session.step_frame(0.1, Vector2(2100.0, 520.0), Vector2.ZERO, true)
+
+	assert_true(session.tractor_beam_active, "Beam must activate on fresh press")
+	assert_almost_eq(
+		session.flight_state.position.x,
+		2100.0,
+		1e-3,
+		"Pressing Spacebar must never recenter UFO X"
+	)
+	assert_almost_eq(
+		session.beam_state.ground_contact_point.x,
+		2100.0,
+		1e-3,
+		"Beam ground contact must stay at current shadow X"
+	)

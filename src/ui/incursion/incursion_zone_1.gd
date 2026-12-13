@@ -146,6 +146,9 @@ var _invulnerable_pulse_phase: float = 0.0
 var _camera_follow: CameraHorizontalFollow = null
 var _horizontal_tiler: HorizontalTiler = null
 var _tiled_layers: Array[TiledLayer] = []
+var _mouse_guide_active: bool = false
+var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
+var _has_screen_mouse_sample: bool = false
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
@@ -183,6 +186,11 @@ func _ready() -> void:
 	_connect_session_signals()
 	_spawn_initial_ground_entities()
 	_sync_from_session()
+	if get_viewport() != null:
+		get_viewport().gui_release_focus()
+		_last_screen_mouse_pos = get_viewport().get_mouse_position()
+		_has_screen_mouse_sample = true
+	_mouse_guide_active = false
 
 
 func _configure_belt_scroller_session() -> void:
@@ -226,10 +234,33 @@ func _process(delta: float) -> void:
 		if incursion != null and incursion.belt_scroller_hover_altitude > 0.0
 		else 0.0
 	)
-	var mouse_world_pos: Vector2 = get_global_mouse_position() - Vector2(0.0, hover_alt)
 	var keyboard_dir: Vector2 = Input.get_vector(
 		&"move_left", &"move_right", &"move_up", &"move_down"
 	)
+	var screen_mouse: Vector2 = (
+		get_viewport().get_mouse_position() if get_viewport() != null else _last_screen_mouse_pos
+	)
+	if keyboard_dir.length_squared() > 0.0:
+		_mouse_guide_active = false
+		_last_screen_mouse_pos = screen_mouse
+		_has_screen_mouse_sample = true
+	elif not _has_screen_mouse_sample:
+		_last_screen_mouse_pos = screen_mouse
+		_has_screen_mouse_sample = true
+	elif screen_mouse.distance_to(_last_screen_mouse_pos) > UfoFlightState.MOUSE_RETAKE_THRESHOLD_PX:
+		_mouse_guide_active = true
+		_last_screen_mouse_pos = screen_mouse
+
+	var current_ufo_pos: Vector2 = (
+		incursion.flight_state.position
+		if incursion != null and incursion.flight_state != null
+		else _ufo_node.position
+	)
+	var mouse_world_pos: Vector2 = current_ufo_pos
+	if _mouse_guide_active:
+		mouse_world_pos = get_global_mouse_position() - Vector2(0.0, hover_alt)
+	elif incursion != null and incursion.flight_state != null:
+		incursion.flight_state.keyboard_entry_mouse_pos = current_ufo_pos
 	var beam_held: bool = Input.is_action_pressed(&"tractor_beam")
 	GameSession.step_incursion_controls(delta, mouse_world_pos, keyboard_dir, beam_held)
 	if _beam_overloaded:
