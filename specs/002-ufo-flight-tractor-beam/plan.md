@@ -71,6 +71,7 @@ res://
 │   │       ├── safe_airspace_bounds.gd          # (+ .uid) Nuevo: límites seguros y clamping
 │   │       ├── ufo_flight_state.gd              # (+ .uid) Nuevo: vuelo exponencial, teclado y zoom
 │   │       ├── tractor_beam_state.gd            # (+ .uid) Nuevo: columna OBB rotada, recorte suelo y fases
+│   │       ├── camera_horizontal_follow.gd      # (+ .uid) Nuevo (Fix S1): deadzone tercio central + gate de terreno
 │   │       └── incursion_session.gd             # Extendido: integra vuelo, rayo, pausa y contratos
 │   ├── services/
 │   │   └── game_session.gd                      # Extendido: comandos tipados y signals de vuelo/rayo
@@ -84,6 +85,7 @@ res://
         │   ├── test_safe_airspace_bounds.gd     # (+ .uid) Nuevo: tests GUT de franja aérea
         │   ├── test_ufo_flight_state.gd         # (+ .uid) Nuevo: tests GUT 30 vs 144 FPS, zona muerta, teclado/mouse
         │   ├── test_tractor_beam_state.gd       # (+ .uid) Nuevo: tests GUT fases, OBB rotada, suelo y fresh-press
+        │   ├── test_camera_horizontal_follow.gd # (+ .uid) Nuevo (Fix S1): deadzone tercio central y gate de terreno
         │   └── test_incursion_session.gd        # Extendido: integración pura de step_frame y pausa
         └── services/
             └── test_game_session_contract.gd    # Extendido: contratos de comandos, signals y bloqueos

@@ -105,6 +105,22 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ---
 
+## Phase 6: Fix Sprint 1 — Deadzone Horizontal de Cámara y Gate de Generación de Terreno
+
+**Purpose**: Corregir la sensibilidad horizontal de la cámara aplicando una zona muerta central de un tercio del viewport (regla formal **FR-014**), de modo que la cámara permanezca fija y no dispare generación procedural de terreno mientras la nave maniobre dentro del tercio central, y solo siga/genera al cruzar los umbrales `1/3`/`2/3`.
+
+### Tests for Fix (TDD — Red First) ⚠️
+
+- [ ] T066 [FIX] Escribir tests unitarios GUT (verificando fallo inicial) para `CameraHorizontalFollow` en `tests/unit/simulation/test_camera_horizontal_follow.gd` (junto a su `.uid`) cubriendo: cámara inmóvil (`camera_x` sin cambios) y `scroll_active == false` dentro del tercio central `[1/3, 2/3]` (umbrales inclusivos); desplazamiento proporcional y `scroll_active == true` al cruzar el borde izquierdo (`< 1/3`) o derecho (`> 2/3`); clamp a `[world_min_x + half_view, world_max_x − half_view]`; saneamiento de `NaN`/`INF`/`delta < 0`; convergencia suavizada al objetivo *rubber-band* y ausencia de regresión en el eje vertical (la clase solo opera sobre `x`).
+
+### Implementation for Fix (TDD — Green & Refactor)
+
+- [ ] T067 [FIX] Implementar `CameraHorizontalFollow` (`RefCounted`) en `src/core/simulation/camera_horizontal_follow.gd` (junto a su `.uid`) cumpliendo `data-model.md` §5 (`viewport_half_width`, `smoothness`, `world_min_x`, `world_max_x`, `DEADZONE_CENTER_FRACTION = 1/3`, `StepResult.camera_x`, `StepResult.scroll_active`) (depende de T066)
+- [ ] T068 [FIX] Integrar `CameraHorizontalFollow` en `src/ui/incursion/incursion_zone_1.gd` reemplazando el lerp directo de `_update_camera_follow` por `follow.step(...)`; escribir `_zone_camera.position.x = result.camera_x` y exponer `result.scroll_active` como gate de generación procedural de terreno, sin tocar el eje vertical (depende de T067)
+- [ ] T069 [FIX] Ejecutar la suite GUT headless completa, `verify_core_coverage.gd` (`100%` en `src/core/`), `gdlint` y `gdformat --check`, y auditar el emparejado de `.uid` de los archivos nuevos/modificados
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -114,6 +130,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 - **Phase 3 (`[US1]` - P1 MVP)** → depende de Phase 2.
 - **Phase 4 (`[US2]` - P2)** → depende de Phase 2 (y `T060`/`T062` se acoplan limpiamente sobre `T052`/`T055` de `[US1]`).
 - **Phase 5 (Polish)** → depende de Phase 3 y Phase 4 completas.
+- **Phase 6 (Fix Sprint 1)** → depende de Phase 4 (`[US2]`); corrige el seguimiento horizontal de cámara de `incursion_zone_1.gd` sin alterar `[US1]`.
 
 ### Parallel Opportunities
 

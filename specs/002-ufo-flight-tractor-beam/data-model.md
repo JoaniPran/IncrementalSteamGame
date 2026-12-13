@@ -86,3 +86,35 @@ Se integra limpiamente con la iteración `001` sin romper su contrato previo:
 - `step_frame(dt: float, mouse_world_pos: Vector2, keyboard_dir: Vector2, beam_held: bool) -> Array[StringName]` (retorna los IDs de entidades liberadas si el rayo se desactivó en este frame; acota `dt` con `SimulationEngine.MAX_FRAME_DELTA`).
 - `set_paused(paused: bool) -> Array[StringName]` (al pausar, congela vuelo y fuerza `beam_state.force_off()`).
 - Sincroniza `tractor_beam_active = beam_state.is_suction_enabled()` para mantener 100% compatibilidad con la iteración `001`.
+
+---
+
+## 5. `CameraHorizontalFollow` (`RefCounted`)
+
+Política pura de seguimiento horizontal de cámara con **deadzone del tercio central** (regla formal **FR-014**). Reside en `res://src/core/simulation/camera_horizontal_follow.gd` y centraliza toda la matemática de seguimiento para que `IncursionZone1` solo aplique el resultado a `_zone_camera.position.x`.
+
+| Campo | Tipo | Valor Inicial | Invariante |
+|-------|------|---------------|------------|
+| `viewport_half_width` | `float` | `960.0` | `> 0.0` (medio ancho visible en unidades de mundo, ya ajustado por `zoom`) |
+| `smoothness` | `float` | `8.0` | `> 0.0` (tasa del suavizado exponencial `1 − exp(−smoothness·dt)`) |
+| `world_min_x` | `float` | `0.0` | `<= world_max_x` |
+| `world_max_x` | `float` | `3840.0` | `>= world_min_x` |
+
+**Constantes de tuning**:
+- `DEADZONE_CENTER_FRACTION: float = 1.0 / 3.0` (el tercio central libre; media zona muerta = `viewport_half_width / 3` = `ancho_visible / 6`).
+- `MAX_STEP_DELTA: float = 0.1` (techo por frame para el suavizado, igual al clamp original de cámara).
+
+**Resultado por paso (`StepResult`, clase interna)**:
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `camera_x` | `float` | Nueva posición `x` de la cámara tras aplicar deadzone + suavizado + clamp de mundo |
+| `scroll_active` | `bool` | `true` cuando la nave abandonó el tercio central (gate de generación procedural de terreno) |
+
+**Operaciones clave**:
+- `get_deadzone_half_width() -> float`: retorna `viewport_half_width / 3` (media zona muerta horizontal).
+- `is_within_deadzone(target_x: float, camera_x: float) -> bool`: `abs(target_x − camera_x) <= deadzone_half` (umbrales inclusivos); entradas `NaN`/`INF` se tratan como *dentro* de la zona muerta (sin scroll).
+- `get_scroll_target_x(target_x: float, camera_x: float) -> float`: objetivo «rubber-band» — si la nave excede el borde derecho retorna `target_x − deadzone_half`; si excede el izquierdo retorna `target_x + deadzone_half`; en caso contrario retorna `camera_x` (sin desplazamiento).
+- `get_clamped_camera_x(x: float) -> float`: acota a `[world_min_x + viewport_half_width, world_max_x − viewport_half_width]` (con `max >= min` garantizado).
+- `step(target_x: float, current_x: float, delta: float) -> StepResult`: compone `is_within_deadzone` → `get_scroll_target_x` → `get_clamped_camera_x` → `lerpf(current_x, clamped_target, 1 − exp(−smoothness·clamp(delta, 0, 0.1)))`, y expone `scroll_active = !is_within_deadzone(...)`.
+
+**Nota de acoplamiento (Principio I)**: la clase NO conoce `Camera2D` ni `Node`; `IncursionZone1` es la única que escribe `_zone_camera.position.x = result.camera_x` y usa `result.scroll_active` como disparador del generador procedural de terreno (contrato futuro).

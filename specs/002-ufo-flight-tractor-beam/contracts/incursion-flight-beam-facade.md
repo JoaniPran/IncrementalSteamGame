@@ -54,6 +54,7 @@ En cada `_process(delta: float)`:
    - Geometría del polígono `%TractorBeam` (capa 7, envolviendo entidades de capa 6): proyectado verticalmente desde la compuerta inferior del OVNI hasta `(incursion.flight_state.position.x, ground_y)`, con ancho `effective_width` y opacidad/escala modulada por `beam_state.phase_progress`.
    - `%BeamGroundRing` (contorno/resplandor de contacto integrado a `%UfoGroundShadow`, capa 5): posicionado en `beam_state.ground_contact_point`, visible cuando `beam_state.is_suction_enabled()`, con ancho visual exacto `beam_state.effective_width`.
    - `%TractorBeamSfx` (`AudioStreamPlayer` en bus `GameSession.BUS_SFX`): en reproducción continua cuando `beam_state.is_suction_enabled()` y detenido de inmediato cuando pasa a `RETRACTING` / `OFF`.
+   - **Seguimiento horizontal de cámara con deadzone (Fix Sprint 1)**: `IncursionZone1` delega el cálculo a la clase pura `CameraHorizontalFollow` (`res://src/core/simulation/camera_horizontal_follow.gd`). Cada frame: `follow.viewport_half_width = CAMERA_VIEWPORT_HALF_WIDTH / max(zoom.x, 0.1)`; `result = follow.step(ground_x, _zone_camera.position.x, delta)`; luego `_zone_camera.position.x = result.camera_x`. El flag `result.scroll_active` es el **gate exclusivo** de la generación procedural de terreno (`true` solo cuando la nave abandonó el tercio central); dentro del tercio central la cámara permanece inmóvil en `x` y no se genera terreno. El eje vertical no se modifica.
 
 ---
 
