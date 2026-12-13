@@ -75,6 +75,9 @@ Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
 | `beam_axis_ground_intersect` | `Vector2` | `(960.0, 820.0)` | Intersección del eje inclinado del rayo con `ground_y` (recorte del polígono) |
 | `beam_length` | `float` | `656.0` | Distancia `hatch_world_origin` → `beam_axis_ground_intersect` (`>= 0.0`) |
 | `captured_entity_ids` | `Array[StringName]` | `[]` | Entidades detectadas dentro de la columna; se vacía y notifica liberación al pasar a `RETRACTING` / `OFF` |
+| `is_overloaded` | `bool` | `false` | `true` cuando al menos una entidad orgánica en el haz supera `max_weight_capacity`; lo fija `AbductionLoopController` cada frame |
+| `has_active_prey` | `bool` | `false` | `true` cuando existe al menos una presa en `ABDUCTING`; lo fija `AbductionLoopController` cada frame (gobierna gradiente vs. color de reposo) |
+| `active_radial_efficiency` | `float` | `1.0` | Eficiencia radial **mínima** entre las presas en `ABDUCTING` (`[0.25, 1.0]`, la de mayor esfuerzo); `1.0` cuando no hay presas; alimenta `suction_color(...)` |
 
 **Constantes de tuning (acople de tilt y gradiente radial)**:
 - `BEAM_TILT_COUPLING: float = 0.5` (acople multiplicativo `beam_angle = tilt · 0.5`)
@@ -82,14 +85,15 @@ Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
 - `BEAM_TILT_SMOOTHNESS: float = 10.0` (tasa exponencial del suavizado del ángulo del rayo)
 - `RADIAL_EDGE_FLOOR: float = 0.25` (piso de eficiencia radial en el borde lateral)
 - `RADIAL_FALLOFF_EXPONENT: float = 2.0` (exponente de la caída cuadrática)
-- `SUCTION_TINT_CENTER_COLOR: Color = Color(0.35, 0.85, 1.0)` (celeste, eje central)
-- `SUCTION_TINT_EDGE_COLOR: Color = Color(1.0, 0.45, 0.10)` (naranja, borde / alto esfuerzo)
-- `OVERLOAD_TINT_COLOR: Color = Color(1.0, 0.25, 0.18)` (rojo de sobrecarga global)
+- `SUCTION_COLOR_ORANGE: Color = Color(1.0, 0.45, 0.10)` (naranja, borde / eficiencia mínima `0.25`)
+- `SUCTION_COLOR_YELLOW: Color = Color(1.0, 0.90, 0.15)` (amarillo, eficiencia media `0.625`)
+- `SUCTION_COLOR_GREEN: Color = Color(0.20, 0.95, 0.55)` (verde, eje central / eficiencia máxima `1.0`)
+- `OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18)` (rojo de sobrecarga global, solo haz + anillo)
 
 **Operaciones puras clave (testeables)**:
 - `coupled_beam_angle(tilt: float) -> float`: `clampf(tilt · BEAM_TILT_COUPLING, −MAX_BEAM_TILT_RAD, MAX_BEAM_TILT_RAD)`.
 - `radial_efficiency(effort: float) -> float`: `RADIAL_EDGE_FLOOR + (1 − RADIAL_EDGE_FLOOR)·(1 − effort)^RADIAL_FALLOFF_EXPONENT`.
-- `suction_tint_color(effort: float) -> Color`: `SUCTION_TINT_CENTER_COLOR.lerp(SUCTION_TINT_EDGE_COLOR, clampf(effort, 0, 1))`.
+- `suction_color(efficiency: float) -> Color`: gradiente continuo de 3 puntos claveado en `radial_efficiency ∈ [0.25, 1.0]` — `naranja` en `0.25`, `amarillo` en `0.625` (punto medio), `verde` en `1.0`; interpolación lineal por tramos (`clampf` fuera de rango).
 - `get_radial_effort(world_point) -> float`: esfuerzo lateral normalizado `[0, 1]` (`0` eje, `1` borde).
 - `is_point_in_beam(world_point, body_radius = 0.0) -> bool`: `lateral <= ancho/2 + radio_cuerpo`.
 - `get_suction_effectiveness_at(world_point, min_floor = 0.20, body_radius = 0.0) -> float`: `vertical · radial`.
