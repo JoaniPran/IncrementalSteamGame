@@ -41,6 +41,10 @@ const ANT_WALK_SWING_RAD: float = 0.48
 const ANT_PANIC_SWING_RAD: float = 0.95
 const COW_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow.png")
 const COW_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow_body.png")
+const COW_BODY_PANIC_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/cow_body_panic.png"
+)
+const COW_PANIC_BODY_SCALE: float = 0.83
 const COW_LEG_BACK_NEAR_TEXTURE: Texture2D = preload(
 	"res://assets/sprites/castle_crashers/cow_leg_back_near.png"
 )
@@ -591,6 +595,17 @@ func _animate_cow_rig(entity: TerrainEntityState) -> void:
 	cow_rig.rig.scale = Vector2(COW_RIG_SCALE * facing, COW_RIG_SCALE)
 
 	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var is_in_beam: bool = is_abducting or entity.is_overloaded
+	var target_body_tex: Texture2D = (
+		COW_BODY_PANIC_TEXTURE if is_in_beam else COW_BODY_TEXTURE
+	)
+	if cow_rig.body.texture != target_body_tex:
+		cow_rig.body.texture = target_body_tex
+		cow_rig.body.scale = (
+			Vector2(COW_PANIC_BODY_SCALE, COW_PANIC_BODY_SCALE)
+			if is_in_beam
+			else Vector2.ONE
+		)
 	var phase: float = (_cow_walk_phase * (2.6 if is_abducting else 1.0)) + cow_rig.phase_offset
 	var amp: float = COW_PANIC_SWING_RAD if is_abducting else COW_WALK_SWING_RAD
 	var swing: float = sin(phase) * amp
