@@ -51,6 +51,9 @@ signal tractor_beam_overload_changed(is_overloaded: bool)
   - Inside beam OBB, returns `clampf(1.0 - (along / effective_vertical_reach), clampf(min_floor, 0.0, 1.0), 1.0)`.
 - `TractorBeamState.is_overloaded: bool`
   - Updated each frame by `AbductionLoopController`; `true` iff at least one organic entity inside the beam has `weight_ratio > params.max_weight_capacity`.
+- `IncursionAbductionParams` (Fix #2): añade `abduction_speed_multiplier` (`0.40`), `drag_response` (`20.0`) y `lateral_speed_cap_factor` (`1.25`), todos saneados a no-negativo.
+- `AbductionLoopController.has_active_abduction() -> bool`: `true` si existe al menos una entidad en `ABDUCTING`; `IncursionSession.step_frame` lo usa para fijar `flight_state.speed_multiplier`.
+- `TerrainEntityState.abduction_tint: Color` (Fix #2): tintado por esfuerzo radial en `ABDUCTING` (celeste↔naranja) o rojo de sobrecarga global; `Color.WHITE` en reposo.
 - `IncursionSession`:
   - Owns `abduction_controller: AbductionLoopController`.
   - `step_frame(...)` continues returning `Array[StringName]` (released entity IDs) for full backward compatibility with `SPEC-002` tests, and stores the latest `AbductionFrameEvents` in `last_abduction_events` (plus `get_last_abduction_events() -> AbductionFrameEvents`).
@@ -73,7 +76,7 @@ Modular sub-scene instantiated inside `IncursionZone1.tscn` under `HudLayer`.
 Presentation & input layer only (zero simulation math):
 - `%UfoNode`: applies micro-impulse scale/shake (`duration < 0.12 s`, amplified when `size_multiplier >= 2.0`).
 - `%TractorBeam` & `%BeamGroundRing`: switches to overload tint/pulse when `beam_state.is_overloaded == true`.
-- `%GroundEntities`: synchronizes entity visuals from `GameSession.get_incursion_entities()`, applying `-15°..+15°` pendulum oscillation + vertical stretch in `ABDUCTING`, resistance vibration when `is_overloaded`, and resetting `scale = Vector2.ONE` / `rotation = 0.0` on `GROUND_PATROL`.
+- `%GroundEntities`: synchronizes entity visuals from `GameSession.get_incursion_entities()`, applying `-15°..+15°` pendulum oscillation + vertical stretch in `ABDUCTING`, resistance vibration when `is_overloaded`, resetting `scale = Vector2.ONE` / `rotation = 0.0` on `GROUND_PATROL`, and `modulate = entity.abduction_tint` (celeste↔naranja por esfuerzo radial, rojo en sobrecarga, `WHITE` en reposo).
 - `%FloatingPopupLayer`: spawns ascending `+<reward_display>` labels at capture `world_pos`.
 - `%HatchParticles`: emits downward burst from hatch; color is cartoon red when `gore_enabled == true`, `#39FF14` when `gore_enabled == false`.
 - `%AudioPool`: dedicated `AudioStreamPlayer` nodes on bus `SFX` (`3` panic voice players indexed by `slot_index` with `pitch_scale` `0.9–1.15`, plus `3` blender layer players with `pitch_scale` `0.92–1.12`).

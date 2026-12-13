@@ -129,6 +129,24 @@
 
 ---
 
+## Phase 7: Fix #2 — Gradiente Radial de Succión, Retención y Tintado por Esfuerzo (rama `fix/tractor-beam-hitbox-and-drag`)
+
+**Purpose**: Aplicar un gradiente radial de fuerza de succión (cuadrático, piso `0.25`), amortiguar la velocidad lateral de la presa para evitar el efecto honda/catapulta (damping exponencial + tope lateral) y añadir el tintado por esfuerzo de la presa (celeste↔naranja, rojo de sobrecarga global), además del frenado de la nave durante abducción activa (`×0.40`). Se implementa sobre la rama activa `fix/tractor-beam-hitbox-and-drag` con TDD estricto.
+
+### Tests for Fix #2 (TDD — Red First) ⚠️
+
+- [ ] T099 [FIX2] Extender `tests/unit/simulation/test_abduction_loop_controller.gd` (junto a su `.uid`) cubriendo: mayor fuerza de succión cerca del eje central que en los bordes (gradiente radial), retención sin catapulta al mover la nave (velocidad lateral acotada a `suction_power · 1.25` y damping), `has_active_abduction()` y `abduction_tint` (celeste↔naranja según esfuerzo, rojo de sobrecarga en `is_overloaded`)
+- [ ] T100 [P] [FIX2] Extender `tests/unit/simulation/test_terrain_entity_state.gd` cubriendo `abduction_tint` (default `WHITE` y reset) y los nuevos parámetros `abduction_speed_multiplier`/`drag_response`/`lateral_speed_cap_factor` (defaults + sanitize)
+
+### Implementation for Fix #2 (TDD — Green & Refactor)
+
+- [ ] T101 [FIX2] Actualizar `src/core/simulation/incursion_abduction_params.gd` (`abduction_speed_multiplier`, `drag_response`, `lateral_speed_cap_factor` + sanitize), `src/core/simulation/terrain_entity_state.gd` (`abduction_tint` + reset) y `src/core/simulation/abduction_loop_controller.gd` (damping exponencial, tope lateral, tint por esfuerzo y `has_active_abduction()`) (depende de T099, T100)
+- [ ] T102 [FIX2] Actualizar `src/core/simulation/incursion_session.gd` (fijar `flight_state.speed_multiplier = params.abduction_speed_multiplier` si `has_active_abduction()`, `1.0` en caso contrario) y `src/core/economy/mothership_upgrade_effects.gd` (copiar los nuevos campos en `resolve_params`) (depende de T101)
+- [ ] T103 [FIX2] Actualizar `src/ui/incursion/incursion_zone_1.gd` para aplicar `modulate = entity.abduction_tint` a las presas (depende de T101)
+- [ ] T104 [FIX2] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), auditar el emparejado de `.uid`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

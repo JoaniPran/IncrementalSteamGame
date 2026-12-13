@@ -101,4 +101,5 @@ res://
 ## Scope Control
 
 - **Incluido**: Vuelo 2D del OVNI (`2.1.1`), proyección y área de detección activa del rayo tractor (`2.2.1`), bucle SFX, anillo de contacto en suelo y contratos parametrizados hacia historias futuras.
+- **Incluido (Fix #2, 2026-12-13)**: hitbox ampliada (`effective_width` `120 → 180` + captura por cuerpo), tilt del casco derivado del desplazamiento horizontal, acople suave del rayo al tilt (`×0.5`, tope `±0.18 rad`), frenado `×0.40` durante abducción activa y gradiente radial de fuerza de succión (cuadrático, piso `0.25`), con la sombra y el anillo de contacto siempre anclados al eje vertical.
 - **Excluido**: Física completa de elevación/abducción y recolección de botín (`3.1.1`/`3.2.2`), animación completa de inclinación (`2.1.2`), evolución de escala (`3.2.4`), UI de disparo automático (`5.3.1`), mejoras comprables del rayo (`6.1.1`/`6.1.2`) y pantalla de remapeo de teclas.

@@ -96,3 +96,5 @@ tests/
 ## Complexity Tracking
 
 No Constitution violations or exceptions required.
+
+**Fix #2 (2026-12-13)**: gradiente radial de succión (cuadrático, piso `0.25`), retención con amortiguamiento exponencial + tope de velocidad lateral, tintado por esfuerzo de la presa (celeste↔naranja, rojo de sobrecarga global) y frenado `×0.40` de la nave durante abducción activa. Sin cambios en `GameState` ni `schema_version`.

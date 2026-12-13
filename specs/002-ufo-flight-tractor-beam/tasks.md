@@ -140,6 +140,26 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ---
 
+## Phase 8: Fix #2 — Hitbox Ampliada, Tilt del Rayo, Frenado y Gradiente Radial (rama `fix/tractor-beam-hitbox-and-drag`)
+
+**Purpose**: Ampliar la hitbox del rayo (ancho por defecto `180 px` + captura por cuerpo), derivar el tilt del casco del desplazamiento horizontal y acoplar suavemente el rayo a él (`×0.5`, tope `±0.18 rad`, sombra/anillo verticales), frenar la nave `×0.40` durante abducción activa y aplicar un gradiente radial de fuerza de succión (cuadrático, piso `0.25`). Se implementa sobre la rama activa `fix/tractor-beam-hitbox-and-drag` con TDD estricto (Red → Green).
+
+### Tests for Fix #2 (TDD — Red First) ⚠️
+
+- [ ] T077 [FIX2] Extender `tests/unit/simulation/test_tractor_beam_state.gd` (junto a su `.uid`) cubriendo: `effective_width` por defecto `180`, `is_point_in_beam` con `body_radius` (enganche por cuerpo, no solo centro), `coupled_beam_angle` (acople `0.5`, tope `±0.18`), geometría tilt (`beam_direction`/`hatch_world_origin` rotados, `ground_contact_point` vertical, `beam_axis_ground_intersect` en el eje inclinado), `radial_efficiency` (cuadrática, piso `0.25`), `get_radial_effort`, `get_radial_effectiveness_at` y `suction_tint_color` (celeste↔naranja)
+- [ ] T078 [P] [FIX2] Extender `tests/unit/simulation/test_ufo_flight_state.gd` cubriendo `derive_tilt_target` (`±0.35 rad`, proporcional a `velocity.x`), suavizado de `tilt_angle_rad` en `step()`, y frenado `speed_multiplier` (`0.40` reduce velocidad en ambos modos, `1.0` la restaura)
+- [ ] T079 [P] [FIX2] Extender `tests/unit/simulation/test_terrain_entity_state.gd` cubriendo los nuevos parámetros `abduction_speed_multiplier`/`drag_response`/`lateral_speed_cap_factor` (defaults + sanitize) y `TerrainEntityState.abduction_tint` (default `WHITE` y reset)
+
+### Implementation for Fix #2 (TDD — Green & Refactor)
+
+- [ ] T080 [FIX2] Actualizar `src/core/simulation/tractor_beam_state.gd` aplicando hitbox ampliada, acople de tilt (`beam_tilt_angle_rad`, `beam_axis_ground_intersect`) y gradiente radial + color (`coupled_beam_angle`, `radial_efficiency`, `suction_tint_color`, `get_radial_effort`, `get_radial_effectiveness_at`) (depende de T077)
+- [ ] T081 [FIX2] Actualizar `src/core/simulation/ufo_flight_state.gd` derivando `tilt_angle_rad` del `velocity.x` (`derive_tilt_target`) y aplicando `speed_multiplier` al mouse/teclado (depende de T078)
+- [ ] T082 [FIX2] Actualizar `src/core/simulation/incursion_abduction_params.gd` (`abduction_speed_multiplier = 0.40`, `drag_response = 20.0`, `lateral_speed_cap_factor = 1.25` + sanitize), `src/core/simulation/terrain_entity_state.gd` (`abduction_tint`), `src/core/simulation/abduction_loop_controller.gd` (damping exponencial + tope lateral + tint) y `src/core/simulation/incursion_session.gd` (fijar `speed_multiplier` según `has_active_abduction()`), copiando los nuevos campos en `MothershipUpgradeEffects.resolve_params` (depende de T079)
+- [ ] T083 [FIX2] Actualizar `src/ui/incursion/incursion_zone_1.gd`: usar `beam_axis_ground_intersect` para el polígono del haz, mantener `ground_contact_point` vertical para sombra/anillo y aplicar `modulate = entity.abduction_tint` a las presas (depende de T080, T081, T082)
+- [ ] T084 [FIX2] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), auditar el emparejado de `.uid`
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -151,6 +171,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 - **Phase 5 (Polish)** → depende de Phase 3 y Phase 4 completas.
 - **Phase 6 (Fix Sprint 1)** → depende de Phase 4 (`[US2]`); corrige el seguimiento horizontal de cámara de `incursion_zone_1.gd` sin alterar `[US1]`.
 - **Phase 7 (Fix Sprint 1, Parte 2)** → depende de Phase 6; extiende el vuelo horizontal a ilimitado (`horizontal_bounded = false`, `world_bounded = false`) y aplica tiling infinito de las capas visuales.
+- **Phase 8 (Fix #2)** → depende de Phase 4 y de SPEC-003 (`abduction_loop_controller.gd`); amplía hitbox, acopla el rayo al tilt, frena durante abducción y aplica gradiente radial de fuerza/color.
 
 ### Parallel Opportunities
 

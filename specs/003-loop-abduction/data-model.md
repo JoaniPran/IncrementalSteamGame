@@ -41,6 +41,7 @@ Estado runtime de una entidad orgánica o inorgánica en el terreno, diseñado c
 | `visual_rotation_rad` | `float` | `0.0` | Rotación visual actual (restablecida a `0.0` en suelo). |
 | `visual_scale` | `Vector2` | `Vector2.ONE` | Escala visual actual (estiramiento en aire, `Vector2.ONE` en suelo). |
 | `active_voice_slot` | `int` | `-1` (`-1` or `0..2`) | Índice de cupo vocal activo en `AbductionPolyphonyTracker`. |
+| `abduction_tint` | `Color` | `Color.WHITE` | Tintado de la presa: `WHITE` en reposo, `suction_tint_color(esfuerzo)` en `ABDUCTING` (celeste↔naranja), rojo de sobrecarga en `is_overloaded`; se aplica como `modulate` en UI. |
 
 **State Transitions (`CycleState`)**:
 - `GROUND_PATROL → ABDUCTING`: Entidad orgánica (`is_organic == true`), rayo activo (`is_suction_enabled()`), centro dentro del OBB del haz (`is_point_in_beam(position)`), y `weight_ratio <= max_weight_capacity`.
@@ -63,6 +64,9 @@ Contrato parametrizado para futuras mejoras de Nave Nodriza con valores base fun
 | `gravity_accel` | `float` | `980.0` | Aceleración gravitacional en caída libre (`px/s²`). |
 | `hatch_capture_radius` | `float` | `28.0` | Radio de zona de captura en la compuerta inferior (`px`). |
 | `liftoff_vocal_threshold_px` | `float` | `10.0` | Altura mínima sobre `ground_y` para disparar vocalización (`px`). |
+| `abduction_speed_multiplier` | `float` | `0.40` | Multiplicador de velocidad de la nave durante abducción activa (`>= 0.0`, finite; `1.0` en reposo). |
+| `drag_response` | `float` | `20.0` | Tasa exponencial del amortiguamiento de velocidad de la presa hacia `target_vel` (`1/s`, `>= 0.0`). |
+| `lateral_speed_cap_factor` | `float` | `1.25` | Factor de tope de velocidad lateral/tangencial: `suction_power · factor` (`>= 0.0`). |
 
 ### 1.4 `AbductionPolyphonyTracker` (`RefCounted`)
 Controlador puro de polifonía vocal y ráfagas SFX de trituradora.
@@ -82,6 +86,9 @@ Orquestador de la simulación de abducción invocado por `IncursionSession.step_
 - **`AbductionLoopController`**:
   - Mantiene `entities: Array[TerrainEntityState]`, `params: IncursionAbductionParams`, `polyphony: AbductionPolyphonyTracker`, `manual_streak: int`.
   - Ejecuta sub-pasos acotados (`MAX_SUBSTEP_DT = 1.0 / 120.0`) para garantizar invariantes a `30 FPS`, `144 FPS` y ante *frame spikes*.
+  - Elevación con retención: `target_vel = (−beam_dir · lift_speed) + (lateral_offset · centering_stiffness)`, luego `velocity = velocity.lerp(target_vel, 1 − exp(−params.drag_response · sub_dt))` y tope de componente lateral a `params.suction_power · params.lateral_speed_cap_factor`.
+  - Tintado por esfuerzo: `entity.abduction_tint = TractorBeamState.suction_tint_color(beam_state.get_radial_effort(entity.position, radio_cuerpo))`; rojo de sobrecarga en `is_overloaded`.
+  - Expone `has_active_abduction() -> bool` (`true` si existe al menos una entidad en `ABDUCTING`), usado por `IncursionSession` para fijar el frenado `speed_multiplier`.
   - Calcula recompensa exacta: `base_biomass.mul_scalar(size_multiplier).mul_scalar(metabolism_multiplier)` con saneamiento a `BigNumber.zero()` si hay entrada inválida.
 - **`AbductionFrameEvents`**:
   - `captured_events: Array[Dictionary]` (`entity_id`, `reward: BigNumber`, `reward_display: String`, `world_pos: Vector2`, `size_multiplier: float`, `is_large: bool`)

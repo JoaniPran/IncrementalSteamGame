@@ -62,9 +62,22 @@ En cada `_process(delta: float)`:
 ## 4. Contrato de Detección de Entidades (`IncursionSession` / `TractorBeamState`)
 
 ```gdscript
-# Consulta pura para futuras US 3.1.1 / 3.2.2 (sin física de elevación en 002):
-func is_point_in_beam(world_point: Vector2) -> bool
-func get_suction_effectiveness_at(world_point: Vector2) -> float # [0.0, 1.0] usando effective_vertical_reach
+# Consulta pura (Fix #2: hitbox ampliada + acople de tilt + gradiente radial):
+func is_point_in_beam(world_point: Vector2, body_radius: float = 0.0) -> bool
+func get_suction_effectiveness_at(world_point: Vector2, min_floor: float = 0.20, body_radius: float = 0.0) -> float
+func get_radial_effort(world_point: Vector2) -> float
+func get_radial_effectiveness_at(world_point: Vector2) -> float
 func register_detected_entities(entity_ids: Array[StringName]) -> void
+static func coupled_beam_angle(tilt: float) -> float
+static func radial_efficiency(effort: float) -> float
+static func suction_tint_color(effort: float) -> Color
 ```
+- `is_point_in_beam` engancha con `lateral <= effective_width/2 + body_radius` (tocar el cuerpo, no solo el centro).
+- `get_suction_effectiveness_at` retorna `vertical · radial` (`[0, 1]`), con caída radial cuadrática (piso `0.25` en el borde) multiplicando el alcance vertical efectivo.
 - Al pasar el rayo a `RETRACTING` u `OFF`, `captured_entity_ids` se vacía y retorna los IDs liberados para que `GameSession` emita `tractor_beam_entities_released(entity_ids)`.
+
+## 5. Contrato de Presentación del Rayo (Fix #2: tilt + sombra vertical)
+
+- `%TractorBeam` (polígono): se proyecta desde `beam_state.hatch_world_origin` siguiendo `beam_state.beam_direction` y se recorta en `beam_state.beam_axis_ground_intersect` (intersección del eje inclinado con `ground_y`).
+- `%BeamGroundRing` y `%UfoGroundShadow`: permanecen anclados al eje vertical en `beam_state.ground_contact_point` (`ufo.position.x, ground_y`), sin rotar con el tilt.
+- `_ufo_node.rotation = flight_state.tilt_angle_rad` (tilt del casco derivado del movimiento).
