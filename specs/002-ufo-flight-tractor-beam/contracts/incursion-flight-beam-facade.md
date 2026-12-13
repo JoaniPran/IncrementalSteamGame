@@ -20,7 +20,7 @@ func set_incursion_paused(paused: bool) -> void
 func set_ufo_tilt_angle(angle_rad: float) -> void        # US 2.1.2
 func set_incursion_framing_scale(scale: float) -> void   # US 3.2.4
 func set_tractor_beam_auto_fire(enabled: bool) -> void   # US 5.3.1
-func set_tractor_beam_params(effective_width: float, vertical_reach: float) -> void # US 6.1.1 / 6.1.2
+func set_tractor_beam_params(effective_width: float, vertical_reach: float, top_width: float = 44.0) -> void # US 6.1.1 / 6.1.2 (+ Fix #3)
 ```
 
 ### Reglas de bloqueo en `GameSession`
@@ -76,8 +76,10 @@ static func suction_tint_color(effort: float) -> Color
 - `get_suction_effectiveness_at` retorna `vertical · radial` (`[0, 1]`), con caída radial cuadrática (piso `0.25` en el borde) multiplicando el alcance vertical efectivo.
 - Al pasar el rayo a `RETRACTING` u `OFF`, `captured_entity_ids` se vacía y retorna los IDs liberados para que `GameSession` emita `tractor_beam_entities_released(entity_ids)`.
 
-## 5. Contrato de Presentación del Rayo (Fix #2: tilt + sombra vertical)
+## 5. Contrato de Presentación del Rayo (Fix #2 + Fix #3: tilt, sombra vertical y trapecio)
 
-- `%TractorBeam` (polígono): se proyecta desde `beam_state.hatch_world_origin` siguiendo `beam_state.beam_direction` y se recorta en `beam_state.beam_axis_ground_intersect` (intersección del eje inclinado con `ground_y`).
-- `%BeamGroundRing` y `%UfoGroundShadow`: permanecen anclados al eje vertical en `beam_state.ground_contact_point` (`ufo.position.x, ground_y`), sin rotar con el tilt.
+- `%TractorBeam` (polígono trapezoidal): el polígono se asigna directamente desde el helper puro `beam_state.get_beam_trapezoid_vertices()`. Base superior centrada en `hatch_world_origin` (perpendicular a `beam_direction`, semiancho `top_width/2`); base inferior centrada en `beam_axis_ground_intersect` (eje inclinado sobre `ground_y`, borde horizontal, semiancho `effective_width/2`). Durante despliegue/retracción, el helper interpola la base inferior según `phase_progress`.
+- `%TractorBeam.z_index`: debe permanecer **por detrás del casco** (`z_index < %UfoNode.z_index`), para que el nacimiento superior quede limpio bajo el platillo.
+- `%BeamGroundRing`: se centra en `beam_state.beam_axis_ground_intersect` (sigue el eje inclinado), sin rotar (borde horizontal sobre el suelo); su ancho visual sigue `effective_width`.
+- `%UfoGroundShadow`: permanece anclada al eje vertical en `beam_state.ground_contact_point` (`ufo.position.x, ground_y`), sin rotar con el tilt.
 - `_ufo_node.rotation = flight_state.tilt_angle_rad` (tilt del casco derivado del movimiento).

@@ -65,7 +65,8 @@ Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
 | `auto_fire_enabled` | `bool` | `false` | Contrato para US `5.3.1` |
 | `require_fresh_press` | `bool` | `true` | Se activa al iniciar incursión y tras cualquier bloqueo; exige `input_held == false` antes de aceptar un nuevo `input_held == true` |
 | `hatch_local_offset` | `Vector2` | `Vector2(0.0, 24.0)` | Anclaje de la compuerta inferior en coordenadas locales del OVNI |
-| `effective_width` | `float` | `180.0` | Ancho de la columna rectangular de detección (`> 0.0`, parametrizable vía `set_tractor_beam_params`, contrato para US `6.1.1`) |
+| `effective_width` | `float` | `180.0` | Ancho de la columna rectangular de detección (`> 0.0`, parametrizable vía `set_tractor_beam_params`, contrato para US `6.1.1`); también es `bottom_width` (base ancha del trapecio visual) |
+| `top_width` | `float` | `44.0` | Ancho de la base superior (estrecha) del trapecio visual (`0 < top_width < effective_width`, parametrizable vía `set_tractor_beam_params`); no afecta la hitbox física |
 | `effective_vertical_reach` | `float` | `720.0` | Alcance efectivo para cálculo de fuerza/efectividad de succión (`> 0.0`, contrato para US `6.1.2`, no recorta el haz visual antes del suelo) |
 | `beam_tilt_angle_rad` | `float` | `0.0` | Ángulo del eje del rayo tras acople `0.5` y suavizado exponencial (`k≈10`), acotado a `±0.18 rad` |
 | `hatch_world_origin` | `Vector2` | `(960.0, 164.0)` | `ufo_pos + hatch_local_offset.rotated(beam_tilt_angle_rad)` |
@@ -92,6 +93,7 @@ Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
 - `get_radial_effort(world_point) -> float`: esfuerzo lateral normalizado `[0, 1]` (`0` eje, `1` borde).
 - `is_point_in_beam(world_point, body_radius = 0.0) -> bool`: `lateral <= ancho/2 + radio_cuerpo`.
 - `get_suction_effectiveness_at(world_point, min_floor = 0.20, body_radius = 0.0) -> float`: `vertical · radial`.
+- `get_beam_trapezoid_vertices() -> PackedVector2Array`: calcula los `4` vértices del trapecio visual (orden `[top_left, top_right, bottom_right, bottom_left]`) a partir de la geometría vigente. Base superior centrada en `hatch_world_origin` con semiancho `top_width/2` orientada perpendicular a `beam_direction` (vector `right = (beam_direction.y, −beam_direction.x)`); base inferior centrada en `hatch_world_origin.lerp(beam_axis_ground_intersect, phase_progress)` con borde horizontal y semiancho `lerpf(top_width/2, effective_width/2, phase_progress)`. Retorna `PackedVector2Array()` vacío si `beam_length <= 0` o algún ancho `<= 0`.
 
 **Transiciones de estado**:
 ```text
