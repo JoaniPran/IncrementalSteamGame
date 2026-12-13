@@ -111,13 +111,13 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ### Tests for Fix (TDD — Red First) ⚠️
 
-- [ ] T066 [FIX] Escribir tests unitarios GUT (verificando fallo inicial) para `CameraHorizontalFollow` en `tests/unit/simulation/test_camera_horizontal_follow.gd` (junto a su `.uid`) cubriendo: cámara inmóvil (`camera_x` sin cambios) y `scroll_active == false` dentro del tercio central `[1/3, 2/3]` (umbrales inclusivos); desplazamiento proporcional y `scroll_active == true` al cruzar el borde izquierdo (`< 1/3`) o derecho (`> 2/3`); clamp a `[world_min_x + half_view, world_max_x − half_view]`; saneamiento de `NaN`/`INF`/`delta < 0`; convergencia suavizada al objetivo *rubber-band* y ausencia de regresión en el eje vertical (la clase solo opera sobre `x`).
+- [x] T066 [FIX] Escribir tests unitarios GUT (verificando fallo inicial) para `CameraHorizontalFollow` en `tests/unit/simulation/test_camera_horizontal_follow.gd` (junto a su `.uid`) cubriendo: cámara inmóvil (`camera_x` sin cambios) y `scroll_active == false` dentro del tercio central `[1/3, 2/3]` (umbrales inclusivos); desplazamiento proporcional y `scroll_active == true` al cruzar el borde izquierdo (`< 1/3`) o derecho (`> 2/3`); clamp a `[world_min_x + half_view, world_max_x − half_view]`; saneamiento de `NaN`/`INF`/`delta < 0`; convergencia suavizada al objetivo *rubber-band* y ausencia de regresión en el eje vertical (la clase solo opera sobre `x`).
 
 ### Implementation for Fix (TDD — Green & Refactor)
 
-- [ ] T067 [FIX] Implementar `CameraHorizontalFollow` (`RefCounted`) en `src/core/simulation/camera_horizontal_follow.gd` (junto a su `.uid`) cumpliendo `data-model.md` §5 (`viewport_half_width`, `smoothness`, `world_min_x`, `world_max_x`, `DEADZONE_CENTER_FRACTION = 1/3`, `StepResult.camera_x`, `StepResult.scroll_active`) (depende de T066)
-- [ ] T068 [FIX] Integrar `CameraHorizontalFollow` en `src/ui/incursion/incursion_zone_1.gd` reemplazando el lerp directo de `_update_camera_follow` por `follow.step(...)`; escribir `_zone_camera.position.x = result.camera_x` y exponer `result.scroll_active` como gate de generación procedural de terreno, sin tocar el eje vertical (depende de T067)
-- [ ] T069 [FIX] Ejecutar la suite GUT headless completa, `verify_core_coverage.gd` (`100%` en `src/core/`), `gdlint` y `gdformat --check`, y auditar el emparejado de `.uid` de los archivos nuevos/modificados
+- [x] T067 [FIX] Implementar `CameraHorizontalFollow` (`RefCounted`) en `src/core/simulation/camera_horizontal_follow.gd` (junto a su `.uid`) cumpliendo `data-model.md` §5 (`viewport_half_width`, `smoothness`, `world_min_x`, `world_max_x`, `DEADZONE_CENTER_FRACTION = 1/3`, `StepResult.camera_x`, `StepResult.scroll_active`) (depende de T066)
+- [x] T068 [FIX] Integrar `CameraHorizontalFollow` en `src/ui/incursion/incursion_zone_1.gd` reemplazando el lerp directo de `_update_camera_follow` por `follow.step(...)`; escribir `_zone_camera.position.x = result.camera_x` y exponer `result.scroll_active` como gate de generación procedural de terreno, sin tocar el eje vertical (depende de T067)
+- [x] T069 [FIX] Ejecutar la suite GUT headless completa, `verify_core_coverage.gd` (`100%` en `src/core/`), `gdlint` y `gdformat --check`, y auditar el emparejado de `.uid` de los archivos nuevos/modificados
 
 ---
 

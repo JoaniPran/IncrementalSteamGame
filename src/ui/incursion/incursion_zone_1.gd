@@ -137,6 +137,7 @@ var _overload_pulse_phase: float = 0.0
 var _retreating: bool = false
 var _invulnerable: bool = false
 var _invulnerable_pulse_phase: float = 0.0
+var _camera_follow: CameraHorizontalFollow = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
@@ -155,6 +156,9 @@ var _invulnerable_pulse_phase: float = 0.0
 
 
 func _ready() -> void:
+	_camera_follow = CameraHorizontalFollow.new(
+		CAMERA_VIEWPORT_HALF_WIDTH, CAMERA_FOLLOW_SMOOTHNESS, WORLD_MIN_X, WORLD_MAX_X
+	)
 	_tractor_beam.visible = false
 	_beam_ground_ring.visible = false
 	_tractor_beam_sfx.bus = GameSession.BUS_SFX
@@ -237,12 +241,14 @@ func _update_camera_follow(delta: float) -> void:
 		else _ufo_node.position.x
 	)
 	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
-	var half_view: float = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
-	var min_cam_x: float = WORLD_MIN_X + half_view
-	var max_cam_x: float = maxf(min_cam_x, WORLD_MAX_X - half_view)
-	var clamped_target_x: float = clampf(target_x, min_cam_x, max_cam_x)
-	var alpha: float = 1.0 - exp(-CAMERA_FOLLOW_SMOOTHNESS * clampf(delta, 0.0, 0.1))
-	_zone_camera.position.x = lerpf(_zone_camera.position.x, clamped_target_x, alpha)
+	_camera_follow.viewport_half_width = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
+	var result: CameraHorizontalFollow.StepResult = _camera_follow.step(
+		target_x, _zone_camera.position.x, delta
+	)
+	_zone_camera.position.x = result.camera_x
+	# result.scroll_active gates procedural terrain generation: it is true only
+	# when the ship left the central third, so no terrain is generated inside
+	# the deadzone. The vertical camera axis is intentionally left untouched.
 
 
 func _connect_session_signals() -> void:
