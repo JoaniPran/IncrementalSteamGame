@@ -215,10 +215,7 @@ func test_mouse_smooth_deadzone_scales_direction_and_beam_activation_never_recen
 
 	assert_true(session.tractor_beam_active, "Beam must activate on fresh press")
 	assert_almost_eq(
-		session.flight_state.position.x,
-		2100.0,
-		1e-3,
-		"Pressing Spacebar must never recenter UFO X"
+		session.flight_state.position.x, 2100.0, 1e-3, "Pressing Spacebar must never recenter UFO X"
 	)
 	assert_almost_eq(
 		session.beam_state.ground_contact_point.x,

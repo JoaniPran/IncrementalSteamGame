@@ -247,7 +247,9 @@ func _process(delta: float) -> void:
 	elif not _has_screen_mouse_sample:
 		_last_screen_mouse_pos = screen_mouse
 		_has_screen_mouse_sample = true
-	elif screen_mouse.distance_to(_last_screen_mouse_pos) > UfoFlightState.MOUSE_RETAKE_THRESHOLD_PX:
+	elif (
+		screen_mouse.distance_to(_last_screen_mouse_pos) > UfoFlightState.MOUSE_RETAKE_THRESHOLD_PX
+	):
 		_mouse_guide_active = true
 		_last_screen_mouse_pos = screen_mouse
 
