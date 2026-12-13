@@ -17,10 +17,12 @@ Representa los límites válidos del cielo 2D dentro del área visible para una 
 | `min_y` | `float` | `< max_y` | Techo superior válido (debajo del HUD superior) |
 | `max_y` | `float` | `== ground_y - min_altitude_above_ground` | Altitud mínima segura sobre la línea del suelo (`max_y < ground_y`) |
 | `ground_y` | `float` | `> max_y` | Coordenada Y continua de la superficie del suelo (`820.0` en Zona 1) |
+| `horizontal_bounded` | `bool` | `true` | Cuando es `false`, `clamp_position` deja pasar `pos.x` sin acotar (solo acota `pos.y`) y `contains` ignora el eje `x`; habilita el vuelo horizontal ilimitado de **FR-015** |
 
 **Operación clave**:
-- `clamp_position(pos: Vector2) -> Vector2`: acota `pos.x` a `[min_x, max_x]` y `pos.y` a `[min_y, max_y]`, rechazando `NaN`/`INF` hacia el centro seguro.
-- `from_viewport(viewport_size: Vector2, framing_scale: float, ground_y: float, ...) -> SafeAirspaceBounds`: recalcula los límites visibles cuando cambia `framing_scale`.
+- `clamp_position(pos: Vector2) -> Vector2`: acota `pos.x` a `[min_x, max_x]` (solo si `horizontal_bounded`) y `pos.y` a `[min_y, max_y]`, rechazando `NaN`/`INF` hacia el centro seguro.
+- `contains(pos: Vector2) -> bool`: verifica pertenencia; el eje `x` solo se comprueba si `horizontal_bounded`.
+- `from_viewport(viewport_size: Vector2, framing_scale: float, ground_y: float, ..., horizontal_bounded: bool = true) -> SafeAirspaceBounds`: recalcula los límites visibles cuando cambia `framing_scale`, preservando `horizontal_bounded`.
 
 ---
 
@@ -99,6 +101,7 @@ Política pura de seguimiento horizontal de cámara con **deadzone del tercio ce
 | `smoothness` | `float` | `8.0` | `> 0.0` (tasa del suavizado exponencial `1 − exp(−smoothness·dt)`) |
 | `world_min_x` | `float` | `0.0` | `<= world_max_x` |
 | `world_max_x` | `float` | `3840.0` | `>= world_min_x` |
+| `world_bounded` | `bool` | `true` | Cuando es `false`, `get_clamped_camera_x` devuelve `x` sin acotar (cámara horizontal ilimitada de **FR-015**) |
 
 **Constantes de tuning**:
 - `DEADZONE_CENTER_FRACTION: float = 1.0 / 3.0` (el tercio central libre; media zona muerta = `viewport_half_width / 3` = `ancho_visible / 6`).
@@ -114,7 +117,21 @@ Política pura de seguimiento horizontal de cámara con **deadzone del tercio ce
 - `get_deadzone_half_width() -> float`: retorna `viewport_half_width / 3` (media zona muerta horizontal).
 - `is_within_deadzone(target_x: float, camera_x: float) -> bool`: `abs(target_x − camera_x) <= deadzone_half` (umbrales inclusivos); entradas `NaN`/`INF` se tratan como *dentro* de la zona muerta (sin scroll).
 - `get_scroll_target_x(target_x: float, camera_x: float) -> float`: objetivo «rubber-band» — si la nave excede el borde derecho retorna `target_x − deadzone_half`; si excede el izquierdo retorna `target_x + deadzone_half`; en caso contrario retorna `camera_x` (sin desplazamiento).
-- `get_clamped_camera_x(x: float) -> float`: acota a `[world_min_x + viewport_half_width, world_max_x − viewport_half_width]` (con `max >= min` garantizado).
+- `get_clamped_camera_x(x: float) -> float`: acota a `[world_min_x + viewport_half_width, world_max_x − viewport_half_width]` (con `max >= min` garantizado) solo si `world_bounded`; en caso contrario devuelve `x` (saneado ante `NaN`/`INF`).
 - `step(target_x: float, current_x: float, delta: float) -> StepResult`: compone `is_within_deadzone` → `get_scroll_target_x` → `get_clamped_camera_x` → `lerpf(current_x, clamped_target, 1 − exp(−smoothness·clamp(delta, 0, 0.1)))`, y expone `scroll_active = !is_within_deadzone(...)`.
 
 **Nota de acoplamiento (Principio I)**: la clase NO conoce `Camera2D` ni `Node`; `IncursionZone1` es la única que escribe `_zone_camera.position.x = result.camera_x` y usa `result.scroll_active` como disparador del generador procedural de terreno (contrato futuro).
+
+---
+
+## 6. `HorizontalTiler` (`RefCounted`)
+
+Clase pura que calcula el **tiling horizontal infinito** de las capas visuales (regla formal **FR-015**). Reside en `res://src/core/simulation/horizontal_tiler.gd` y no conoce `Node` ni `Camera2D`: devuelve las posiciones de mundo en `x` donde deben dibujarse las copias de una capa para cubrir el rectángulo visible sin huecos.
+
+| Campo | Tipo | Valor Inicial | Invariante |
+|-------|------|---------------|------------|
+| `tile_width` | `float` | `3840.0` | `> 0.0` (periodo de repetición horizontal de la capa) |
+
+**Operaciones clave**:
+- `wrap_offset(scroll: float) -> float`: retorna `scroll` envuelto a `[0.0, tile_width)` (`fposmod`); entradas `NaN`/`INF` devuelven `0.0`.
+- `tile_positions(factor: float, camera_x: float, base_x: float, half_view: float) -> Array[float]`: retorna las posiciones `x` de mundo de las copias necesarias para cubrir `[camera_x − half_view, camera_x + half_view]`, aplicando el offset de paralaje `factor · (camera_x − base_x)` (envuelto) y espaciando las copias cada `tile_width`. `factor = 0.0` produce capas ancladas al mundo (cielo y suelo); `factor ∈ (0, 1)` produce paralaje (horizonte `0.45`, plano medio `0.22`).

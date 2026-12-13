@@ -121,6 +121,25 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ---
 
+## Phase 7: Fix Sprint 1 (Parte 2) — Vuelo Horizontal Ilimitado y Tiling Infinito de Capas
+
+**Purpose**: Extender el fix de cámara (**FR-014**) con vuelo horizontal ilimitado y repetición infinita de las capas visuales (regla formal **FR-015**), de modo que la nave pueda volar indefinidamente a izquierda o derecha sin quedarse sin fondo ni suelo, sin construir aún un generador procedural de biomas/entidades.
+
+### Tests for Fix (TDD — Red First) ⚠️
+
+- [ ] T070 [FIX] Extender `tests/unit/simulation/test_safe_airspace_bounds.gd` cubriendo `horizontal_bounded = false` (`clamp_position` deja pasar `x`, `contains` ignora `x`, `from_viewport` preserva el flag)
+- [ ] T071 [FIX] Extender `tests/unit/simulation/test_camera_horizontal_follow.gd` cubriendo `world_bounded = false` (`get_clamped_camera_x` no acota, `step` no clampa el objetivo lateral)
+- [ ] T072 [FIX] Escribir tests unitarios GUT (verificando fallo inicial) para `HorizontalTiler` en `tests/unit/simulation/test_horizontal_tiler.gd` (junto a su `.uid`) cubriendo `wrap_offset` (`[0, tile_width)`, `NaN`/`INF` → `0`), `tile_positions` para `factor = 0` (anclado al mundo) y `factor ∈ (0,1)` (paralaje), y cobertura sin huecos del rectángulo visible
+
+### Implementation for Fix (TDD — Green & Refactor)
+
+- [ ] T073 [FIX] Extender `SafeAirspaceBounds` (`horizontal_bounded`) en `src/core/simulation/safe_airspace_bounds.gd` y `CameraHorizontalFollow` (`world_bounded`) en `src/core/simulation/camera_horizontal_follow.gd` (depende de T070, T071)
+- [ ] T074 [FIX] Implementar `HorizontalTiler` (`RefCounted`) en `src/core/simulation/horizontal_tiler.gd` (junto a su `.uid`) cumpliendo `data-model.md` §6 (`tile_width`, `wrap_offset`, `tile_positions`) (depende de T072)
+- [ ] T075 [FIX] Integrar en `src/ui/incursion/incursion_zone_1.gd` y `src/ui/incursion/IncursionZone1.tscn`: construir `SafeAirspaceBounds(horizontal_bounded = false)` y `CameraHorizontalFollow(world_bounded = false)`, eliminar `limit_left`/`limit_right` de `%ZoneCamera`, y aplicar tiling infinito de las 4 capas visuales con `HorizontalTiler` (depende de T073, T074)
+- [ ] T076 [FIX] Ejecutar la suite GUT headless completa, `verify_core_coverage.gd` (`100%` en `src/core/`), y auditar el emparejado de `.uid` de los archivos nuevos/modificados
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies
@@ -131,6 +150,7 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 - **Phase 4 (`[US2]` - P2)** → depende de Phase 2 (y `T060`/`T062` se acoplan limpiamente sobre `T052`/`T055` de `[US1]`).
 - **Phase 5 (Polish)** → depende de Phase 3 y Phase 4 completas.
 - **Phase 6 (Fix Sprint 1)** → depende de Phase 4 (`[US2]`); corrige el seguimiento horizontal de cámara de `incursion_zone_1.gd` sin alterar `[US1]`.
+- **Phase 7 (Fix Sprint 1, Parte 2)** → depende de Phase 6; extiende el vuelo horizontal a ilimitado (`horizontal_bounded = false`, `world_bounded = false`) y aplica tiling infinito de las capas visuales.
 
 ### Parallel Opportunities
 

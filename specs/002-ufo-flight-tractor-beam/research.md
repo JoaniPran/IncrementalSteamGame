@@ -46,3 +46,12 @@
 - **Alternatives considered**:
   - Deadzone fija en píxeles de pantalla (`ej. 120 px`): descartado porque no escala con el zoom (`framing_scale`); una fracción del ancho visible mantiene la misma proporción en todas las escalas.
   - Seguimiento instantáneo sin suavizado al cruzar el umbral: descartado por producir saltos bruscos al entrar/salir de la zona muerta; el suavizado exponencial acotado garantiza convergencia independiente de FPS.
+
+## 7. Vuelo horizontal ilimitado y tiling infinito de capas (Fix Sprint 1, FR-015)
+
+- **Decision**: Quitar el acotado horizontal del vuelo y de la cámara mediante dos flags puras: `SafeAirspaceBounds.horizontal_bounded = false` (solo acota `y`) y `CameraHorizontalFollow.world_bounded = false` (sin clamp a `[world_min_x + half_view, world_max_x − half_view]`), eliminando además los `limit_left`/`limit_right` de `%ZoneCamera`. Para que la nave nunca se quede «sin fondo ni suelo», las cuatro capas visuales (cielo orbital, horizonte lejano, plano medio y suelo 2.5D) se repiten infinitamente mediante *wrap-around* de copias calculado por la clase pura `HorizontalTiler` (`RefCounted`), que envuelve el offset de paralaje con `fposmod(scroll, tile_width)` y devuelve las posiciones de mundo de las copias necesarias para cubrir `[camera_x − half_view, camera_x + half_view]`.
+- **Rationale**: El arte actual son polígonos dibujados a mano (no texturas tileables), por lo que la repetición se resuelve duplicando el contenido de cada capa en copias reposicionadas (node wrap-around), aceptando costuras sutiles entre tiles. Como el `span` del arte (≈ `4900 px` de horizonte, `≈ 4240 px` de suelo) es mayor que `tile_width = 3840 px`, las copias consecutivas se solapan sin dejar huecos; el patrón se repite cada `3840 px`. La matemática de wrapping es 100% pura y testeable en GUT headless; el dibujado queda en la capa de presentación (`IncursionZone1`), exenta de cobertura unitaria por el Principio III.
+- **Alternatives considered**:
+  - `Parallax2D` con `repeat_size`: descartado porque exige contenido tileable normalizado a `[0, repeat_size]` y su semántica de seguimiento de viewport es frágil y no verificable en headless.
+  - Textura tileable + `texture_repeat`/shader `fract(UV)`: descartado porque requeriría redibujar el arte como texturas tileables, fuera de alcance en este fix.
+  - Mundo toroidal (wrap/teleport de la nave): descartado porque contradice «vuelo continuo ilimitado» y no encaja con la deadzone de cámara.

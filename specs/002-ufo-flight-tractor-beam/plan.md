@@ -68,24 +68,26 @@ res://
 ├── src/
 │   ├── core/
 │   │   └── simulation/
-│   │       ├── safe_airspace_bounds.gd          # (+ .uid) Nuevo: límites seguros y clamping
+│   │       ├── safe_airspace_bounds.gd          # (+ .uid) Extendido: horizontal_bounded (vuelo X ilimitado, FR-015)
 │   │       ├── ufo_flight_state.gd              # (+ .uid) Nuevo: vuelo exponencial, teclado y zoom
 │   │       ├── tractor_beam_state.gd            # (+ .uid) Nuevo: columna OBB rotada, recorte suelo y fases
-│   │       ├── camera_horizontal_follow.gd      # (+ .uid) Nuevo (Fix S1): deadzone tercio central + gate de terreno
-│   │       └── incursion_session.gd             # Extendido: integra vuelo, rayo, pausa y contratos
+│   │       ├── camera_horizontal_follow.gd      # (+ .uid) Extendido (Fix S1): deadzone tercio central + world_bounded
+│   │       ├── horizontal_tiler.gd              # (+ .uid) Nuevo (Fix S1): tiling horizontal infinito de capas (FR-015)
+│   │       └── incursion_session.gd             # Extendido: integra vuelo, rayo, pausa, contratos y preserva horizontal_bounded
 │   ├── services/
 │   │   └── game_session.gd                      # Extendido: comandos tipados y signals de vuelo/rayo
 │   └── ui/
 │       └── incursion/
-│           ├── IncursionZone1.tscn              # Extendido: %BeamGroundRing y %TractorBeamSfx
-│           └── incursion_zone_1.gd              # Extendido: lectura de entrada, proyección zoom y sync visual/SFX
+│           ├── IncursionZone1.tscn              # Extendido: %BeamGroundRing, %TractorBeamSfx y capas tileables
+│           └── incursion_zone_1.gd              # Extendido: lectura de entrada, proyección zoom, sync visual/SFX y tiling infinito
 └── tests/
     └── unit/
         ├── simulation/
-        │   ├── test_safe_airspace_bounds.gd     # (+ .uid) Nuevo: tests GUT de franja aérea
+        │   ├── test_safe_airspace_bounds.gd     # (+ .uid) Extendido: franja aérea + horizontal_bounded
         │   ├── test_ufo_flight_state.gd         # (+ .uid) Nuevo: tests GUT 30 vs 144 FPS, zona muerta, teclado/mouse
         │   ├── test_tractor_beam_state.gd       # (+ .uid) Nuevo: tests GUT fases, OBB rotada, suelo y fresh-press
-        │   ├── test_camera_horizontal_follow.gd # (+ .uid) Nuevo (Fix S1): deadzone tercio central y gate de terreno
+        │   ├── test_camera_horizontal_follow.gd # (+ .uid) Extendido (Fix S1): deadzone tercio central + world_bounded
+        │   ├── test_horizontal_tiler.gd         # (+ .uid) Nuevo (Fix S1): tiling infinito, wrap y cobertura sin huecos
         │   └── test_incursion_session.gd        # Extendido: integración pura de step_frame y pausa
         └── services/
             └── test_game_session_contract.gd    # Extendido: contratos de comandos, signals y bloqueos
