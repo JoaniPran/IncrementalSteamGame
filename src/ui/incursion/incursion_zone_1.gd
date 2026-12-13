@@ -30,7 +30,33 @@ const UFO_SCALE_TEXTURES: Array[Texture2D] = [
 	preload("res://assets/sprites/castle_crashers/ufo_scale_4.png"),
 ]
 const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant.png")
+const ANT_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_body.png")
+const ANT_LEG_0_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_0.png")
+const ANT_LEG_1_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_1.png")
+const ANT_LEG_2_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_2.png")
+const ANT_LEG_3_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/ant_leg_3.png")
+const ANT_RIG_SCALE: float = 0.085
+const ANT_WALK_SPEED_MULT: float = 1.9
+const ANT_WALK_SWING_RAD: float = 0.48
+const ANT_PANIC_SWING_RAD: float = 0.95
 const COW_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow.png")
+const COW_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/castle_crashers/cow_body.png")
+const COW_LEG_BACK_NEAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/cow_leg_back_near.png"
+)
+const COW_LEG_BACK_FAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/cow_leg_back_far.png"
+)
+const COW_LEG_FRONT_NEAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/cow_leg_front_near.png"
+)
+const COW_LEG_FRONT_FAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/castle_crashers/cow_leg_front_far.png"
+)
+const COW_RIG_SCALE: float = 0.18
+const COW_WALK_SPEED_RAD: float = 8.5
+const COW_WALK_SWING_RAD: float = 0.42
+const COW_PANIC_SWING_RAD: float = 0.85
 const BOULDER_TEXTURE: Texture2D = preload(
 	"res://assets/sprites/castle_crashers/boulder_beast.png"
 )
@@ -80,7 +106,20 @@ const RETREAT_OFFSCREEN_Y: float = -320.0
 const INVULNERABLE_COLOR: Color = Color(0.62, 0.95, 1.0, 1.0)
 const INVULNERABLE_PULSE_SPEED_RAD: float = 9.0
 
+class CowRig:
+	var rig: Node2D
+	var body: Sprite2D
+	var leg_back_near: Sprite2D
+	var leg_back_far: Sprite2D
+	var leg_front_near: Sprite2D
+	var leg_front_far: Sprite2D
+	var phase_offset: float = 0.0
+
+
 var _entity_nodes: Dictionary = {}
+var _cow_rigs: Dictionary[StringName, CowRig] = {}
+var _ant_rigs: Dictionary[StringName, CowRig] = {}
+var _cow_walk_phase: float = 0.0
 var _blender_players: Array[AudioStreamPlayer] = []
 var _panic_voice_players: Array[AudioStreamPlayer] = []
 var _vocal_streams: Dictionary = {}
@@ -175,6 +214,8 @@ func _process(delta: float) -> void:
 		_overload_pulse_phase += delta * OVERLOAD_PULSE_SPEED_RAD
 	else:
 		_overload_pulse_phase = 0.0
+	if incursion == null or not incursion.is_paused:
+		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
 	_sync_from_session()
 	_update_camera_follow(delta)
 
@@ -459,6 +500,8 @@ func _sync_ground_entities() -> void:
 			visual.rotation = entity.visual_rotation_rad
 			visual.scale = entity.visual_scale
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+			_animate_cow_rig(entity)
+			_animate_ant_rig(entity)
 
 
 func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
@@ -467,19 +510,169 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 		return existing
 	var holder: Node2D = Node2D.new()
 	holder.name = String(entity.entity_id)
-	var sprite: Sprite2D = Sprite2D.new()
-	sprite.texture = _get_entity_texture(entity)
-	var visual_size: Vector2 = (
-		entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
-	)
-	var tex_size: Vector2 = sprite.texture.get_size() if sprite.texture != null else visual_size
-	if tex_size.x > 0.0 and tex_size.y > 0.0:
-		sprite.scale = Vector2(visual_size.x / tex_size.x, visual_size.y / tex_size.y)
-	sprite.position = Vector2(0.0, -visual_size.y * 0.5)
-	holder.add_child(sprite)
+	if String(entity.entity_id).begins_with("cow"):
+		_build_cow_rig(holder, entity.entity_id)
+	elif String(entity.entity_id).begins_with("ant"):
+		_build_ant_rig(holder, entity.entity_id)
+	else:
+		var sprite: Sprite2D = Sprite2D.new()
+		sprite.texture = _get_entity_texture(entity)
+		var visual_size: Vector2 = (
+			entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
+		)
+		var tex_size: Vector2 = (
+			sprite.texture.get_size() if sprite.texture != null else visual_size
+		)
+		if tex_size.x > 0.0 and tex_size.y > 0.0:
+			sprite.scale = Vector2(visual_size.x / tex_size.x, visual_size.y / tex_size.y)
+		sprite.position = Vector2(0.0, -visual_size.y * 0.5)
+		holder.add_child(sprite)
 	_ground_entities.add_child(holder)
 	_entity_nodes[entity.entity_id] = holder
 	return holder
+
+
+func _build_cow_rig(holder: Node2D, entity_id: StringName) -> void:
+	var rig: Node2D = Node2D.new()
+	rig.name = "CowRig"
+	rig.scale = Vector2(COW_RIG_SCALE, COW_RIG_SCALE)
+
+	var leg_back_far: Sprite2D = Sprite2D.new()
+	leg_back_far.texture = COW_LEG_BACK_FAR_TEXTURE
+	leg_back_far.z_index = -2
+	leg_back_far.offset = Vector2(0.0, 105.0)
+	leg_back_far.position = Vector2(-135.0, -240.0)
+	rig.add_child(leg_back_far)
+
+	var leg_front_far: Sprite2D = Sprite2D.new()
+	leg_front_far.texture = COW_LEG_FRONT_FAR_TEXTURE
+	leg_front_far.z_index = -2
+	leg_front_far.offset = Vector2(0.0, 115.0)
+	leg_front_far.position = Vector2(105.0, -245.0)
+	rig.add_child(leg_front_far)
+
+	var body: Sprite2D = Sprite2D.new()
+	body.texture = COW_BODY_TEXTURE
+	body.z_index = 0
+	body.position = Vector2(10.0, -355.0)
+	rig.add_child(body)
+
+	var leg_back_near: Sprite2D = Sprite2D.new()
+	leg_back_near.texture = COW_LEG_BACK_NEAR_TEXTURE
+	leg_back_near.z_index = 1
+	leg_back_near.offset = Vector2(0.0, 115.0)
+	leg_back_near.position = Vector2(-155.0, -245.0)
+	rig.add_child(leg_back_near)
+
+	var leg_front_near: Sprite2D = Sprite2D.new()
+	leg_front_near.texture = COW_LEG_FRONT_NEAR_TEXTURE
+	leg_front_near.z_index = 1
+	leg_front_near.offset = Vector2(0.0, 110.0)
+	leg_front_near.position = Vector2(85.0, -240.0)
+	rig.add_child(leg_front_near)
+
+	holder.add_child(rig)
+	var cow_rig: CowRig = CowRig.new()
+	cow_rig.rig = rig
+	cow_rig.body = body
+	cow_rig.leg_back_near = leg_back_near
+	cow_rig.leg_back_far = leg_back_far
+	cow_rig.leg_front_near = leg_front_near
+	cow_rig.leg_front_far = leg_front_far
+	cow_rig.phase_offset = float(_cow_rigs.size()) * 1.7
+	_cow_rigs[entity_id] = cow_rig
+
+
+func _animate_cow_rig(entity: TerrainEntityState) -> void:
+	if not _cow_rigs.has(entity.entity_id):
+		return
+	var cow_rig: CowRig = _cow_rigs[entity.entity_id]
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	cow_rig.rig.scale = Vector2(COW_RIG_SCALE * facing, COW_RIG_SCALE)
+
+	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var phase: float = (_cow_walk_phase * (2.6 if is_abducting else 1.0)) + cow_rig.phase_offset
+	var amp: float = COW_PANIC_SWING_RAD if is_abducting else COW_WALK_SWING_RAD
+	var swing: float = sin(phase) * amp
+
+	cow_rig.leg_back_near.rotation = swing
+	cow_rig.leg_front_far.rotation = swing
+	cow_rig.leg_back_far.rotation = -swing
+	cow_rig.leg_front_near.rotation = -swing
+	cow_rig.body.position.y = -355.0 - (absf(sin(phase)) * (16.0 if is_abducting else 10.0))
+
+
+func _build_ant_rig(holder: Node2D, entity_id: StringName) -> void:
+	var rig: Node2D = Node2D.new()
+	rig.name = "AntRig"
+	rig.scale = Vector2(ANT_RIG_SCALE, ANT_RIG_SCALE)
+
+	var leg_back_far: Sprite2D = Sprite2D.new()
+	leg_back_far.texture = ANT_LEG_1_TEXTURE
+	leg_back_far.z_index = -2
+	leg_back_far.offset = Vector2(0.0, 58.0)
+	leg_back_far.position = Vector2(-70.0, -125.0)
+	rig.add_child(leg_back_far)
+
+	var leg_front_far: Sprite2D = Sprite2D.new()
+	leg_front_far.texture = ANT_LEG_3_TEXTURE
+	leg_front_far.z_index = -2
+	leg_front_far.offset = Vector2(0.0, 55.0)
+	leg_front_far.position = Vector2(75.0, -125.0)
+	rig.add_child(leg_front_far)
+
+	var body: Sprite2D = Sprite2D.new()
+	body.texture = ANT_BODY_TEXTURE
+	body.z_index = 0
+	body.position = Vector2(0.0, -210.0)
+	rig.add_child(body)
+
+	var leg_back_near: Sprite2D = Sprite2D.new()
+	leg_back_near.texture = ANT_LEG_0_TEXTURE
+	leg_back_near.z_index = 1
+	leg_back_near.offset = Vector2(0.0, 52.0)
+	leg_back_near.position = Vector2(-125.0, -120.0)
+	rig.add_child(leg_back_near)
+
+	var leg_front_near: Sprite2D = Sprite2D.new()
+	leg_front_near.texture = ANT_LEG_2_TEXTURE
+	leg_front_near.z_index = 1
+	leg_front_near.offset = Vector2(0.0, 58.0)
+	leg_front_near.position = Vector2(20.0, -125.0)
+	rig.add_child(leg_front_near)
+
+	holder.add_child(rig)
+	var ant_rig: CowRig = CowRig.new()
+	ant_rig.rig = rig
+	ant_rig.body = body
+	ant_rig.leg_back_near = leg_back_near
+	ant_rig.leg_back_far = leg_back_far
+	ant_rig.leg_front_near = leg_front_near
+	ant_rig.leg_front_far = leg_front_far
+	ant_rig.phase_offset = float(_ant_rigs.size()) * 1.3
+	_ant_rigs[entity_id] = ant_rig
+
+
+func _animate_ant_rig(entity: TerrainEntityState) -> void:
+	if not _ant_rigs.has(entity.entity_id):
+		return
+	var ant_rig: CowRig = _ant_rigs[entity.entity_id]
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	ant_rig.rig.scale = Vector2(ANT_RIG_SCALE * facing, ANT_RIG_SCALE)
+
+	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var phase: float = (
+		(_cow_walk_phase * ANT_WALK_SPEED_MULT * (2.2 if is_abducting else 1.0))
+		+ ant_rig.phase_offset
+	)
+	var amp: float = ANT_PANIC_SWING_RAD if is_abducting else ANT_WALK_SWING_RAD
+	var swing: float = sin(phase) * amp
+
+	ant_rig.leg_back_near.rotation = swing
+	ant_rig.leg_front_far.rotation = swing
+	ant_rig.leg_back_far.rotation = -swing
+	ant_rig.leg_front_near.rotation = -swing
+	ant_rig.body.position.y = -210.0 - (absf(sin(phase)) * (14.0 if is_abducting else 8.0))
 
 
 func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
