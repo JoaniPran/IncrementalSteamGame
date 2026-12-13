@@ -1,65 +1,998 @@
 extends Node2D
 
-const INITIAL_ANT_POSITIONS: Array[Vector2] = [
-	Vector2(280.0, 880.0),
-	Vector2(540.0, 910.0),
-	Vector2(860.0, 890.0),
-	Vector2(1240.0, 920.0),
-	Vector2(1580.0, 885.0),
-]
+const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
+const EntityShadowHelper = preload("res://src/ui/incursion/entity_shadow_helper.gd")
 
-const INITIAL_SCRAP_POSITIONS: Array[Vector2] = [
-	Vector2(390.0, 950.0),
-	Vector2(720.0, 965.0),
-	Vector2(1090.0, 945.0),
-	Vector2(1420.0, 970.0),
-]
+const GROUND_Y: float = 820.0
+const GROUND_Z_MIN: float = 560.0
+const GROUND_Z_MAX: float = 960.0
+const BASE_HOVER_ALTITUDE: float = 220.0
+const DEPTH_LANES_Z: Array[float] = [600.0, 680.0, 760.0, 840.0, 920.0]
+const Y_SORT_BASE_Z_INDEX: int = 100
+const PATROL_HALF_SPAN: float = 160.0
+const PLAYFIELD_MIN_X: float = 80.0
+const PLAYFIELD_MAX_X: float = 3760.0
+const WORLD_MIN_X: float = 0.0
+const WORLD_MAX_X: float = 3840.0
+const CAMERA_VIEWPORT_HALF_WIDTH: float = 960.0
+const CAMERA_FOLLOW_SMOOTHNESS: float = 8.0
+
+const ANT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/ant_standard.tres")
+const COW_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cow_large.tres")
+const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
+	"res://src/data/entities/boulder_beast_heavy.tres"
+)
+const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/scrap_pebble.tres")
+
+const UFO_CLOSED_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/ufo_closed.png"
+)
+const UFO_OPEN_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ufo_open.png")
+const UFO_BASE_WIDTH_PX: float = 200.0
+const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant.png")
+const ANT_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_body.png")
+const ANT_LEG_0_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_0.png")
+const ANT_LEG_1_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_1.png")
+const ANT_LEG_2_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_2.png")
+const ANT_LEG_3_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant_leg_3.png")
+const ANT_RIG_SCALE: float = 0.085
+const ANT_WALK_SPEED_MULT: float = 1.9
+const ANT_WALK_SWING_RAD: float = 0.48
+const ANT_PANIC_SWING_RAD: float = 0.95
+const COW_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cow.png")
+const COW_BODY_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cow_body.png")
+const COW_BODY_PANIC_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/cow_body_panic.png"
+)
+const COW_PANIC_BODY_SCALE: float = 0.83
+const COW_LEG_BACK_NEAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_back_near.png"
+)
+const COW_LEG_BACK_FAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_back_far.png"
+)
+const COW_LEG_FRONT_NEAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_front_near.png"
+)
+const COW_LEG_FRONT_FAR_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/cow_leg_front_far.png"
+)
+const COW_RIG_SCALE: float = 0.18
+const COW_WALK_SPEED_RAD: float = 8.5
+const COW_WALK_SWING_RAD: float = 0.42
+const COW_PANIC_SWING_RAD: float = 0.85
+const BOULDER_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/boulder_beast.png"
+)
+const SCRAP_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/scrap_pebble.png")
+const SCRAP_SCREW_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/scrap_screw.png"
+)
+const SCRAP_TARGET_HEIGHT_PX: float = 52.0
+
+const PARALLAX_FAR_SCROLL_FACTOR: float = 0.45
+const PARALLAX_MID_SCROLL_FACTOR: float = 0.22
+const PARALLAX_CENTER_X: float = 960.0
+const TILE_WIDTH: float = 3840.0
+const TILE_COPY_COUNT: int = 8
+const SHADOW_ALTITUDE_SPAN: float = 700.0
+const SHADOW_MIN_SCALE: float = 0.52
+const SHADOW_MAX_SCALE: float = 1.15
+const SHADOW_MIN_ALPHA: float = 0.42
+const SHADOW_MAX_ALPHA: float = 0.90
+
+const INITIAL_ANT_X: Array[float] = [320.0, 920.0, 1680.0, 2480.0, 3260.0]
+const INITIAL_COW_X: Array[float] = [740.0, 1980.0, 3040.0]
+const INITIAL_BOULDER_X: Array[float] = [1320.0, 2740.0]
+const INITIAL_SCRAP_X: Array[float] = [480.0, 1180.0, 2180.0, 3440.0]
+
+const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 0.32)
+const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 0.55)
+const BEAM_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.42)
+const RING_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.72)
+const OVERLOAD_SHAKE_AMPLITUDE_PX: float = 4.0
+const OVERLOAD_PULSE_SPEED_RAD: float = 16.0
+const GORE_RED_COLOR: Color = Color(0.88, 0.12, 0.14, 1.0)
+const NON_GORE_GREEN_COLOR: Color = Color("#39FF14")
+
+const BEAM_SFX_SAMPLE_RATE: int = 22050
+const BEAM_SFX_DURATION_SEC: float = 0.25
+const BEAM_SFX_FREQ_HZ: float = 132.0
+const BLENDER_SFX_DURATION_SEC: float = 0.16
+const BLENDER_SFX_FREQ_HZ: float = 210.0
+const VOCAL_SFX_DURATION_SEC: float = 0.30
+const VOCAL_FREQ_INSECT_HZ: float = 640.0
+const VOCAL_FREQ_BIRD_HZ: float = 820.0
+const VOCAL_FREQ_LIVESTOCK_HZ: float = 175.0
+const VOCAL_FREQ_HUMAN_HZ: float = 340.0
+
+const IMPULSE_DURATION_SEC: float = 0.10
+const IMPULSE_SCALE_SMALL: float = 1.07
+const IMPULSE_SCALE_LARGE: float = 1.15
+const LARGE_PREY_SIZE_THRESHOLD: float = 2.0
+const POPUP_RISE_PX: float = 48.0
+const POPUP_DURATION_SEC: float = 0.65
+const RETREAT_OFFSCREEN_Y: float = -320.0
+const INVULNERABLE_COLOR: Color = Color(0.62, 0.95, 1.0, 1.0)
+const INVULNERABLE_PULSE_SPEED_RAD: float = 9.0
+
+
+class CowRig:
+	var rig: Node2D
+	var body: Sprite2D
+	var leg_back_near: Sprite2D
+	var leg_back_far: Sprite2D
+	var leg_front_near: Sprite2D
+	var leg_front_far: Sprite2D
+	var phase_offset: float = 0.0
+
+
+class TiledLayer:
+	var layer: Node2D
+	var factor: float = 0.0
+	var tile_template: Node2D
+	var copies: Array[Node2D] = []
+
+
+var _entity_nodes: Dictionary = {}
+var _entity_shadows: Dictionary = {}
+var _cow_rigs: Dictionary[StringName, CowRig] = {}
+var _ant_rigs: Dictionary[StringName, CowRig] = {}
+var _cow_walk_phase: float = 0.0
+var _blender_players: Array[AudioStreamPlayer] = []
+var _panic_voice_players: Array[AudioStreamPlayer] = []
+var _vocal_streams: Dictionary = {}
+var _blender_cursor: int = 0
+var _impulse_tween: Tween = null
+var _beam_overloaded: bool = false
+var _overload_pulse_phase: float = 0.0
+var _retreating: bool = false
+var _invulnerable: bool = false
+var _invulnerable_pulse_phase: float = 0.0
+var _camera_follow: CameraHorizontalFollow = null
+var _horizontal_tiler: HorizontalTiler = null
+var _tiled_layers: Array[TiledLayer] = []
+var _mouse_guide_active: bool = false
+var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
+@onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
+@onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
+@onready var _midground_parallax: Node2D = %MidgroundParallax
+@onready var _ground_layer: Node2D = %Ground25DLayer
+@onready var _ufo_ground_shadow: Sprite2D = %UfoGroundShadow
 @onready var _ufo_node: Node2D = %UfoNode
+@onready var _ufo_hull_sprite: Sprite2D = %UfoHullSprite
 @onready var _tractor_beam: Polygon2D = %TractorBeam
+@onready var _beam_ground_ring: Polygon2D = %BeamGroundRing
+@onready var _tractor_beam_sfx: AudioStreamPlayer = %TractorBeamSfx
 @onready var _integrity_bar: ProgressBar = %IntegrityBar
-@onready var _antimatter_label: Label = %AntimatterLabel
 @onready var _ground_entities: Node2D = %GroundEntities
+@onready var _floating_popup_layer: Node2D = %FloatingPopupLayer
+@onready var _hatch_particles: CPUParticles2D = %HatchParticles
+@onready var _audio_pool: Node = %AudioPool
 
 
 func _ready() -> void:
+	_camera_follow = CameraHorizontalFollow.new(
+		CAMERA_VIEWPORT_HALF_WIDTH, CAMERA_FOLLOW_SMOOTHNESS, WORLD_MIN_X, WORLD_MAX_X, false
+	)
+	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)
+	_setup_tiled_layers()
 	_tractor_beam.visible = false
+	_beam_ground_ring.visible = false
+	_tractor_beam_sfx.bus = GameSession.BUS_SFX
+	if _tractor_beam_sfx.stream == null:
+		_tractor_beam_sfx.stream = _create_beam_loop_stream()
+	_setup_audio_pool()
+	BioUiPalette.apply_progress_bar_style(_integrity_bar, BioUiPalette.BIOMASS_NEON)
 	_integrity_bar.value = 100.0
-	_antimatter_label.text = "Antimateria: 20.0 s"
-	_sync_from_session()
+	_configure_belt_scroller_session()
+	_connect_session_signals()
 	_spawn_initial_ground_entities()
-
-
-func _process(_delta: float) -> void:
 	_sync_from_session()
+	if get_viewport() != null:
+		get_viewport().gui_release_focus()
+		_last_screen_mouse_pos = get_viewport().get_mouse_position()
+	_mouse_guide_active = false
+
+
+func _configure_belt_scroller_session() -> void:
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null:
+		return
+	var state: GameState = GameSession.get_game_state()
+	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
+	var hover_alt: float = BASE_HOVER_ALTITUDE * (1.0 + (float(scale_level - 1) * 0.15))
+	incursion.belt_scroller_hover_altitude = hover_alt
+	incursion.ground_z_min = GROUND_Z_MIN
+	incursion.ground_z_max = GROUND_Z_MAX
+	incursion.airspace_bounds = SafeAirspaceBounds.new(
+		PLAYFIELD_MIN_X,
+		PLAYFIELD_MAX_X,
+		GROUND_Z_MIN - hover_alt,
+		GROUND_Z_MAX - hover_alt,
+		GROUND_Z_MAX,
+		false
+	)
+	if incursion.flight_state != null:
+		incursion.flight_state.position = Vector2(960.0, 760.0 - hover_alt)
+	_zone_camera.position = Vector2(960.0, 540.0)
+
+
+func _exit_tree() -> void:
+	_disconnect_session_signals()
+
+
+func _process(delta: float) -> void:
+	_update_invulnerability_visual(delta)
+	if _retreating:
+		# Input is ignored during retreat, but the frame must still reach the domain so
+		# in-transit prey keeps transitioning ABDUCTING -> FREE_FALL.
+		GameSession.step_incursion_controls(delta, _ufo_node.position, Vector2.ZERO, false)
+		_sync_from_session()
+		return
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	var hover_alt: float = (
+		incursion.belt_scroller_hover_altitude
+		if incursion != null and incursion.belt_scroller_hover_altitude > 0.0
+		else 0.0
+	)
+	var keyboard_dir: Vector2 = Input.get_vector(
+		&"move_left", &"move_right", &"move_up", &"move_down"
+	)
+	var screen_mouse: Vector2 = (
+		get_viewport().get_mouse_position() if get_viewport() != null else _last_screen_mouse_pos
+	)
+	if keyboard_dir.length_squared() > 0.0:
+		_mouse_guide_active = false
+		_last_screen_mouse_pos = screen_mouse
+	elif (
+		screen_mouse.distance_to(_last_screen_mouse_pos) > UfoFlightState.MOUSE_RETAKE_THRESHOLD_PX
+	):
+		_mouse_guide_active = true
+		_last_screen_mouse_pos = screen_mouse
+	var ufo_pos: Vector2 = _ufo_node.position
+	if incursion != null and incursion.flight_state != null:
+		ufo_pos = incursion.flight_state.position
+		if not _mouse_guide_active:
+			incursion.flight_state.keyboard_entry_mouse_pos = ufo_pos
+	var mouse_world_pos: Vector2 = (
+		get_global_mouse_position() - Vector2(0.0, hover_alt) if _mouse_guide_active else ufo_pos
+	)
+	GameSession.step_incursion_controls(
+		delta, mouse_world_pos, keyboard_dir, Input.is_action_pressed(&"tractor_beam")
+	)
+	if _beam_overloaded:
+		_overload_pulse_phase += delta * OVERLOAD_PULSE_SPEED_RAD
+	else:
+		_overload_pulse_phase = 0.0
+	if incursion == null or not incursion.is_paused:
+		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
+	_sync_from_session()
+	_update_camera_follow(delta)
+	_update_tiled_layers()
+
+
+func _update_camera_follow(delta: float) -> void:
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null or incursion.is_paused:
+		return
+	var target_x: float = (
+		incursion.beam_state.ground_contact_point.x
+		if incursion.beam_state != null
+		else _ufo_node.position.x
+	)
+	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
+	_camera_follow.viewport_half_width = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
+	var result: CameraHorizontalFollow.StepResult = _camera_follow.step(
+		target_x, _zone_camera.position.x, delta
+	)
+	_zone_camera.position.x = result.camera_x
+
+
+func _connect_session_signals() -> void:
+	if not GameSession.entity_abducted_feedback.is_connected(_on_entity_abducted_feedback):
+		var err_fb: Error = GameSession.entity_abducted_feedback.connect(
+			_on_entity_abducted_feedback
+		)
+		assert(err_fb == OK)
+	if not GameSession.blender_sfx_triggered.is_connected(_on_blender_sfx_triggered):
+		var err_sfx: Error = GameSession.blender_sfx_triggered.connect(_on_blender_sfx_triggered)
+		assert(err_sfx == OK)
+	if not GameSession.abduction_vocal_started.is_connected(_on_abduction_vocal_started):
+		var err_vs: Error = GameSession.abduction_vocal_started.connect(_on_abduction_vocal_started)
+		assert(err_vs == OK)
+	if not GameSession.abduction_vocal_stopped.is_connected(_on_abduction_vocal_stopped):
+		var err_vp: Error = GameSession.abduction_vocal_stopped.connect(_on_abduction_vocal_stopped)
+		assert(err_vp == OK)
+	if not GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
+		var err_ps: Error = GameSession.incursion_pause_changed.connect(_on_incursion_pause_changed)
+		assert(err_ps == OK)
+	if not GameSession.tractor_beam_overload_changed.is_connected(
+		_on_tractor_beam_overload_changed
+	):
+		var err_ov: Error = GameSession.tractor_beam_overload_changed.connect(
+			_on_tractor_beam_overload_changed
+		)
+		assert(err_ov == OK)
+	if not GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
+		var err_ret: Error = GameSession.incursion_retreat_started.connect(
+			_on_incursion_retreat_started
+		)
+		assert(err_ret == OK)
+	if not GameSession.incursion_invulnerability_changed.is_connected(
+		_on_incursion_invulnerability_changed
+	):
+		var err_inv: Error = GameSession.incursion_invulnerability_changed.connect(
+			_on_incursion_invulnerability_changed
+		)
+		assert(err_inv == OK)
+
+
+func _disconnect_session_signals() -> void:
+	if GameSession.entity_abducted_feedback.is_connected(_on_entity_abducted_feedback):
+		GameSession.entity_abducted_feedback.disconnect(_on_entity_abducted_feedback)
+	if GameSession.blender_sfx_triggered.is_connected(_on_blender_sfx_triggered):
+		GameSession.blender_sfx_triggered.disconnect(_on_blender_sfx_triggered)
+	if GameSession.abduction_vocal_started.is_connected(_on_abduction_vocal_started):
+		GameSession.abduction_vocal_started.disconnect(_on_abduction_vocal_started)
+	if GameSession.abduction_vocal_stopped.is_connected(_on_abduction_vocal_stopped):
+		GameSession.abduction_vocal_stopped.disconnect(_on_abduction_vocal_stopped)
+	if GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
+		GameSession.incursion_pause_changed.disconnect(_on_incursion_pause_changed)
+	if GameSession.tractor_beam_overload_changed.is_connected(_on_tractor_beam_overload_changed):
+		GameSession.tractor_beam_overload_changed.disconnect(_on_tractor_beam_overload_changed)
+	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
+		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
+	if GameSession.incursion_invulnerability_changed.is_connected(
+		_on_incursion_invulnerability_changed
+	):
+		GameSession.incursion_invulnerability_changed.disconnect(
+			_on_incursion_invulnerability_changed
+		)
+
+
+func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
+	_beam_overloaded = is_overloaded
+
+
+func _on_incursion_retreat_started(_reason: int) -> void:
+	_retreating = true
+	_beam_overloaded = false
+	_tractor_beam.visible = false
+	_beam_ground_ring.visible = false
+	if _tractor_beam_sfx.playing:
+		_tractor_beam_sfx.stop()
+	for player: AudioStreamPlayer in _panic_voice_players:
+		if player.playing:
+			player.stop()
+	if _impulse_tween != null and _impulse_tween.is_valid():
+		_impulse_tween.kill()
+		_impulse_tween = null
+	_ufo_node.scale = Vector2.ONE
+
+
+func _on_incursion_invulnerability_changed(is_invulnerable: bool) -> void:
+	_invulnerable = is_invulnerable
+	_invulnerable_pulse_phase = 0.0
+	if not _invulnerable:
+		_ufo_node.modulate = Color.WHITE
+
+
+func _update_invulnerability_visual(delta: float) -> void:
+	if not _invulnerable:
+		return
+	_invulnerable_pulse_phase = fmod(
+		_invulnerable_pulse_phase + (delta * INVULNERABLE_PULSE_SPEED_RAD), TAU
+	)
+	var pulse: float = 0.55 + (0.45 * (0.5 + (0.5 * sin(_invulnerable_pulse_phase))))
+	_ufo_node.modulate = Color(
+		INVULNERABLE_COLOR.r, INVULNERABLE_COLOR.g, INVULNERABLE_COLOR.b, pulse
+	)
+
+
+func _setup_audio_pool() -> void:
+	_blender_players.clear()
+	_panic_voice_players.clear()
+	_vocal_streams = {
+		int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT):
+		_create_vocal_stream(VOCAL_FREQ_INSECT_HZ),
+		int(EntitySpeciesConfig.SpeciesCategory.BIRD): _create_vocal_stream(VOCAL_FREQ_BIRD_HZ),
+		int(EntitySpeciesConfig.SpeciesCategory.LIVESTOCK):
+		_create_vocal_stream(VOCAL_FREQ_LIVESTOCK_HZ),
+		int(EntitySpeciesConfig.SpeciesCategory.HUMAN): _create_vocal_stream(VOCAL_FREQ_HUMAN_HZ),
+	}
+	var blender_stream: AudioStreamWAV = _create_blender_burst_stream()
+	for child: Node in _audio_pool.get_children():
+		if child is AudioStreamPlayer:
+			var player: AudioStreamPlayer = child as AudioStreamPlayer
+			player.bus = GameSession.BUS_SFX
+			if player.name.begins_with("BlenderSfx"):
+				if player.stream == null:
+					player.stream = blender_stream
+				_blender_players.append(player)
+			elif player.name.begins_with("PanicVoice"):
+				_panic_voice_players.append(player)
 
 
 func _sync_from_session() -> void:
 	var incursion: IncursionSession = GameSession.get_active_incursion()
 	if incursion == null:
+		_tractor_beam.visible = false
+		_beam_ground_ring.visible = false
+		if _tractor_beam_sfx.playing:
+			_tractor_beam_sfx.stop()
 		return
 	var scale_val: float = maxf(incursion.framing_scale, 0.1)
 	_zone_camera.zoom = Vector2(scale_val, scale_val)
-	_ufo_node.position = incursion.ufo_spawn_anchor
+	if incursion.flight_state != null:
+		var flight_position: Vector2 = incursion.flight_state.position
+		if incursion.is_retreating or _retreating:
+			var target: Vector2 = Vector2(flight_position.x, RETREAT_OFFSCREEN_Y)
+			_ufo_node.position = flight_position.lerp(
+				target, clampf(incursion.retreat_progress, 0.0, 1.0)
+			)
+		else:
+			_ufo_node.position = flight_position
+		_ufo_node.rotation = incursion.flight_state.tilt_angle_rad
+	else:
+		_ufo_node.position = incursion.ufo_spawn_anchor
+		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
-	_tractor_beam.visible = incursion.tractor_beam_active
-	_antimatter_label.text = "Antimateria: %.1f s" % incursion.antimatter_seconds
+	_sync_ufo_scale_sprite(incursion)
+	_sync_ufo_shadow_and_parallax(incursion)
+	_sync_tractor_beam(incursion.beam_state)
+	_sync_ground_entities()
+
+
+func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
+	var state: GameState = GameSession.get_game_state()
+	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
+	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.20)
+	var hatch_open: bool = (
+		incursion != null
+		and incursion.beam_state != null
+		and incursion.beam_state.is_suction_enabled()
+	)
+	var target_tex: Texture2D = UFO_OPEN_TEXTURE if hatch_open else UFO_CLOSED_TEXTURE
+	if _ufo_hull_sprite.texture != target_tex:
+		_ufo_hull_sprite.texture = target_tex
+	var tex_w: float = target_tex.get_size().x if target_tex != null else UFO_BASE_WIDTH_PX
+	if tex_w > 0.0:
+		var s: float = (UFO_BASE_WIDTH_PX * scale_mult) / tex_w
+		_ufo_hull_sprite.scale = Vector2(s, s)
+
+
+func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
+	if incursion.is_paused:
+		return
+	var ufo_pos: Vector2 = _ufo_node.position
+	var state: GameState = GameSession.get_game_state()
+	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
+	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.25)
+	var ground_point: Vector2 = (
+		incursion.beam_state.ground_contact_point
+		if incursion.beam_state != null
+		else Vector2(ufo_pos.x, GROUND_Y)
+	)
+	var altitude_norm: float = clampf((ground_point.y - ufo_pos.y) / SHADOW_ALTITUDE_SPAN, 0.0, 1.0)
+	var shadow_scale: float = lerpf(SHADOW_MAX_SCALE, SHADOW_MIN_SCALE, altitude_norm) * scale_mult
+	var shadow_alpha: float = lerpf(SHADOW_MAX_ALPHA, SHADOW_MIN_ALPHA, altitude_norm)
+	_ufo_ground_shadow.position = ground_point
+	_ufo_ground_shadow.scale = Vector2(shadow_scale, shadow_scale)
+	_ufo_ground_shadow.modulate = Color(1.0, 1.0, 1.0, shadow_alpha)
+
+	var shadow_z: int = Y_SORT_BASE_Z_INDEX + int(ground_point.y)
+	_ufo_ground_shadow.z_index = shadow_z - 1
+	_beam_ground_ring.z_index = shadow_z
+	_tractor_beam.z_index = shadow_z + 1
+
+
+func _setup_tiled_layers() -> void:
+	_register_tiled_layer(_orbital_sky_layer, 0.0)
+	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)
+	_register_tiled_layer(_midground_parallax, PARALLAX_MID_SCROLL_FACTOR)
+	_register_tiled_layer(_ground_layer, 0.0)
+
+
+func _register_tiled_layer(layer: Node2D, factor: float) -> void:
+	var tiled: TiledLayer = TiledLayer.new()
+	tiled.layer = layer
+	tiled.factor = factor
+	tiled.tile_template = Node2D.new()
+	tiled.tile_template.name = "TileTemplate"
+	for child: Node in layer.get_children():
+		child.reparent(tiled.tile_template, false)
+	layer.add_child(tiled.tile_template)
+	tiled.copies.append(tiled.tile_template)
+	for i: int in range(1, TILE_COPY_COUNT):
+		var copy: Node2D = tiled.tile_template.duplicate() as Node2D
+		copy.name = "TileCopy%d" % i
+		layer.add_child(copy)
+		tiled.copies.append(copy)
+	_tiled_layers.append(tiled)
+
+
+func _update_tiled_layers() -> void:
+	var camera_x: float = _zone_camera.position.x
+	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
+	var half_view: float = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
+	for tiled: TiledLayer in _tiled_layers:
+		var positions: Array[float] = _horizontal_tiler.tile_positions(
+			tiled.factor, camera_x, PARALLAX_CENTER_X, half_view
+		)
+		for i: int in range(positions.size()):
+			if i >= tiled.copies.size():
+				var extra: Node2D = tiled.tile_template.duplicate() as Node2D
+				extra.name = "TileCopy%d" % tiled.copies.size()
+				tiled.layer.add_child(extra)
+				tiled.copies.append(extra)
+			tiled.copies[i].position.x = positions[i]
+			tiled.copies[i].visible = true
+		for i: int in range(positions.size(), tiled.copies.size()):
+			tiled.copies[i].visible = false
+
+
+func _sync_tractor_beam(beam: TractorBeamState) -> void:
+	if beam == null:
+		_tractor_beam.visible = false
+		_beam_ground_ring.visible = false
+		if _tractor_beam_sfx.playing:
+			_tractor_beam_sfx.stop()
+		return
+
+	var progress: float = clampf(beam.phase_progress, 0.0, 1.0)
+	var show_beam: bool = beam.phase != TractorBeamState.BeamPhase.OFF and progress > 0.0
+	var is_ov: bool = beam.is_overloaded or _beam_overloaded
+	_tractor_beam.visible = show_beam
+	if show_beam:
+		_tractor_beam.polygon = beam.get_beam_trapezoid_vertices()
+		var pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
+		var beam_col: Color = _beam_surface_color(beam, is_ov, BEAM_OVERLOAD_COLOR, BEAM_BASE_COLOR)
+		_tractor_beam.color = Color(
+			beam_col.r, beam_col.g, beam_col.b, beam_col.a * progress * pulse
+		)
+
+	var suction_active: bool = beam.is_suction_enabled()
+	_beam_ground_ring.visible = suction_active
+	if suction_active:
+		var ring_pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
+		var ring_col: Color = _beam_surface_color(beam, is_ov, RING_OVERLOAD_COLOR, RING_BASE_COLOR)
+		_beam_ground_ring.position = beam.beam_axis_ground_intersect
+		_beam_ground_ring.scale = Vector2(maxf(beam.effective_width, 0.0), 1.0)
+		_beam_ground_ring.color = Color(
+			ring_col.r, ring_col.g, ring_col.b, ring_col.a * progress * ring_pulse
+		)
+		if not _tractor_beam_sfx.playing and _tractor_beam_sfx.stream != null:
+			_tractor_beam_sfx.play()
+	elif _tractor_beam_sfx.playing:
+		_tractor_beam_sfx.stop()
+
+
+func _beam_surface_color(
+	beam: TractorBeamState, is_ov: bool, overload_col: Color, rest_col: Color
+) -> Color:
+	if is_ov:
+		return overload_col
+	if beam.has_active_prey:
+		var gradient: Color = TractorBeamState.suction_color(beam.active_radial_efficiency)
+		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)
+	return rest_col
+
+
+func _sync_ground_entities() -> void:
+	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
+	for entity: TerrainEntityState in entities:
+		if entity == null:
+			continue
+		var visual: Node2D = _get_or_create_entity_visual(entity)
+		EntityShadowHelper.sync_shadow(
+			_entity_shadows, _ground_entities, entity, Y_SORT_BASE_Z_INDEX
+		)
+		visual.visible = entity.is_active
+		if entity.is_active:
+			var shake_x: float = (
+				sin(entity.overload_shake_phase) * OVERLOAD_SHAKE_AMPLITUDE_PX
+				if entity.is_overloaded
+				else 0.0
+			)
+			visual.position = entity.position + Vector2(shake_x, 0.0)
+			visual.rotation = entity.visual_rotation_rad
+			visual.scale = entity.visual_scale
+			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+			_animate_cow_rig(entity)
+			_animate_ant_rig(entity)
+
+
+func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
+	var existing: Variant = _entity_nodes.get(entity.entity_id)
+	if existing is Node2D:
+		return existing
+	var holder: Node2D = Node2D.new()
+	holder.name = String(entity.entity_id)
+	if String(entity.entity_id).begins_with("cow"):
+		_build_cow_rig(holder, entity.entity_id)
+	elif String(entity.entity_id).begins_with("ant"):
+		_build_ant_rig(holder, entity.entity_id)
+	else:
+		var sprite: Sprite2D = Sprite2D.new()
+		sprite.texture = _get_entity_texture(entity)
+		var visual_size: Vector2 = (
+			entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
+		)
+		var tex_size: Vector2 = sprite.texture.get_size() if sprite.texture != null else visual_size
+		if String(entity.entity_id).begins_with("scrap") and tex_size.y > 0.0:
+			var uniform_scale: float = SCRAP_TARGET_HEIGHT_PX / tex_size.y
+			sprite.scale = Vector2(uniform_scale, uniform_scale)
+			sprite.position = Vector2(0.0, -SCRAP_TARGET_HEIGHT_PX * 0.5)
+			if sprite.texture == SCRAP_SCREW_TEXTURE:
+				sprite.rotation_degrees = 65.0
+		else:
+			if tex_size.x > 0.0 and tex_size.y > 0.0:
+				sprite.scale = Vector2(visual_size.x / tex_size.x, visual_size.y / tex_size.y)
+			sprite.position = Vector2(0.0, -visual_size.y * 0.5)
+		holder.add_child(sprite)
+	_ground_entities.add_child(holder)
+	_entity_nodes[entity.entity_id] = holder
+	return holder
+
+
+func _build_cow_rig(holder: Node2D, entity_id: StringName) -> void:
+	var rig: Node2D = Node2D.new()
+	rig.name = "CowRig"
+	rig.scale = Vector2(COW_RIG_SCALE, COW_RIG_SCALE)
+
+	var leg_back_far: Sprite2D = Sprite2D.new()
+	leg_back_far.texture = COW_LEG_BACK_FAR_TEXTURE
+	leg_back_far.z_index = -2
+	leg_back_far.offset = Vector2(0.0, 105.0)
+	leg_back_far.position = Vector2(-135.0, -240.0)
+	rig.add_child(leg_back_far)
+
+	var leg_front_far: Sprite2D = Sprite2D.new()
+	leg_front_far.texture = COW_LEG_FRONT_FAR_TEXTURE
+	leg_front_far.z_index = -2
+	leg_front_far.offset = Vector2(0.0, 115.0)
+	leg_front_far.position = Vector2(105.0, -245.0)
+	rig.add_child(leg_front_far)
+
+	var body: Sprite2D = Sprite2D.new()
+	body.texture = COW_BODY_TEXTURE
+	body.z_index = 0
+	body.position = Vector2(10.0, -355.0)
+	rig.add_child(body)
+
+	var leg_back_near: Sprite2D = Sprite2D.new()
+	leg_back_near.texture = COW_LEG_BACK_NEAR_TEXTURE
+	leg_back_near.z_index = 1
+	leg_back_near.offset = Vector2(0.0, 115.0)
+	leg_back_near.position = Vector2(-155.0, -245.0)
+	rig.add_child(leg_back_near)
+
+	var leg_front_near: Sprite2D = Sprite2D.new()
+	leg_front_near.texture = COW_LEG_FRONT_NEAR_TEXTURE
+	leg_front_near.z_index = 1
+	leg_front_near.offset = Vector2(0.0, 110.0)
+	leg_front_near.position = Vector2(85.0, -240.0)
+	rig.add_child(leg_front_near)
+
+	holder.add_child(rig)
+	var cow_rig: CowRig = CowRig.new()
+	cow_rig.rig = rig
+	cow_rig.body = body
+	cow_rig.leg_back_near = leg_back_near
+	cow_rig.leg_back_far = leg_back_far
+	cow_rig.leg_front_near = leg_front_near
+	cow_rig.leg_front_far = leg_front_far
+	cow_rig.phase_offset = float(_cow_rigs.size()) * 1.7
+	_cow_rigs[entity_id] = cow_rig
+
+
+func _animate_cow_rig(entity: TerrainEntityState) -> void:
+	if not _cow_rigs.has(entity.entity_id):
+		return
+	var cow_rig: CowRig = _cow_rigs[entity.entity_id]
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	cow_rig.rig.scale = Vector2(COW_RIG_SCALE * facing, COW_RIG_SCALE)
+
+	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var is_in_beam: bool = is_abducting or entity.is_overloaded
+	var target_body_tex: Texture2D = COW_BODY_PANIC_TEXTURE if is_in_beam else COW_BODY_TEXTURE
+	if cow_rig.body.texture != target_body_tex:
+		cow_rig.body.texture = target_body_tex
+		cow_rig.body.scale = (
+			Vector2(COW_PANIC_BODY_SCALE, COW_PANIC_BODY_SCALE) if is_in_beam else Vector2.ONE
+		)
+	var phase: float = (_cow_walk_phase * (2.6 if is_abducting else 1.0)) + cow_rig.phase_offset
+	var amp: float = COW_PANIC_SWING_RAD if is_abducting else COW_WALK_SWING_RAD
+	var swing: float = sin(phase) * amp
+
+	cow_rig.leg_back_near.rotation = swing
+	cow_rig.leg_front_far.rotation = swing
+	cow_rig.leg_back_far.rotation = -swing
+	cow_rig.leg_front_near.rotation = -swing
+	cow_rig.body.position.y = -355.0 - (absf(sin(phase)) * (16.0 if is_abducting else 10.0))
+
+
+func _build_ant_rig(holder: Node2D, entity_id: StringName) -> void:
+	var rig: Node2D = Node2D.new()
+	rig.name = "AntRig"
+	rig.scale = Vector2(ANT_RIG_SCALE, ANT_RIG_SCALE)
+
+	var leg_back_far: Sprite2D = Sprite2D.new()
+	leg_back_far.texture = ANT_LEG_1_TEXTURE
+	leg_back_far.z_index = -2
+	leg_back_far.offset = Vector2(0.0, 58.0)
+	leg_back_far.position = Vector2(-70.0, -125.0)
+	rig.add_child(leg_back_far)
+
+	var leg_front_far: Sprite2D = Sprite2D.new()
+	leg_front_far.texture = ANT_LEG_3_TEXTURE
+	leg_front_far.z_index = -2
+	leg_front_far.offset = Vector2(0.0, 55.0)
+	leg_front_far.position = Vector2(75.0, -125.0)
+	rig.add_child(leg_front_far)
+
+	var body: Sprite2D = Sprite2D.new()
+	body.texture = ANT_BODY_TEXTURE
+	body.z_index = 0
+	body.position = Vector2(0.0, -210.0)
+	rig.add_child(body)
+
+	var leg_back_near: Sprite2D = Sprite2D.new()
+	leg_back_near.texture = ANT_LEG_0_TEXTURE
+	leg_back_near.z_index = 1
+	leg_back_near.offset = Vector2(0.0, 52.0)
+	leg_back_near.position = Vector2(-125.0, -120.0)
+	rig.add_child(leg_back_near)
+
+	var leg_front_near: Sprite2D = Sprite2D.new()
+	leg_front_near.texture = ANT_LEG_2_TEXTURE
+	leg_front_near.z_index = 1
+	leg_front_near.offset = Vector2(0.0, 58.0)
+	leg_front_near.position = Vector2(20.0, -125.0)
+	rig.add_child(leg_front_near)
+
+	holder.add_child(rig)
+	var ant_rig: CowRig = CowRig.new()
+	ant_rig.rig = rig
+	ant_rig.body = body
+	ant_rig.leg_back_near = leg_back_near
+	ant_rig.leg_back_far = leg_back_far
+	ant_rig.leg_front_near = leg_front_near
+	ant_rig.leg_front_far = leg_front_far
+	ant_rig.phase_offset = float(_ant_rigs.size()) * 1.3
+	_ant_rigs[entity_id] = ant_rig
+
+
+func _animate_ant_rig(entity: TerrainEntityState) -> void:
+	if not _ant_rigs.has(entity.entity_id):
+		return
+	var ant_rig: CowRig = _ant_rigs[entity.entity_id]
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	ant_rig.rig.scale = Vector2(ANT_RIG_SCALE * facing, ANT_RIG_SCALE)
+
+	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var phase: float = (
+		(_cow_walk_phase * ANT_WALK_SPEED_MULT * (2.2 if is_abducting else 1.0))
+		+ ant_rig.phase_offset
+	)
+	var amp: float = ANT_PANIC_SWING_RAD if is_abducting else ANT_WALK_SWING_RAD
+	var swing: float = sin(phase) * amp
+
+	ant_rig.leg_back_near.rotation = swing
+	ant_rig.leg_front_far.rotation = swing
+	ant_rig.leg_back_far.rotation = -swing
+	ant_rig.leg_front_near.rotation = -swing
+	ant_rig.body.position.y = -210.0 - (absf(sin(phase)) * (14.0 if is_abducting else 8.0))
+
+
+func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
+	var id_str: String = String(entity.entity_id)
+	if id_str.begins_with("ant"):
+		return ANT_TEXTURE
+	if id_str.begins_with("cow"):
+		return COW_TEXTURE
+	if id_str.begins_with("boulder"):
+		return BOULDER_TEXTURE
+	if id_str.ends_with("_1") or id_str.ends_with("_3"):
+		return SCRAP_SCREW_TEXTURE
+	return SCRAP_TEXTURE
 
 
 func _spawn_initial_ground_entities() -> void:
-	for idx: int in range(INITIAL_ANT_POSITIONS.size()):
-		var ant: ColorRect = ColorRect.new()
-		ant.name = "Ant_%d" % idx
-		ant.size = Vector2(18.0, 10.0)
-		ant.position = INITIAL_ANT_POSITIONS[idx]
-		ant.color = Color(0.28, 0.12, 0.08, 1.0)
-		_ground_entities.add_child(ant)
+	_spawn_species_group(&"ant", ANT_SPECIES, INITIAL_ANT_X)
+	_spawn_species_group(&"cow", COW_SPECIES, INITIAL_COW_X)
+	_spawn_species_group(&"boulder", BOULDER_SPECIES, INITIAL_BOULDER_X)
+	_spawn_species_group(&"scrap", SCRAP_SPECIES, INITIAL_SCRAP_X)
 
-	for idx: int in range(INITIAL_SCRAP_POSITIONS.size()):
-		var scrap: ColorRect = ColorRect.new()
-		scrap.name = "PebbleNut_%d" % idx
-		scrap.size = Vector2(16.0, 14.0)
-		scrap.position = INITIAL_SCRAP_POSITIONS[idx]
-		scrap.color = Color(0.55, 0.58, 0.62, 1.0)
-		_ground_entities.add_child(scrap)
+
+func _spawn_species_group(
+	prefix: StringName, species: EntitySpeciesDefinition, positions_x: Array[float]
+) -> void:
+	for idx: int in range(positions_x.size()):
+		var x_pos: float = positions_x[idx]
+		var z_pos: float = DEPTH_LANES_Z[idx % DEPTH_LANES_Z.size()]
+		var entity_id: StringName = StringName("%s_%d" % [String(prefix), idx])
+		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
+		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
+		@warning_ignore("return_value_discarded")
+		GameSession.spawn_incursion_entity(entity_id, species, Vector2(x_pos, z_pos), min_x, max_x)
+
+
+func _on_entity_abducted_feedback(
+	_entity_id: StringName,
+	reward_display: String,
+	world_pos: Vector2,
+	size_multiplier: float,
+	gore_enabled: bool
+) -> void:
+	_spawn_floating_popup(reward_display, world_pos)
+	_trigger_hull_micro_impulse(size_multiplier)
+	_trigger_hatch_particles(gore_enabled)
+
+
+func _spawn_floating_popup(reward_display: String, world_pos: Vector2) -> void:
+	var popup: Label = Label.new()
+	popup.text = "+%s" % reward_display
+	popup.position = world_pos
+	popup.modulate = Color(1.0, 1.0, 1.0, 1.0)
+	BioUiPalette.apply_comic_label_style(popup, BioUiPalette.COMIC_YELLOW, 22, 6)
+	_floating_popup_layer.add_child(popup)
+	var tween: Tween = create_tween()
+	@warning_ignore("return_value_discarded")
+	tween.set_parallel(true)
+	@warning_ignore("return_value_discarded")
+	tween.tween_property(popup, "position:y", world_pos.y - POPUP_RISE_PX, POPUP_DURATION_SEC)
+	@warning_ignore("return_value_discarded")
+	tween.tween_property(popup, "modulate:a", 0.0, POPUP_DURATION_SEC)
+	@warning_ignore("return_value_discarded")
+	tween.chain().tween_callback(popup.queue_free)
+
+
+func _trigger_hull_micro_impulse(size_multiplier: float) -> void:
+	if _impulse_tween != null and _impulse_tween.is_valid():
+		_impulse_tween.kill()
+	var peak: float = (
+		IMPULSE_SCALE_LARGE if size_multiplier >= LARGE_PREY_SIZE_THRESHOLD else IMPULSE_SCALE_SMALL
+	)
+	var half_duration: float = IMPULSE_DURATION_SEC * 0.5
+	_ufo_node.scale = Vector2.ONE
+	_impulse_tween = create_tween()
+	@warning_ignore("return_value_discarded")
+	_impulse_tween.tween_property(_ufo_node, "scale", Vector2(peak, peak), half_duration)
+	@warning_ignore("return_value_discarded")
+	_impulse_tween.tween_property(_ufo_node, "scale", Vector2.ONE, half_duration)
+
+
+func _trigger_hatch_particles(gore_enabled: bool) -> void:
+	_hatch_particles.color = GORE_RED_COLOR if gore_enabled else NON_GORE_GREEN_COLOR
+	_hatch_particles.restart()
+	_hatch_particles.emitting = true
+
+
+func _on_blender_sfx_triggered(pitch_scale: float, _size_multiplier: float) -> void:
+	if _blender_players.is_empty():
+		return
+	var player: AudioStreamPlayer = _blender_players[_blender_cursor % _blender_players.size()]
+	_blender_cursor = (_blender_cursor + 1) % _blender_players.size()
+	player.pitch_scale = clampf(pitch_scale, 0.92, 1.12)
+	player.play()
+
+
+func _on_abduction_vocal_started(
+	_entity_id: StringName, species_category: int, slot_index: int, pitch_scale: float
+) -> void:
+	if slot_index < 0 or slot_index >= _panic_voice_players.size():
+		return
+	var player: AudioStreamPlayer = _panic_voice_players[slot_index]
+	var stream_var: Variant = _vocal_streams.get(
+		species_category, _vocal_streams.get(int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT))
+	)
+	if stream_var is AudioStreamWAV:
+		player.stream = stream_var
+	player.pitch_scale = clampf(
+		pitch_scale,
+		AbductionPolyphonyTracker.MIN_VOCAL_PITCH,
+		AbductionPolyphonyTracker.MAX_VOCAL_PITCH
+	)
+	player.play()
+
+
+func _on_abduction_vocal_stopped(_entity_id: StringName, slot_index: int) -> void:
+	if slot_index < 0 or slot_index >= _panic_voice_players.size():
+		return
+	var player: AudioStreamPlayer = _panic_voice_players[slot_index]
+	if player.playing:
+		player.stop()
+
+
+func _on_incursion_pause_changed(is_paused: bool) -> void:
+	if not is_paused:
+		if _impulse_tween != null and _impulse_tween.is_valid():
+			_impulse_tween.play()
+		return
+	for player: AudioStreamPlayer in _panic_voice_players:
+		if player.playing:
+			player.stop()
+	for blender: AudioStreamPlayer in _blender_players:
+		if blender.playing:
+			blender.stop()
+	if _tractor_beam_sfx.playing:
+		_tractor_beam_sfx.stop()
+	if _impulse_tween != null and _impulse_tween.is_valid():
+		_impulse_tween.pause()
+
+
+func _create_vocal_stream(base_freq_hz: float) -> AudioStreamWAV:
+	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * VOCAL_SFX_DURATION_SEC))
+	var pcm_data: PackedByteArray = PackedByteArray()
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
+	for i: int in range(sample_count):
+		var t: float = float(i) / float(BEAM_SFX_SAMPLE_RATE)
+		var vibrato: float = sin(TAU * 11.0 * t) * 18.0
+		var sample_val: float = sin(TAU * (base_freq_hz + vibrato) * t) * 0.14
+		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
+		pcm_data[i * 2] = pcm_i16 & 0xFF
+		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = sample_count
+	wav.data = pcm_data
+	return wav
+
+
+func _create_beam_loop_stream() -> AudioStreamWAV:
+	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * BEAM_SFX_DURATION_SEC))
+	var pcm_data: PackedByteArray = PackedByteArray()
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
+	for i: int in range(sample_count):
+		var t: float = float(i) / float(BEAM_SFX_SAMPLE_RATE)
+		var sample_val: float = sin(TAU * BEAM_SFX_FREQ_HZ * t) * 0.18
+		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
+		pcm_data[i * 2] = pcm_i16 & 0xFF
+		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = sample_count
+	wav.data = pcm_data
+	return wav
+
+
+func _create_blender_burst_stream() -> AudioStreamWAV:
+	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * BLENDER_SFX_DURATION_SEC))
+	var pcm_data: PackedByteArray = PackedByteArray()
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
+	for i: int in range(sample_count):
+		var t: float = float(i) / float(BEAM_SFX_SAMPLE_RATE)
+		var env: float = 1.0 - (float(i) / float(maxi(sample_count, 1)))
+		var sample_val: float = (
+			(sin(TAU * BLENDER_SFX_FREQ_HZ * t) + 0.5 * sin(TAU * BLENDER_SFX_FREQ_HZ * 2.3 * t))
+			* 0.16
+			* env
+		)
+		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
+		pcm_data[i * 2] = pcm_i16 & 0xFF
+		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm_data
+	return wav

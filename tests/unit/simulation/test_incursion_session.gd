@@ -1,13 +1,44 @@
 extends GutTest
 
 
+func _reserve(session: IncursionSession) -> Object:
+	var value: Variant = session.get("antimatter")
+	if value is Object:
+		return value
+	return null
+
+
+func _remaining_seconds(session: IncursionSession) -> BigNumber:
+	var reserve: Object = _reserve(session)
+	assert_not_null(reserve, "IncursionSession must compose an AntimatterReserve")
+	if reserve == null:
+		return BigNumber.zero()
+	var value: Variant = reserve.get("remaining_seconds")
+	if value is BigNumber:
+		return value
+	assert_true(false, "AntimatterReserve must expose remaining_seconds as BigNumber")
+	return BigNumber.zero()
+
+
+func _max_seconds(session: IncursionSession) -> BigNumber:
+	var reserve: Object = _reserve(session)
+	assert_not_null(reserve, "IncursionSession must compose an AntimatterReserve")
+	if reserve == null:
+		return BigNumber.zero()
+	var value: Variant = reserve.get("max_seconds")
+	if value is BigNumber:
+		return value
+	assert_true(false, "AntimatterReserve must expose max_seconds as BigNumber")
+	return BigNumber.zero()
+
+
 func test_incursion_session_zone_1_defaults_match_spec() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	assert_not_null(session)
 	assert_eq(session.zone_id, &"zone_1_micro_garden")
 	assert_almost_eq(session.framing_scale, 1.0, 1e-6)
-	assert_almost_eq(session.max_antimatter_seconds, 20.0, 1e-6)
-	assert_almost_eq(session.antimatter_seconds, 20.0, 1e-6)
+	assert_true(_max_seconds(session).eq(BigNumber.from_non_negative(20.0)))
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(20.0)))
 	assert_almost_eq(session.ufo_integrity_percent, 100.0, 1e-6)
 	assert_eq(session.ufo_spawn_anchor, Vector2(960.0, 140.0))
 	assert_false(session.tractor_beam_active)
@@ -22,14 +53,14 @@ func test_incursion_session_antimatter_tick_clamps_and_finishes_at_zero() -> voi
 	assert_true(session.tractor_beam_active)
 
 	session.apply_antimatter_tick(5.0)
-	assert_almost_eq(session.antimatter_seconds, 15.0, 1e-6)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(15.0)))
 	assert_false(session.is_finished)
 
 	session.apply_antimatter_tick(-3.0)
-	assert_almost_eq(session.antimatter_seconds, 15.0, 1e-6)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(15.0)))
 
 	session.apply_antimatter_tick(25.0)
-	assert_almost_eq(session.antimatter_seconds, 0.0, 1e-6)
+	assert_true(_remaining_seconds(session).is_zero())
 	assert_true(session.is_finished)
 	assert_false(session.tractor_beam_active)
 
@@ -60,3 +91,504 @@ func test_incursion_session_integrity_loot_finish_and_duplicate_state() -> void:
 	assert_false(session.tractor_beam_active)
 	session.add_pending_loot(BigNumber.from_non_negative(5.0), BigNumber.from_non_negative(5.0))
 	assert_true(session.pending_biomass.eq(BigNumber.from_non_negative(12.0)))
+
+
+func test_incursion_session_step_frame_integrates_tractor_beam_and_releases_entities() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_true(session.has_method("step_frame"), "IncursionSession must implement step_frame()")
+	assert_true(session.has_method("set_paused"), "IncursionSession must implement set_paused()")
+	assert_not_null(session.get("beam_state"), "IncursionSession must expose beam_state")
+	if not session.has_method("step_frame") or session.get("beam_state") == null:
+		return
+
+	var beam: TractorBeamState = session.beam_state
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Clear require_fresh_press, then activate beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	assert_false(session.tractor_beam_active)
+
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+	assert_true(beam.is_suction_enabled())
+
+	var detected: Array[StringName] = [&"cow_a", &"cow_b"]
+	beam.register_detected_entities(detected)
+	var released: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	assert_eq(released.size(), 2)
+	assert_true(released.has(&"cow_a"))
+	assert_true(released.has(&"cow_b"))
+	assert_false(session.tractor_beam_active)
+
+
+func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_off() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_true(session.has_method("step_frame"), "IncursionSession must implement step_frame()")
+	assert_true(session.has_method("set_paused"), "IncursionSession must implement set_paused()")
+	if not session.has_method("step_frame") or not session.has_method("set_paused"):
+		return
+
+	var beam: TractorBeamState = session.beam_state
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Activate beam and capture an entity
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	var pause_detected: Array[StringName] = [&"cow_pause"]
+	beam.register_detected_entities(pause_detected)
+	assert_true(session.tractor_beam_active)
+
+	# Pausing forces beam OFF and returns released entities
+	var pause_released: Array[StringName] = session.set_paused(true)
+	assert_true(session.is_paused)
+	assert_false(session.tractor_beam_active)
+	assert_true(pause_released.has(&"cow_pause"))
+
+	# Stepping while paused keeps beam OFF even with beam_held == true
+	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	assert_false(session.tractor_beam_active)
+
+	# Unpausing still requires fresh press
+	session.call("set_paused", false)
+	session.call("step_frame", 0.05, mouse_pos, Vector2.ZERO, true)
+	assert_false(session.tractor_beam_active)
+
+	# Fresh press re-activates; antimatter == 0 forces beam OFF
+	session.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
+	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+	session.apply_antimatter_tick(25.0)
+	assert_true(_remaining_seconds(session).is_zero())
+	assert_false(session.tractor_beam_active)
+
+	# New session: integrity == 0 forces beam OFF
+	var session2: IncursionSession = IncursionSession.create_zone_1()
+	session2.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
+	session2.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session2.tractor_beam_active)
+	session2.set_ufo_integrity(0.0)
+	session2.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, true)
+	assert_false(session2.tractor_beam_active)
+
+
+func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_params() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var raw_flight: Variant = session.get("flight_state")
+	assert_not_null(raw_flight, "IncursionSession must expose flight_state for US2")
+	assert_true(
+		session.has_method("set_ufo_tilt_angle"),
+		"IncursionSession must implement set_ufo_tilt_angle()"
+	)
+	assert_true(
+		session.has_method("set_framing_scale"),
+		"IncursionSession must implement set_framing_scale()"
+	)
+	if (
+		raw_flight == null
+		or not session.has_method("set_ufo_tilt_angle")
+		or not session.has_method("set_framing_scale")
+	):
+		return
+
+	# Active flight moves UFO toward cursor
+	var start_pos: Vector2 = raw_flight.get("position")
+	var target_pos: Vector2 = Vector2(1300.0, 320.0)
+	session.step_frame(0.05, target_pos, Vector2.ZERO, false)
+	var moved_pos: Vector2 = raw_flight.get("position")
+	assert_gt(moved_pos.x, start_pos.x, "UFO must move toward cursor during active incursion")
+
+	# Pause freezes position and zeroes velocity
+	session.set_paused(true)
+	var paused_pos: Vector2 = raw_flight.get("position")
+	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+	session.step_frame(0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), paused_pos, "Position must freeze while paused")
+	assert_eq(raw_flight.get("velocity"), Vector2.ZERO, "Velocity must stay zero while paused")
+
+	# Unpause and update tilt_angle_rad and framing_scale
+	session.set_paused(false)
+	session.call("set_ufo_tilt_angle", 0.25)
+	assert_almost_eq(float(raw_flight.get("tilt_angle_rad")), 0.25, 1e-6)
+	session.call("set_framing_scale", 0.5)
+	assert_almost_eq(float(raw_flight.get("framing_scale")), 0.5, 1e-6)
+	assert_almost_eq(session.framing_scale, 0.5, 1e-6)
+
+	# Finishing round freezes position and velocity
+	session.finish()
+	var finished_pos: Vector2 = raw_flight.get("position")
+	session.step_frame(0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false)
+	assert_eq(raw_flight.get("position"), finished_pos, "Position must freeze after round finishes")
+	assert_eq(
+		raw_flight.get("velocity"), Vector2.ZERO, "Velocity must be zero after round finishes"
+	)
+
+
+func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var raw_controller: Variant = session.get("abduction_controller")
+	assert_not_null(raw_controller, "IncursionSession must expose abduction_controller for US1")
+	assert_true(
+		session.has_method("get_last_abduction_events"),
+		"IncursionSession must implement get_last_abduction_events() for US1"
+	)
+	if raw_controller == null or not session.has_method("get_last_abduction_events"):
+		return
+	if not (raw_controller is RefCounted):
+		return
+	var controller: RefCounted = raw_controller
+
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+	# Clear fresh press and activate beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"cow_session_01", cfg, mouse_pos + Vector2(0.0, 10.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.call("register_entity", entity)
+
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+
+	assert_true(
+		session.pending_biomass.eq(BigNumber.from_non_negative(50.0)),
+		"Hatch capture must credit BaseBiomass * SizeMultiplier * MetabolismMultiplier to pending_biomass"
+	)
+	var raw_events: Variant = session.call("get_last_abduction_events")
+	assert_true(raw_events is AbductionFrameEvents)
+	if raw_events is AbductionFrameEvents:
+		var events: AbductionFrameEvents = raw_events
+		assert_eq(events.captured_events.size(), 1)
+		assert_eq(events.blender_bursts.size(), 1)
+
+	var raw_streak: Variant = controller.get("manual_streak")
+	assert_true(raw_streak is int)
+	if raw_streak is int:
+		var streak: int = raw_streak
+		assert_eq(streak, 1, "Hatch capture must increment manual_streak in IncursionSession")
+
+
+func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pause() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var controller: AbductionLoopController = session.abduction_controller
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Clear fresh press and activate tractor beam
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.tractor_beam_active)
+
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+
+	# Place entity in ABDUCTING state 12 px above ground_y (exceeds 10 px threshold)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"cow_vocal_01", cfg, Vector2(mouse_pos.x, 820.0 - 12.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(entity)
+
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	var events: AbductionFrameEvents = session.get_last_abduction_events()
+	assert_eq(
+		events.vocal_started.size(),
+		1,
+		"Entity exceeding 10 px above ground_y in ABDUCTING must trigger vocal_started"
+	)
+	if events.vocal_started.size() == 1:
+		var started: Dictionary = events.vocal_started[0]
+		assert_eq(started.get("entity_id", &""), &"cow_vocal_01")
+		var slot_var: Variant = started.get("slot_index", -1)
+		assert_true(slot_var is int)
+		if slot_var is int:
+			var slot_idx: int = slot_var
+			assert_true(slot_idx >= 0 and slot_idx < 3)
+		var pitch_var: Variant = started.get("pitch_scale", 0.0)
+		assert_true(pitch_var is float)
+		if pitch_var is float:
+			var pitch_val: float = pitch_var
+			assert_true(pitch_val >= 0.9 and pitch_val <= 1.15)
+	assert_gt(entity.panic_phase_rad, 0.0, "ABDUCTING entity must advance panic_phase_rad")
+	assert_true(
+		absf(entity.visual_rotation_rad) <= deg_to_rad(15.0) + 1e-4,
+		"Pendulum oscillation must stay within -15..+15 deg"
+	)
+
+	# Pause must immediately stop active vocals and freeze oscillation/motion
+	session.set_paused(true)
+	var pause_events: AbductionFrameEvents = session.get_last_abduction_events()
+	assert_eq(
+		pause_events.vocal_stopped.size(),
+		1,
+		"set_paused(true) must immediately emit vocal_stopped for active voices"
+	)
+	var frozen_phase: float = entity.panic_phase_rad
+	var frozen_rot: float = entity.visual_rotation_rad
+	var frozen_pos: Vector2 = entity.position
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	assert_almost_eq(entity.panic_phase_rad, frozen_phase, 1e-6)
+	assert_almost_eq(entity.visual_rotation_rad, frozen_rot, 1e-6)
+	assert_eq(entity.position, frozen_pos)
+
+	# Resume, re-activate beam, trigger vocal, then capture at hatch -> vocal_stopped
+	session.set_paused(false)
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	entity.position = Vector2(mouse_pos.x, 820.0 - 15.0)
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	assert_gte(entity.active_voice_slot, 0)
+
+	# Move to hatch for capture
+	entity.position = mouse_pos + Vector2(0.0, 10.0)
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+	var cap_events: AbductionFrameEvents = session.get_last_abduction_events()
+	assert_eq(cap_events.captured_events.size(), 1)
+	assert_eq(
+		cap_events.vocal_stopped.size(), 1, "Hatch capture must immediately stop active vocal"
+	)
+
+
+func test_incursion_session_antimatter_composition_and_tick_delegation() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var reserve: Object = _reserve(session)
+	assert_not_null(reserve, "IncursionSession.antimatter must exist")
+	if reserve == null:
+		return
+	assert_true(reserve.has_method("apply_drain"))
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(20.0)))
+
+	session.apply_antimatter_tick(5.0)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(15.0)))
+	assert_false(session.is_finished)
+
+	session.apply_antimatter_tick(25.0)
+	assert_true(_remaining_seconds(session).is_zero())
+	assert_true(session.is_finished)
+
+
+func test_incursion_session_pause_freezes_delegated_antimatter_reserve() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.apply_antimatter_tick(4.0)
+	var frozen: BigNumber = _remaining_seconds(session).add(BigNumber.zero())
+
+	session.set_paused(true)
+	assert_eq(session.get("is_paused"), true)
+	session.apply_antimatter_tick(5.0)
+	assert_true(
+		_remaining_seconds(session).eq(frozen), "apply_antimatter_tick must not drain while paused"
+	)
+
+	session.set_paused(false)
+	session.apply_antimatter_tick(1.0)
+	assert_true(
+		_remaining_seconds(session).eq(frozen.sub_clamped(BigNumber.from_non_negative(1.0))),
+		"Resuming must not apply delta accumulated while paused"
+	)
+
+
+func test_incursion_session_duplicate_antimatter_is_independent() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.apply_antimatter_tick(5.0)
+	var copy: IncursionSession = session.duplicate_state()
+	assert_not_null(_reserve(copy), "Duplicate must compose its own AntimatterReserve")
+	if _reserve(copy) == null:
+		return
+	assert_true(_remaining_seconds(copy).eq(BigNumber.from_non_negative(15.0)))
+
+	session.apply_antimatter_tick(3.0)
+	assert_true(_remaining_seconds(session).eq(BigNumber.from_non_negative(12.0)))
+	assert_true(
+		_remaining_seconds(copy).eq(BigNumber.from_non_negative(15.0)),
+		"Duplicate AntimatterReserve must not share state with the original"
+	)
+
+
+func test_incursion_session_removed_duplicate_antimatter_sources() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_null(
+		session.get("antimatter_seconds"),
+		"IncursionSession must not keep the duplicate antimatter_seconds source"
+	)
+	assert_null(
+		session.get("max_antimatter_seconds"),
+		"IncursionSession must not keep the duplicate max_antimatter_seconds source"
+	)
+
+
+func _make_abducting_entity(
+	session: IncursionSession, entity_id: StringName, position: Vector2
+) -> TerrainEntityState:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"cow_large"
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.LIVESTOCK
+	cfg.is_organic = true
+	cfg.base_biomass = BigNumber.from_non_negative(25.0)
+	cfg.size_multiplier = 2.0
+	cfg.weight_ratio = 1.0
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(entity_id, cfg, position, 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	session.abduction_controller.register_entity(entity)
+	return entity
+
+
+func test_us2_finish_reason_retreat_fields_and_duration_contract() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_eq(
+		int(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA),
+		0,
+		"FinishReason.AGOTAMIENTO_ANTIMATERIA must be the zero-valued enum entry"
+	)
+	assert_true(
+		IncursionSession.RETREAT_DURATION_SECONDS > 0.0,
+		"RETREAT_DURATION_SECONDS must be a positive parameterized duration"
+	)
+	assert_false(session.is_retreating, "is_retreating must default to false")
+	assert_false(session.is_invulnerable, "is_invulnerable must default to false")
+	assert_almost_eq(session.retreat_progress, 0.0, 1e-6, "retreat_progress must default to 0.0")
+
+
+func test_us2_finish_antimatter_forces_beam_off_stops_vocals_and_invulnerability() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	# Activate beam and acquire a vocal so finish() has something to stop.
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	assert_true(session.beam_state.is_suction_enabled(), "Beam should be enabled before finish()")
+
+	var entity: TerrainEntityState = _make_abducting_entity(
+		session, &"cow_finish_01", Vector2(mouse_pos.x, 820.0 - 12.0)
+	)
+	var voice: Dictionary = session.abduction_controller.polyphony.try_acquire_voice(
+		entity.entity_id, entity.config.species_category
+	)
+	assert_false(voice.is_empty(), "Setup must acquire an active vocal before finish()")
+	entity.active_voice_slot = int(voice.get("slot_index", -1))
+	session.add_pending_loot(BigNumber.from_non_negative(7.0), BigNumber.from_non_negative(3.0))
+	session.flight_state.velocity = Vector2(120.0, -40.0)
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+
+	assert_true(session.is_finished, "finish() must set is_finished")
+	assert_eq(
+		session.finish_reason,
+		IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA,
+		"finish() must record the typed reason"
+	)
+	assert_true(session.is_retreating, "finish() must start the retreat sequence")
+	assert_true(session.is_invulnerable, "finish() must enable invulnerability")
+	assert_false(
+		session.beam_state.is_suction_enabled(), "finish() must force the tractor beam off"
+	)
+	assert_false(session.tractor_beam_active, "finish() must clear tractor_beam_active")
+	assert_eq(session.flight_state.velocity, Vector2.ZERO, "finish() must zero flight velocity")
+	assert_eq(
+		session.abduction_controller.polyphony.get_active_voice_count(),
+		0,
+		"finish() must stop all active vocals"
+	)
+	assert_true(
+		session.pending_biomass.eq(BigNumber.from_non_negative(7.0)),
+		"finish() must not alter already-credited pending biomass"
+	)
+
+
+func test_us2_step_retreat_clamps_and_sanitizes_invalid_delta() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	assert_almost_eq(session.retreat_progress, 0.0, 1e-6)
+
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 0.5)
+	assert_almost_eq(session.retreat_progress, 0.5, 1e-5, "step_retreat must advance linearly")
+
+	var frozen: float = session.retreat_progress
+	session.step_retreat(-0.5)
+	assert_almost_eq(session.retreat_progress, frozen, 1e-6, "negative delta must be ignored")
+	session.step_retreat(NAN)
+	assert_almost_eq(session.retreat_progress, frozen, 1e-6, "NaN delta must be ignored")
+	session.step_retreat(INF)
+	assert_almost_eq(session.retreat_progress, frozen, 1e-6, "INF delta must be ignored")
+
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 10.0)
+	assert_almost_eq(session.retreat_progress, 1.0, 1e-6, "step_retreat must clamp at 1.0")
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS)
+	assert_almost_eq(session.retreat_progress, 1.0, 1e-6, "step_retreat must stay clamped at 1.0")
+
+
+func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var mouse_pos: Vector2 = session.ufo_spawn_anchor
+
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	var entity: TerrainEntityState = _make_abducting_entity(
+		session, &"cow_release_01", Vector2(mouse_pos.x, 820.0 - 40.0)
+	)
+	var biomass_before: BigNumber = session.pending_biomass.add(BigNumber.zero())
+	var scrap_before: BigNumber = session.pending_scrap.add(BigNumber.zero())
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	var released: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+
+	assert_eq(
+		entity.cycle_state,
+		TerrainEntityState.CycleState.FREE_FALL,
+		"ABDUCTING entities must be released to FREE_FALL after finish()"
+	)
+	assert_true(released.has(&"cow_release_01"), "Released entity id must be returned")
+	assert_false(
+		session.beam_state.is_suction_enabled(),
+		"step_frame must keep the beam force_off after finish()"
+	)
+	assert_true(
+		session.pending_biomass.eq(biomass_before), "Released prey must not credit pending biomass"
+	)
+	assert_true(
+		session.pending_scrap.eq(scrap_before), "Released prey must not credit pending scrap"
+	)
+	assert_false(
+		session.get_last_abduction_events().captured_events.size() > 0,
+		"No capture events may occur after finish()"
+	)
+
+
+func test_us2_duplicate_state_copies_finish_and_retreat_fields_independently() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS * 0.25)
+
+	var copy: IncursionSession = session.duplicate_state()
+	assert_true(copy.is_finished, "duplicate_state must copy is_finished")
+	assert_eq(
+		copy.finish_reason,
+		IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA,
+		"duplicate_state must copy finish_reason"
+	)
+	assert_true(copy.is_retreating, "duplicate_state must copy is_retreating")
+	assert_true(copy.is_invulnerable, "duplicate_state must copy is_invulnerable")
+	assert_almost_eq(
+		copy.retreat_progress,
+		session.retreat_progress,
+		1e-6,
+		"duplicate_state must copy retreat_progress"
+	)
+
+	session.step_retreat(IncursionSession.RETREAT_DURATION_SECONDS)
+	assert_true(
+		not is_equal_approx(copy.retreat_progress, session.retreat_progress),
+		"Duplicate retreat progress must be independent from the original"
+	)

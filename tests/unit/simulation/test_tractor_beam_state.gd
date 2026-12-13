@@ -1,0 +1,424 @@
+extends GutTest
+
+
+func test_initial_state_is_off_with_fresh_press_required() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_not_null(beam)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
+	assert_false(beam.is_suction_enabled())
+	assert_false(beam.auto_fire_enabled)
+	assert_true(beam.require_fresh_press)
+	assert_eq(beam.hatch_local_offset, Vector2(0.0, 24.0))
+	assert_almost_eq(beam.effective_width, 180.0, 1e-6)
+	assert_almost_eq(beam.effective_vertical_reach, 720.0, 1e-6)
+	assert_almost_eq(beam.beam_tilt_angle_rad, 0.0, 1e-6)
+	assert_eq(beam.captured_entity_ids.size(), 0)
+
+
+func test_require_fresh_press_ignores_held_input_until_released() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+
+	# Held on first frame while require_fresh_press is true -> stays OFF
+	beam.step(0.05, true, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_true(beam.require_fresh_press)
+	assert_false(beam.is_suction_enabled())
+
+	# Release clears require_fresh_press
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	assert_false(beam.require_fresh_press)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+
+	# Fresh press starts DEPLOYING
+	beam.step(0.02, true, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.DEPLOYING)
+	assert_true(beam.is_suction_enabled())
+
+
+func test_deploy_and_retract_timings_respect_spec_thresholds() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+
+	# Clear fresh-press guard
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+
+	# Deploy must complete in < 0.1 s
+	beam.step(0.03, true, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.DEPLOYING)
+	assert_gt(beam.phase_progress, 0.0)
+	assert_lt(beam.phase_progress, 1.0)
+	assert_true(beam.is_suction_enabled())
+
+	beam.step(0.07, true, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
+	assert_almost_eq(beam.phase_progress, 1.0, 1e-6)
+	assert_true(beam.is_suction_enabled())
+
+	# Retract must complete in < 0.08 s
+	beam.step(0.02, false, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.RETRACTING)
+	assert_false(beam.is_suction_enabled())
+
+	beam.step(0.06, false, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
+
+
+func test_geometry_follows_tilt_with_vertical_shadow_anchor_and_clips_at_ground() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var tilt: float = 0.25
+	var ground_y: float = 820.0
+
+	beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+	beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
+	for _i: int in range(30):
+		beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+
+	# Beam axis converges to coupled_beam_angle(tilt) = clamp(0.25 * 0.5, ±0.18) = 0.125
+	var expected_angle: float = TractorBeamState.coupled_beam_angle(tilt)
+	assert_almost_eq(beam.beam_tilt_angle_rad, expected_angle, 0.01)
+	assert_almost_eq(beam.beam_direction.x, Vector2.DOWN.rotated(expected_angle).x, 0.01)
+	assert_almost_eq(beam.beam_direction.y, Vector2.DOWN.rotated(expected_angle).y, 0.01)
+
+	var expected_origin: Vector2 = ufo_pos + beam.hatch_local_offset.rotated(expected_angle)
+	assert_almost_eq(beam.hatch_world_origin.x, expected_origin.x, 0.05)
+	assert_almost_eq(beam.hatch_world_origin.y, expected_origin.y, 0.05)
+
+	# Shadow/ring anchor stays vertical (ufo.position.x, ground_y), not following tilt
+	assert_almost_eq(beam.ground_contact_point.x, ufo_pos.x, 1e-4)
+	assert_almost_eq(beam.ground_contact_point.y, ground_y, 1e-4)
+
+	# The tilted beam axis intersects ground_y cleanly
+	assert_almost_eq(beam.beam_axis_ground_intersect.y, ground_y, 0.01)
+	assert_gt(beam.beam_length, 0.0)
+
+
+func test_uniform_rectangular_column_detection_and_suction_effectiveness() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 120.0
+	beam.effective_vertical_reach = 400.0
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+
+	# Inactive beam never detects points
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	assert_false(beam.is_point_in_beam(Vector2(960.0, 500.0)))
+	assert_almost_eq(beam.get_suction_effectiveness_at(Vector2(960.0, 500.0)), 0.0, 1e-6)
+
+	# Activate beam
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
+
+	# Visual beam still reaches ground_y even when effective_vertical_reach < beam_length
+	assert_almost_eq(beam.ground_contact_point.y, ground_y, 1e-4)
+	assert_almost_eq(beam.beam_length, 656.0, 1e-3)
+
+	# Uniform width = 120 px -> half_width = 60 px at any height
+	assert_true(beam.is_point_in_beam(Vector2(960.0, 300.0)))
+	assert_true(beam.is_point_in_beam(Vector2(960.0 + 59.0, 750.0)))
+	assert_true(beam.is_point_in_beam(Vector2(960.0 - 59.0, 200.0)))
+	assert_false(beam.is_point_in_beam(Vector2(960.0 + 61.0, 500.0)))
+	assert_false(beam.is_point_in_beam(Vector2(960.0, 150.0)))  # Above hatch_world_origin (164.0)
+	assert_false(beam.is_point_in_beam(Vector2(960.0, 825.0)))  # Below ground_y (820.0)
+
+	# Suction effectiveness is in [0.20, 1.0] within the beam OBB (clamped to min_floor = 0.20)
+	var near_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 200.0))
+	var mid_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 464.0))
+	var beyond_reach_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 700.0))
+	var outside_obb_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0 + 80.0, 500.0))
+	assert_gt(near_eff, mid_eff)
+	assert_lte(near_eff, 1.0)
+	assert_gt(mid_eff, 0.20)
+	assert_almost_eq(beyond_reach_eff, 0.20, 1e-6)
+	assert_almost_eq(outside_obb_eff, 0.0, 1e-6)
+
+
+func test_suction_effectiveness_respects_min_floor_at_max_altitude_and_overload_flag() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_false(beam.is_overloaded)
+	beam.effective_width = 120.0
+	beam.effective_vertical_reach = 720.0
+	# Maximum UFO altitude (y = 80.0) over ground_y = 820.0 -> along = 716.0
+	var max_alt_ufo: Vector2 = Vector2(960.0, 80.0)
+	beam.step(0.016, false, false, max_alt_ufo, 0.0, 820.0)
+	beam.step(0.1, true, false, max_alt_ufo, 0.0, 820.0)
+
+	var ground_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 820.0))
+	assert_almost_eq(ground_eff, 0.20, 1e-6)
+	assert_almost_eq(beam.get_suction_effectiveness_at(Vector2(960.0, 820.0), 0.35), 0.35, 1e-6)
+	assert_almost_eq(beam.get_suction_effectiveness_at(Vector2(960.0 + 70.0, 820.0)), 0.0, 1e-6)
+
+	beam.is_overloaded = true
+	assert_true(beam.is_overloaded)
+	beam.force_off()
+	assert_false(beam.is_overloaded)
+
+
+func test_captured_entities_released_on_retract_and_block_and_auto_fire() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
+
+	var detected: Array[StringName] = [&"cow_01", &"sheep_02"]
+	beam.register_detected_entities(detected)
+	assert_eq(beam.captured_entity_ids.size(), 2)
+
+	# Releasing input transitions to RETRACTING and returns released entity IDs
+	var released: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.RETRACTING)
+	assert_eq(released.size(), 2)
+	assert_true(released.has(&"cow_01"))
+	assert_true(released.has(&"sheep_02"))
+	assert_eq(beam.captured_entity_ids.size(), 0)
+
+	# Auto-fire keeps beam active without held input
+	beam.auto_fire_enabled = true
+	beam.step(0.1, false, false, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
+	beam.register_detected_entities([&"cow_03"])
+
+	# Blocking forces immediate OFF, releases entities, and re-arms require_fresh_press
+	var blocked_released: Array[StringName] = beam.step(0.016, true, true, ufo_pos, 0.0, 820.0)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
+	assert_true(beam.require_fresh_press)
+	assert_eq(blocked_released.size(), 1)
+	assert_eq(blocked_released[0], &"cow_03")
+	assert_eq(beam.captured_entity_ids.size(), 0)
+
+	# Direct force_off() contract resets phase, progress, and require_fresh_press
+	beam.step(0.1, false, false, ufo_pos, 0.0, 820.0)
+	beam.register_detected_entities([&"cow_04"])
+	var forced_released: Array[StringName] = beam.force_off()
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
+	assert_true(beam.require_fresh_press)
+	assert_eq(forced_released.size(), 1)
+	assert_eq(forced_released[0], &"cow_04")
+
+
+func test_coupled_beam_angle_clamps_to_half_tilt_with_bounded_max() -> void:
+	assert_almost_eq(TractorBeamState.coupled_beam_angle(0.0), 0.0, 1e-6)
+	assert_almost_eq(TractorBeamState.coupled_beam_angle(0.2), 0.1, 1e-6)
+	# 0.25 rad tilt -> 0.125 rad beam (below the 0.18 bound)
+	assert_almost_eq(TractorBeamState.coupled_beam_angle(0.25), 0.125, 1e-6)
+	# Large tilt clamps to the ±0.18 rad bound
+	assert_almost_eq(TractorBeamState.coupled_beam_angle(1.0), 0.18, 1e-6)
+	assert_almost_eq(TractorBeamState.coupled_beam_angle(-1.0), -0.18, 1e-6)
+
+
+func test_radial_efficiency_quadratic_with_edge_floor() -> void:
+	assert_almost_eq(TractorBeamState.radial_efficiency(0.0), 1.0, 1e-6)
+	assert_almost_eq(TractorBeamState.radial_efficiency(1.0), 0.25, 1e-6)
+	# (0.5, 0.5): 0.25 + 0.75 * (1 - 0.5)^2 = 0.25 + 0.75 * 0.25 = 0.4375
+	assert_almost_eq(TractorBeamState.radial_efficiency(0.5), 0.4375, 1e-6)
+	# Clamped outside [0, 1]
+	assert_almost_eq(TractorBeamState.radial_efficiency(-1.0), 1.0, 1e-6)
+	assert_almost_eq(TractorBeamState.radial_efficiency(2.0), 0.25, 1e-6)
+	# Strictly greater near the center than at the edge
+	assert_gt(TractorBeamState.radial_efficiency(0.25), TractorBeamState.radial_efficiency(0.75))
+
+
+func _assert_color_almost_eq(got: Color, expected: Color, tolerance: float = 1e-4) -> void:
+	assert_almost_eq(got.r, expected.r, tolerance)
+	assert_almost_eq(got.g, expected.g, tolerance)
+	assert_almost_eq(got.b, expected.b, tolerance)
+
+
+func test_suction_color_three_point_gradient_over_efficiency() -> void:
+	# Endpoints (orange edge / yellow mid / green center)
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.25), Color(1.0, 0.45, 0.10))
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.625), Color(1.0, 0.90, 0.15))
+	_assert_color_almost_eq(TractorBeamState.suction_color(1.0), Color(0.20, 0.95, 0.55))
+	# Clamp outside [0.25, 1.0]
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.0), Color(1.0, 0.45, 0.10))
+	_assert_color_almost_eq(TractorBeamState.suction_color(2.0), Color(0.20, 0.95, 0.55))
+	# Midpoint orange→yellow (t = 0.5 at efficiency 0.4375)
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.4375), Color(1.0, 0.675, 0.125))
+	# Midpoint yellow→green (t = 0.5 at efficiency 0.8125)
+	_assert_color_almost_eq(TractorBeamState.suction_color(0.8125), Color(0.60, 0.925, 0.35))
+
+
+func test_beam_color_state_defaults() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_false(beam.has_active_prey)
+	assert_almost_eq(beam.active_radial_efficiency, 1.0, 1e-6)
+
+
+func test_body_radius_expands_capture_beyond_center_point() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+
+	# Default width 180 -> half = 90. A point 95 px from the axis is outside by center.
+	assert_false(beam.is_point_in_beam(Vector2(960.0 + 95.0, 500.0)))
+	# With a 10 px body radius, the beam now hooks the prey body.
+	assert_true(beam.is_point_in_beam(Vector2(960.0 + 95.0, 500.0), 10.0))
+	# A 4 px body radius is still too small.
+	assert_false(beam.is_point_in_beam(Vector2(960.0 + 95.0, 500.0), 4.0))
+
+
+func test_get_radial_effort_and_effectiveness_at_edge_vs_center() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+
+	# half width = 90
+	assert_almost_eq(beam.get_radial_effort(Vector2(960.0, 500.0)), 0.0, 1e-6)
+	assert_almost_eq(beam.get_radial_effort(Vector2(960.0 + 45.0, 500.0)), 0.5, 1e-6)
+	assert_almost_eq(beam.get_radial_effort(Vector2(960.0 + 90.0, 500.0)), 1.0, 1e-6)
+
+	assert_almost_eq(beam.get_radial_effectiveness_at(Vector2(960.0, 500.0)), 1.0, 1e-6)
+	assert_almost_eq(beam.get_radial_effectiveness_at(Vector2(960.0 + 45.0, 500.0)), 0.4375, 1e-6)
+	assert_almost_eq(beam.get_radial_effectiveness_at(Vector2(960.0 + 90.0, 500.0)), 0.25, 1e-6)
+
+
+func test_suction_effectiveness_multiplies_vertical_by_radial() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_vertical_reach = 400.0
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+
+	# along = 200 - 164 = 36 -> vertical = 1 - 36/400 = 0.91
+	var center: float = beam.get_suction_effectiveness_at(Vector2(960.0, 200.0))
+	var mid: float = beam.get_suction_effectiveness_at(Vector2(960.0 + 45.0, 200.0))
+	var edge: float = beam.get_suction_effectiveness_at(Vector2(960.0 + 90.0, 200.0))
+	assert_almost_eq(center, 0.91, 1e-4)
+	assert_almost_eq(mid, 0.91 * 0.4375, 1e-4)
+	assert_almost_eq(edge, 0.91 * 0.25, 1e-4)
+	assert_gt(center, mid)
+	assert_gt(mid, edge)
+
+
+func test_top_width_default_and_less_than_bottom_width() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_almost_eq(beam.top_width, 44.0, 1e-6)
+	assert_lt(beam.top_width, beam.effective_width)
+
+
+func test_trapezoid_vertices_align_to_hatch_and_ring_at_zero_tilt() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
+
+	var verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
+	assert_eq(verts.size(), 4)
+
+	var right: Vector2 = Vector2(beam.beam_direction.y, -beam.beam_direction.x)
+	var top_half: float = beam.top_width * 0.5
+	var bottom_half: float = beam.effective_width * 0.5
+	var top_left: Vector2 = beam.hatch_world_origin - (right * top_half)
+	var top_right: Vector2 = beam.hatch_world_origin + (right * top_half)
+	var bottom_left: Vector2 = beam.beam_axis_ground_intersect + Vector2(-bottom_half, 0.0)
+	var bottom_right: Vector2 = beam.beam_axis_ground_intersect + Vector2(bottom_half, 0.0)
+
+	assert_almost_eq(verts[0].x, top_left.x, 1e-3)
+	assert_almost_eq(verts[0].y, top_left.y, 1e-3)
+	assert_almost_eq(verts[1].x, top_right.x, 1e-3)
+	assert_almost_eq(verts[1].y, top_right.y, 1e-3)
+	assert_almost_eq(verts[2].x, bottom_right.x, 1e-3)
+	assert_almost_eq(verts[2].y, bottom_right.y, 1e-3)
+	assert_almost_eq(verts[3].x, bottom_left.x, 1e-3)
+	assert_almost_eq(verts[3].y, bottom_left.y, 1e-3)
+
+	# Top base narrower than bottom base, both matching their configured widths.
+	var top_edge: Vector2 = verts[1] - verts[0]
+	var bottom_edge: Vector2 = verts[2] - verts[3]
+	assert_almost_eq(top_edge.length(), beam.top_width, 1e-3)
+	assert_almost_eq(bottom_edge.length(), beam.effective_width, 1e-3)
+	assert_lt(top_edge.length(), bottom_edge.length())
+
+	# Bottom edge horizontal, centered on the ground-ring anchor
+	# (== ground_contact_point at zero tilt).
+	assert_almost_eq(verts[2].y, verts[3].y, 1e-3)
+	assert_almost_eq((verts[2].x + verts[3].x) * 0.5, beam.beam_axis_ground_intersect.x, 1e-3)
+
+
+func test_trapezoid_vertices_follow_tilted_axis_with_horizontal_bottom() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var tilt: float = 0.25
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+	beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
+	for _i: int in range(30):
+		beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+
+	var verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
+	assert_eq(verts.size(), 4)
+
+	# Top edge is perpendicular to the tilted beam axis and has top_width length.
+	var top_edge: Vector2 = verts[1] - verts[0]
+	assert_almost_eq(top_edge.normalized().dot(beam.beam_direction), 0.0, 1e-3)
+	assert_almost_eq(top_edge.length(), beam.top_width, 1e-3)
+
+	# Top edge midpoint anchored to the hatch origin.
+	assert_almost_eq((verts[0].x + verts[1].x) * 0.5, beam.hatch_world_origin.x, 1e-3)
+	assert_almost_eq((verts[0].y + verts[1].y) * 0.5, beam.hatch_world_origin.y, 1e-3)
+
+	# Bottom edge horizontal at ground_y with effective_width length.
+	assert_almost_eq(verts[2].y, ground_y, 1e-3)
+	assert_almost_eq(verts[3].y, ground_y, 1e-3)
+	var bottom_edge: Vector2 = verts[2] - verts[3]
+	assert_almost_eq(bottom_edge.length(), beam.effective_width, 1e-3)
+
+	# Bottom base centered on the tilted-axis ground intersection (ring anchor),
+	# which is offset sideways from the vertical shadow anchor (ufo.x).
+	assert_almost_eq((verts[2].x + verts[3].x) * 0.5, beam.beam_axis_ground_intersect.x, 1e-3)
+	assert_gt(absf(beam.beam_axis_ground_intersect.x - beam.ground_contact_point.x), 1.0)
+	assert_almost_eq(beam.ground_contact_point.x, ufo_pos.x, 1e-4)
+
+
+func test_trapezoid_deploy_interpolates_bottom_base_with_progress() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	# Deploy 0.03 s out of 0.06 s -> DEPLOYING at progress 0.5
+	beam.step(0.03, true, false, ufo_pos, 0.0, ground_y)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.DEPLOYING)
+
+	var verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
+	assert_eq(verts.size(), 4)
+	var bottom_edge: Vector2 = verts[2] - verts[3]
+	assert_lt(bottom_edge.length(), beam.effective_width)
+	assert_gt(bottom_edge.length(), beam.top_width)
+	assert_lt(verts[2].y, ground_y)
+	assert_almost_eq((verts[0].x + verts[1].x) * 0.5, beam.hatch_world_origin.x, 1e-3)
+
+
+func test_trapezoid_vertices_empty_when_beam_length_invalid() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	# ground_y above the hatch origin -> beam_length == 0
+	beam.step(0.016, false, false, ufo_pos, 0.0, 100.0)
+	beam.step(0.1, true, false, ufo_pos, 0.0, 100.0)
+	assert_almost_eq(beam.beam_length, 0.0, 1e-6)
+	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)
+
+
+func test_trapezoid_vertices_empty_when_width_invalid() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+	beam.top_width = 0.0
+	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)
+	beam.top_width = 44.0
+	beam.effective_width = 0.0
+	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)

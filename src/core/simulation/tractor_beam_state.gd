@@ -1,0 +1,211 @@
+class_name TractorBeamState
+extends RefCounted
+
+enum BeamPhase { OFF = 0, DEPLOYING = 1, ACTIVE = 2, RETRACTING = 3 }
+
+const DEPLOY_DURATION_SEC: float = 0.06
+const RETRACT_DURATION_SEC: float = 0.05
+const DEFAULT_HATCH_LOCAL_OFFSET: Vector2 = Vector2(0.0, 24.0)
+const DEFAULT_EFFECTIVE_WIDTH: float = 180.0
+const DEFAULT_TOP_WIDTH: float = 44.0
+const DEFAULT_EFFECTIVE_VERTICAL_REACH: float = 720.0
+
+const BEAM_TILT_COUPLING: float = 0.5
+const MAX_BEAM_TILT_RAD: float = 0.18
+const BEAM_TILT_SMOOTHNESS: float = 10.0
+const RADIAL_EDGE_FLOOR: float = 0.25
+const RADIAL_FALLOFF_EXPONENT: float = 2.0
+const SUCTION_COLOR_ORANGE: Color = Color(1.0, 0.45, 0.10)
+const SUCTION_COLOR_YELLOW: Color = Color(1.0, 0.90, 0.15)
+const SUCTION_COLOR_GREEN: Color = Color(0.20, 0.95, 0.55)
+const OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18)
+
+var phase: BeamPhase = BeamPhase.OFF
+var phase_progress: float = 0.0
+var auto_fire_enabled: bool = false
+var require_fresh_press: bool = true
+var hatch_local_offset: Vector2 = DEFAULT_HATCH_LOCAL_OFFSET
+var effective_width: float = DEFAULT_EFFECTIVE_WIDTH
+var top_width: float = DEFAULT_TOP_WIDTH
+var effective_vertical_reach: float = DEFAULT_EFFECTIVE_VERTICAL_REACH
+var beam_tilt_angle_rad: float = 0.0
+var hatch_world_origin: Vector2 = Vector2(960.0, 164.0)
+var beam_direction: Vector2 = Vector2.DOWN
+var ground_contact_point: Vector2 = Vector2(960.0, 820.0)
+var beam_axis_ground_intersect: Vector2 = Vector2(960.0, 820.0)
+var beam_length: float = 656.0
+var captured_entity_ids: Array[StringName] = []
+var is_overloaded: bool = false
+var has_active_prey: bool = false
+var active_radial_efficiency: float = 1.0
+
+
+static func coupled_beam_angle(tilt: float) -> float:
+	if is_nan(tilt) or is_inf(tilt):
+		return 0.0
+	return clampf(tilt * BEAM_TILT_COUPLING, -MAX_BEAM_TILT_RAD, MAX_BEAM_TILT_RAD)
+
+
+static func radial_efficiency(effort: float) -> float:
+	var t: float = clampf(_sanitize_effort(effort), 0.0, 1.0)
+	return RADIAL_EDGE_FLOOR + ((1.0 - RADIAL_EDGE_FLOOR) * pow(1.0 - t, RADIAL_FALLOFF_EXPONENT))
+
+
+static func suction_color(efficiency: float) -> Color:
+	var e: float = clampf(_sanitize_effort(efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	var mid: float = (RADIAL_EDGE_FLOOR + 1.0) * 0.5
+	if e <= mid:
+		var lower_t: float = (e - RADIAL_EDGE_FLOOR) / (mid - RADIAL_EDGE_FLOOR)
+		return SUCTION_COLOR_ORANGE.lerp(SUCTION_COLOR_YELLOW, lower_t)
+	var upper_t: float = (e - mid) / (1.0 - mid)
+	return SUCTION_COLOR_YELLOW.lerp(SUCTION_COLOR_GREEN, upper_t)
+
+
+func is_suction_enabled() -> bool:
+	return phase == BeamPhase.DEPLOYING or phase == BeamPhase.ACTIVE
+
+
+func force_off() -> Array[StringName]:
+	phase = BeamPhase.OFF
+	phase_progress = 0.0
+	require_fresh_press = true
+	is_overloaded = false
+	return _release_captured_entities()
+
+
+func register_detected_entities(entity_ids: Array[StringName]) -> void:
+	captured_entity_ids.clear()
+	if not is_suction_enabled():
+		return
+	for entity_id: StringName in entity_ids:
+		captured_entity_ids.append(entity_id)
+
+
+func step(
+	dt: float,
+	input_held: bool,
+	blocked: bool,
+	ufo_pos: Vector2,
+	tilt_angle_rad: float,
+	ground_y: float
+) -> Array[StringName]:
+	var safe_dt: float = 0.0 if (is_nan(dt) or is_inf(dt) or dt < 0.0) else dt
+
+	# Smoothly track the coupled hull tilt (bounded, frame-rate independent).
+	var coupled_target: float = coupled_beam_angle(tilt_angle_rad)
+	var tilt_k: float = 1.0 - exp(-BEAM_TILT_SMOOTHNESS * safe_dt)
+	beam_tilt_angle_rad = lerpf(beam_tilt_angle_rad, coupled_target, tilt_k)
+
+	_update_geometry(ufo_pos, ground_y)
+
+	if blocked:
+		return force_off()
+
+	if not input_held:
+		require_fresh_press = false
+
+	var wants_active: bool = auto_fire_enabled or (input_held and not require_fresh_press)
+	var released: Array[StringName] = []
+
+	if wants_active:
+		if phase == BeamPhase.OFF or phase == BeamPhase.RETRACTING:
+			phase = BeamPhase.DEPLOYING
+		if phase == BeamPhase.DEPLOYING:
+			phase_progress = minf(1.0, phase_progress + (safe_dt / DEPLOY_DURATION_SEC))
+			if phase_progress >= 1.0:
+				phase_progress = 1.0
+				phase = BeamPhase.ACTIVE
+	else:
+		if phase == BeamPhase.DEPLOYING or phase == BeamPhase.ACTIVE:
+			phase = BeamPhase.RETRACTING
+			is_overloaded = false
+			released = _release_captured_entities()
+		if phase == BeamPhase.RETRACTING:
+			phase_progress = maxf(0.0, phase_progress - (safe_dt / RETRACT_DURATION_SEC))
+			if phase_progress <= 0.0:
+				phase_progress = 0.0
+				phase = BeamPhase.OFF
+
+	return released
+
+
+func is_point_in_beam(world_point: Vector2, body_radius: float = 0.0) -> bool:
+	if not is_suction_enabled() or beam_length <= 0.0 or effective_width <= 0.0:
+		return false
+	var rel: Vector2 = world_point - hatch_world_origin
+	var along: float = rel.dot(beam_direction)
+	if along < 0.0 or along > beam_length:
+		return false
+	var perp_dir: Vector2 = Vector2(-beam_direction.y, beam_direction.x)
+	var lateral: float = absf(rel.dot(perp_dir))
+	return lateral <= (effective_width * 0.5) + maxf(body_radius, 0.0)
+
+
+func get_suction_effectiveness_at(
+	world_point: Vector2, min_floor: float = 0.20, body_radius: float = 0.0
+) -> float:
+	if not is_point_in_beam(world_point, body_radius) or effective_vertical_reach <= 0.0:
+		return 0.0
+	var rel: Vector2 = world_point - hatch_world_origin
+	var along: float = rel.dot(beam_direction)
+	var clamped_floor: float = clampf(min_floor, 0.0, 1.0)
+	var vertical: float = clampf(1.0 - (along / effective_vertical_reach), clamped_floor, 1.0)
+	var radial: float = get_radial_effectiveness_at(world_point)
+	return clampf(vertical * radial, 0.0, 1.0)
+
+
+func get_radial_effort(world_point: Vector2) -> float:
+	var half_width: float = effective_width * 0.5
+	if half_width <= 0.0:
+		return 0.0
+	var rel: Vector2 = world_point - hatch_world_origin
+	var perp_dir: Vector2 = Vector2(-beam_direction.y, beam_direction.x)
+	var lateral: float = absf(rel.dot(perp_dir))
+	return clampf(minf(lateral, half_width) / half_width, 0.0, 1.0)
+
+
+func get_radial_effectiveness_at(world_point: Vector2) -> float:
+	return radial_efficiency(get_radial_effort(world_point))
+
+
+func get_beam_trapezoid_vertices() -> PackedVector2Array:
+	if beam_length <= 0.0 or effective_width <= 0.0 or top_width <= 0.0:
+		return PackedVector2Array()
+	var progress: float = clampf(phase_progress, 0.0, 1.0)
+	var right_dir: Vector2 = Vector2(beam_direction.y, -beam_direction.x)
+	var top_half: float = top_width * 0.5
+	var bottom_half: float = lerpf(top_half, effective_width * 0.5, progress)
+	var top_center: Vector2 = hatch_world_origin
+	var bottom_center: Vector2 = top_center.lerp(beam_axis_ground_intersect, progress)
+	var top_left: Vector2 = top_center - (right_dir * top_half)
+	var top_right: Vector2 = top_center + (right_dir * top_half)
+	var bottom_left: Vector2 = bottom_center + Vector2(-bottom_half, 0.0)
+	var bottom_right: Vector2 = bottom_center + Vector2(bottom_half, 0.0)
+	return PackedVector2Array([top_left, top_right, bottom_right, bottom_left])
+
+
+func _update_geometry(ufo_pos: Vector2, ground_y: float) -> void:
+	hatch_world_origin = ufo_pos + hatch_local_offset.rotated(beam_tilt_angle_rad)
+	beam_direction = Vector2.DOWN.rotated(beam_tilt_angle_rad)
+	# Shadow/ring/camera anchor stays vertical, independent of the tilted beam axis.
+	ground_contact_point = Vector2(ufo_pos.x, ground_y)
+	if ground_y > hatch_world_origin.y and beam_direction.y > 0.0001:
+		beam_length = (ground_y - hatch_world_origin.y) / beam_direction.y
+		beam_axis_ground_intersect = hatch_world_origin + (beam_direction * beam_length)
+	else:
+		beam_length = 0.0
+		beam_axis_ground_intersect = hatch_world_origin
+
+
+func _release_captured_entities() -> Array[StringName]:
+	var released: Array[StringName] = []
+	for entity_id: StringName in captured_entity_ids:
+		released.append(entity_id)
+	captured_entity_ids.clear()
+	return released
+
+
+static func _sanitize_effort(value: float) -> float:
+	if is_nan(value) or is_inf(value):
+		return 0.0
+	return value

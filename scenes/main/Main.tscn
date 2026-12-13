@@ -9,6 +9,20 @@ script = ExtResource("1_u1xfj")
 [node name="ScreenHost" type="Node2D" parent="."]
 unique_name_in_owner = true
 
+[node name="TransitionLayer" type="CanvasLayer" parent="."]
+unique_name_in_owner = true
+layer = 90
+
+[node name="TransitionFadeRect" type="ColorRect" parent="TransitionLayer"]
+unique_name_in_owner = true
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.015, 0.03, 0.055, 0)
+
 [node name="OverlayLayer" type="CanvasLayer" parent="."]
 unique_name_in_owner = true
 layer = 100

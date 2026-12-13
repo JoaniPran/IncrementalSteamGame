@@ -3,6 +3,7 @@ extends RefCounted
 
 const ZONE_1_MICRO_GARDEN: StringName = &"zone_1_micro_garden"
 const MIN_SCALE_LEVEL: int = 1
+const MAX_SCALE_LEVEL: int = 10
 
 var biomass: BigNumber = BigNumber.zero()
 var scrap: BigNumber = BigNumber.zero()
@@ -40,7 +41,7 @@ func duplicate_state() -> GameState:
 	cloned.mutant_chromosomes = (
 		mutant_chromosomes if mutant_chromosomes != null else BigNumber.zero()
 	)
-	cloned.scale_level = maxi(scale_level, MIN_SCALE_LEVEL)
+	cloned.scale_level = clampi(scale_level, MIN_SCALE_LEVEL, MAX_SCALE_LEVEL)
 	cloned.irreversible_scrap_floor = (
 		irreversible_scrap_floor if irreversible_scrap_floor != null else BigNumber.zero()
 	)
@@ -127,7 +128,7 @@ func sanitize_invariants() -> void:
 		mutant_chromosomes = BigNumber.zero()
 	if irreversible_scrap_floor == null:
 		irreversible_scrap_floor = BigNumber.zero()
-	scale_level = maxi(scale_level, MIN_SCALE_LEVEL)
+	scale_level = clampi(scale_level, MIN_SCALE_LEVEL, MAX_SCALE_LEVEL)
 	if String(active_zone).is_empty():
 		active_zone = ZONE_1_MICRO_GARDEN
 	var sanitized_levels: Dictionary[StringName, int] = {}
