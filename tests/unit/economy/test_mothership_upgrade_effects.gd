@@ -148,3 +148,30 @@ func test_resolve_params_sets_metabolism_multiplier_from_internal_level() -> voi
 		1e-6,
 		"resolve_params must not mutate the base instance metabolism_multiplier"
 	)
+
+
+func test_active_inorganic_scrap_multiplier_scales_and_sanitizes() -> void:
+	var mult_0: float = MothershipUpgradeEffects.active_inorganic_scrap_multiplier(0)
+	var mult_1: float = MothershipUpgradeEffects.active_inorganic_scrap_multiplier(1)
+	var mult_neg: float = MothershipUpgradeEffects.active_inorganic_scrap_multiplier(-3)
+	assert_almost_eq(mult_0, 1.0, 1e-6, "Level 0 inorganic scrap multiplier must be 1.0")
+	assert_gt(mult_1, 1.0, "Level 1 inorganic scrap multiplier must exceed 1.0")
+	assert_almost_eq(mult_neg, 1.0, 1e-6, "Negative levels must sanitize to 1.0")
+
+
+func test_chassis_enabled_scale_cap_maps_level_to_zone() -> void:
+	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(-1), 1, "Negative chassis level clamps to Zone 1")
+	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(0), 1, "Chassis level 0 enables up to Zone 1")
+	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(1), 2, "Chassis level 1 enables up to Zone 2")
+	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(2), 3, "Chassis level 2 enables up to Zone 3")
+	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(3), 4, "Chassis level 3 enables up to Zone 4")
+	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(99), 4, "Chassis level > 3 clamps to Zone 4")
+
+
+func test_population_density_multiplier_scales_and_sanitizes() -> void:
+	var pop_0: float = MothershipUpgradeEffects.population_density_multiplier(0)
+	var pop_1: float = MothershipUpgradeEffects.population_density_multiplier(1)
+	var pop_neg: float = MothershipUpgradeEffects.population_density_multiplier(-2)
+	assert_almost_eq(pop_0, 1.0, 1e-6, "Level 0 population density multiplier must be 1.0")
+	assert_gt(pop_1, 1.0, "Level 1 population density multiplier must exceed 1.0")
+	assert_almost_eq(pop_neg, 1.0, 1e-6, "Negative levels must sanitize to 1.0")
