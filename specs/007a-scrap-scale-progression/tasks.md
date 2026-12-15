@@ -35,7 +35,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete.
 
-- [ ] T183 Write GUT unit tests first for inorganic `EntitySpeciesConfig` fields and `BigNumber` validation in `tests/unit/simulation/test_terrain_entity_state.gd`
+- [x] T183 Write GUT unit tests first for inorganic `EntitySpeciesConfig` fields and `BigNumber` validation in `tests/unit/simulation/test_terrain_entity_state.gd`
 - [ ] T184 [P] Write GUT unit tests first for active inorganic bonus, Chassis scale cap, and Population Density modifiers in `tests/unit/economy/test_mothership_upgrade_effects.gd`
 - [ ] T185 Extend `src/core/simulation/entity_species_config.gd` with `EntityKind`, `MassCategory`, and constrained fields (`EntitySpeciesConfig.kind`, `EntitySpeciesConfig.mass_category`, `EntitySpeciesConfig.scale_tier`, `EntitySpeciesConfig.scrap_base`, `EntitySpeciesConfig.effective_mass`, `EntitySpeciesConfig.is_static_ground` per `data-model.md`)
 - [ ] T186 [P] Extend `src/core/economy/mothership_upgrade_effects.gd` to expose active inorganic scrap multiplier, Chassis enabled scale cap, and Population Density modifier
