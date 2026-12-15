@@ -9,13 +9,33 @@ enum SpeciesCategory {
 	INORGANIC_SCRAP = 4,
 }
 
+enum EntityKind {
+	ORGANIC = 0,
+	INORGANIC = 1,
+}
+
+enum MassCategory {
+	SMALL = 0,
+	MEDIUM = 1,
+	HEAVY = 2,
+	COLOSSAL = 3,
+}
+
 const DEFAULT_SPECIES_ID: StringName = &"ant"
 const MIN_RESISTANCE_FACTOR: float = 0.05
+const MIN_SCALE_TIER: int = 1
+const MAX_SCALE_TIER: int = 4
 
 var species_id: StringName = DEFAULT_SPECIES_ID
 var species_category: SpeciesCategory = SpeciesCategory.INSECT_RODENT
+var kind: EntityKind = EntityKind.ORGANIC
+var mass_category: MassCategory = MassCategory.SMALL
+var scale_tier: int = MIN_SCALE_TIER
 var is_organic: bool = true
 var base_biomass: BigNumber = BigNumber.from_non_negative(5.0)
+var scrap_base: BigNumber = BigNumber.zero()
+var effective_mass: BigNumber = BigNumber.zero()
+var is_static_ground: bool = false
 var size_multiplier: float = 1.0
 var weight_ratio: float = 0.5
 var resistance_factor: float = 1.0
@@ -29,6 +49,11 @@ func sanitize() -> void:
 		species_id = DEFAULT_SPECIES_ID
 	if base_biomass == null:
 		base_biomass = BigNumber.zero()
+	scale_tier = clampi(scale_tier, MIN_SCALE_TIER, MAX_SCALE_TIER)
+	if scrap_base == null or kind == EntityKind.ORGANIC:
+		scrap_base = BigNumber.zero()
+	if effective_mass == null:
+		effective_mass = BigNumber.zero()
 	size_multiplier = _sanitize_non_negative(size_multiplier)
 	weight_ratio = _sanitize_non_negative(weight_ratio)
 	if is_nan(resistance_factor) or is_inf(resistance_factor) or resistance_factor <= 0.0:
