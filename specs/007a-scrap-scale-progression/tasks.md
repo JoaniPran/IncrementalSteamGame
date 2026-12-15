@@ -72,7 +72,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 ### Tests for User Story 2 (TDD — Write First) ⚠️
 
-- [ ] T191 [P] [US2] Extend `tests/unit/simulation/test_abduction_polyphony_tracker.gd` with GUT tests for independent `3`-voice magnetic tension channel (*drop-new* above `10 px`) and `3`-voice metallic impact channel
+- [x] T191 [P] [US2] Extend `tests/unit/simulation/test_abduction_polyphony_tracker.gd` with GUT tests for independent `3`-voice magnetic tension channel (*drop-new* above `10 px`) and `3`-voice metallic impact channel
 - [ ] T192 [P] [US2] Extend `tests/unit/simulation/test_abduction_loop_controller.gd` with GUT tests for exact `BigNumber` weight boundary (`1.0` lifts vs `1.0001` anchored), mixed beam (light lifts + heavy overloaded), heavy-inertia sway (`visual_scale == Vector2.ONE`), early release fall (`0 M.I.`, immediate audio cut), Pause freeze, and 30 FPS vs 144 FPS equivalence
 
 ### Implementation for User Story 2
