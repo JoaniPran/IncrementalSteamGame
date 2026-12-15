@@ -222,6 +222,7 @@ func _on_ufo_threat_hit(
 	_integrity_label.modulate = BioUiPalette.DANGER_RED
 	var target_color: Color = BioUiPalette.DANGER_RED if clamped_pct <= 25.0 else Color.WHITE
 	var tween: Tween = create_tween()
+	@warning_ignore("return_value_discarded")
 	tween.tween_property(_integrity_label, "modulate", target_color, 0.25)
 	_update_streak(GameSession.get_incursion_manual_streak())
 

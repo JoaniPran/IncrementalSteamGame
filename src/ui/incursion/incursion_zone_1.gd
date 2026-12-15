@@ -788,7 +788,8 @@ func _sync_threats(incursion: IncursionSession) -> void:
 		if not active_ids.has(existing_id):
 			var stale: Variant = _threat_nodes[existing_id]
 			if stale is Node2D:
-				(stale as Node2D).visible = false
+				var stale_node: Node2D = stale
+				stale_node.visible = false
 	_sync_projectiles(incursion)
 
 
@@ -807,13 +808,15 @@ func _sync_projectiles(incursion: IncursionSession) -> void:
 		if not active_ids.has(existing_id):
 			var stale: Variant = _projectile_nodes[existing_id]
 			if stale is Node2D:
-				(stale as Node2D).visible = false
+				var stale_node: Node2D = stale
+				stale_node.visible = false
 
 
 func _get_or_create_projectile_visual(proj: ProjectileState) -> Node2D:
 	var existing: Variant = _projectile_nodes.get(proj.projectile_id)
 	if existing is Node2D:
-		return existing as Node2D
+		var existing_node: Node2D = existing
+		return existing_node
 	var pellet: Polygon2D = Polygon2D.new()
 	pellet.name = "Pellet_%s" % String(proj.projectile_id)
 	pellet.polygon = PackedVector2Array(
@@ -828,7 +831,8 @@ func _get_or_create_projectile_visual(proj: ProjectileState) -> Node2D:
 func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
 	var existing: Variant = _threat_nodes.get(threat.threat_id)
 	if existing is Node2D:
-		return existing as Node2D
+		var existing_node: Node2D = existing
+		return existing_node
 	var container: Node2D = Node2D.new()
 	container.name = "Threat_%s" % String(threat.threat_id)
 	var body: Polygon2D = Polygon2D.new()
@@ -1284,11 +1288,13 @@ func _on_incursion_ended(_was_aborted: bool) -> void:
 func _clear_threat_and_projectile_nodes() -> void:
 	for node_val: Variant in _threat_nodes.values():
 		if node_val is Node and is_instance_valid(node_val):
-			(node_val as Node).queue_free()
+			var node_ref: Node = node_val
+			node_ref.queue_free()
 	_threat_nodes.clear()
 	for node_val: Variant in _projectile_nodes.values():
 		if node_val is Node and is_instance_valid(node_val):
-			(node_val as Node).queue_free()
+			var node_ref: Node = node_val
+			node_ref.queue_free()
 	_projectile_nodes.clear()
 
 
