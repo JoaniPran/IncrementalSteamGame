@@ -3,8 +3,8 @@ extends RefCounted
 
 ## Configurable per-scale thresholds (M.I.) and interpolated visual/gameplay parameters.
 
-const MIN_SCALE := 1
-const MAX_SCALE := 4
+const MIN_SCALE: int = 1
+const MAX_SCALE: int = 4
 
 var thresholds: Dictionary = {
 	1: BigNumber.zero(),
@@ -43,38 +43,42 @@ var framing_scale: Dictionary = {
 
 
 func get_threshold(scale_level: int) -> BigNumber:
-	var clamped := clampi(scale_level, MIN_SCALE, MAX_SCALE)
+	var clamped: int = clampi(scale_level, MIN_SCALE, MAX_SCALE)
 	return thresholds.get(clamped, BigNumber.zero())
 
 
 func get_ufo_visual_scale(scale_level: int) -> float:
-	var clamped := clampi(scale_level, MIN_SCALE, MAX_SCALE)
-	return float(ufo_visual_scale.get(clamped, 1.0))
+	var clamped: int = clampi(scale_level, MIN_SCALE, MAX_SCALE)
+	var val: float = ufo_visual_scale.get(clamped, 1.0)
+	return val
 
 
 func get_beam_width_mult(scale_level: int) -> float:
-	var clamped := clampi(scale_level, MIN_SCALE, MAX_SCALE)
-	return float(beam_width_mult.get(clamped, 1.0))
+	var clamped: int = clampi(scale_level, MIN_SCALE, MAX_SCALE)
+	var val: float = beam_width_mult.get(clamped, 1.0)
+	return val
 
 
 func get_suction_capacity_mult(scale_level: int) -> float:
-	var clamped := clampi(scale_level, MIN_SCALE, MAX_SCALE)
-	return float(suction_capacity_mult.get(clamped, 1.0))
+	var clamped: int = clampi(scale_level, MIN_SCALE, MAX_SCALE)
+	var val: float = suction_capacity_mult.get(clamped, 1.0)
+	return val
 
 
 func get_framing_scale(scale_level: int) -> float:
-	var clamped := clampi(scale_level, MIN_SCALE, MAX_SCALE)
-	return float(framing_scale.get(clamped, 1.0))
+	var clamped: int = clampi(scale_level, MIN_SCALE, MAX_SCALE)
+	var val: float = framing_scale.get(clamped, 1.0)
+	return val
 
 
 func resolve_target_scale(
 	current_scale: int, effective_scrap: BigNumber, max_unlocked_scale: int
 ) -> int:
-	var clamped_current := clampi(current_scale, MIN_SCALE, MAX_SCALE)
-	var clamped_max := clampi(max_unlocked_scale, MIN_SCALE, MAX_SCALE)
-	var target := clamped_current
-	for s in range(clamped_current + 1, clamped_max + 1):
-		var threshold := get_threshold(s)
+	var clamped_current: int = clampi(current_scale, MIN_SCALE, MAX_SCALE)
+	var clamped_max: int = clampi(max_unlocked_scale, MIN_SCALE, MAX_SCALE)
+	var target: int = clamped_current
+	for s: int in range(clamped_current + 1, clamped_max + 1):
+		var threshold: BigNumber = get_threshold(s)
 		if effective_scrap.gte(threshold):
 			target = s
 	return target

@@ -3,7 +3,7 @@ extends RefCounted
 
 ## Smooth 0.6 s scale evolution transition supporting multi-scale jumps and Pause freeze.
 
-const DURATION_SECONDS := 0.6
+const DURATION_SECONDS: float = 0.6
 
 var is_active: bool = false
 var from_scale: int = 1
@@ -28,7 +28,7 @@ func step(delta: float, is_paused: bool) -> bool:
 	if not is_active or is_paused or delta <= 0.0:
 		return false
 	elapsed_seconds = minf(elapsed_seconds + delta, DURATION_SECONDS)
-	var t := clampf(elapsed_seconds / DURATION_SECONDS, 0.0, 1.0)
+	var t: float = clampf(elapsed_seconds / DURATION_SECONDS, 0.0, 1.0)
 	# Smoothstep-like ease-out curve for smooth visual transition
 	progress = t * t * (3.0 - 2.0 * t)
 	if elapsed_seconds >= DURATION_SECONDS:
