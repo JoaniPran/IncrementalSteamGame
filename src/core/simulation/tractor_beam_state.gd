@@ -36,6 +36,7 @@ var beam_axis_ground_intersect: Vector2 = Vector2(960.0, 820.0)
 var beam_length: float = 656.0
 var captured_entity_ids: Array[StringName] = []
 var is_overloaded: bool = false
+var has_overloaded_inorganic: bool = false
 var has_active_prey: bool = false
 var active_radial_efficiency: float = 1.0
 
