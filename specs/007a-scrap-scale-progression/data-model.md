@@ -40,7 +40,7 @@ Controla el balance y reposición determinista de objetos inorgánicos por zona:
 | `respawn_timer` | `float` | Acumulador acotado; se congela en Pausa/modal y se detiene al finalizar incursión. |
 | `active_inorganic_count` | `int` | `0 <= active_inorganic_count <= max_simultaneous`. |
 
-**Invariante de reposición**: Si `active_inorganic_count >= max_simultaneous`, el vencimiento del temporizador se omite sin acumular deuda de spawns. Al procesarse un objeto, se habilita la reposición tras `respawn_interval_seconds` en una posición libre (fuera del borde visible o con aparición suave) sin superposición con entidades existentes.
+**Invariante de reposición**: Si `active_inorganic_count >= max_simultaneous`, el vencimiento del temporizador se omite sin acumular deuda de spawns. Al procesarse un objeto, se habilita la reposición tras `respawn_interval_seconds` en una posición libre (fuera del borde visible o con aparición suave) sin superposición con entidades existentes. Los catálogos `.tres` (`src/data/inorganic_catalogs/zone_1_micro_garden.tres` con `rusty_nut`, `crushed_can`, `screw_bolt`, `scrap_pebble`, y `zone_2_farm.tres` con `metal_bucket`, `old_bicycle`, `field_shovel`) son consumidos por `ZoneConfig` en `IncursionZone1`.
 
 ### 1.4 `ScaleProgressionConfig` (Nuevo)
 Configuración inmutable de umbrales y parámetros por nivel de Escala (`1..4`):
@@ -71,7 +71,7 @@ Campos persistentes ya existentes en `SaveEnvelope` v2:
 - `irreversible_scrap_floor: BigNumber` — Piso mínimo irreversible de Chatarra.
 
 **Invariantes de monotonicidad**:
-- `effective_scrap = banked_scrap.add(pending_incursion_scrap)`.
+- `effective_scrap = BigNumber.max_val(banked_scrap, irreversible_scrap_floor).add(pending_incursion_scrap)`.
 - Al cruzar umbral(es) habilitado(s) durante incursión:
   - `scale_level = maxi(scale_level, target_scale)`
   - `irreversible_scrap_floor = BigNumber.max_val(irreversible_scrap_floor, crossed_threshold)`

@@ -60,7 +60,7 @@ src/
 │       ├── threat_controller.gd            # NEW: Pure fixed-substep threat & projectile simulator
 │       ├── abduction_loop_controller.gd    # EXTEND: Hostile abduction immunity + Scale reclassification handoff
 │       ├── incursion_abduction_params.gd   # EXTEND: Configurable hit loot discount & threat damage defaults
-│       ├── incursion_session.gd            # EXTEND: ThreatController integration, _convert_reclassified_threats_to_prey() handoff (step_frame + on_scale_level_changed), DEFAULT_UFO_HIT_RADIUS = 52.0, apply_threat_hit, abort guard, cleanup
+│       ├── incursion_session.gd            # EXTEND: ThreatController integration, _convert_reclassified_threats_to_prey() / _register_passive_threat_as_prey() (assigning FREE_FALL when position.y < ground_y) in step_frame + on_scale_level_changed, DEFAULT_UFO_HIT_RADIUS = 52.0, apply_threat_hit, abort guard, cleanup
 │       └── game_state.gd                   # EXTEND: Zone 2 unlock gating & highest-unlocked-zone helper
 ├── data/
 │   ├── zone_definition.gd                  # NEW: Immutable Resource -> ZoneConfig
@@ -71,12 +71,12 @@ src/
 │   │   └── zone_1_micro_garden.tres        # EXTEND: Add scrap_pebble alongside existing 007a items
 │   └── zones/                              # NEW: zone_1_micro_garden.tres, zone_2_farm.tres
 ├── services/
-│   └── game_session.gd                     # EXTEND: Zone selection/gating commands & typed threat/hit signals
+│   └── game_session.gd                     # EXTEND: Zone selection/gating commands, typed threat/hit signals, immediate on_scale_level_changed() + _emit_threat_frame_events() in _step_scale_progression() and ADVANCE_SCALE
 └── ui/
     ├── mothership/
     │   ├── mothership.gd / Mothership.tscn # EXTEND: Zone selector widget (locks Z2 < Scale 2, pre-selects highest)
     └── incursion/
-        ├── incursion_zone_1.gd / .tscn     # EXTEND: ZoneConfig-driven spawner (organic/inorganic/threats: cat_garden.tres in Z1, farmer_shotgun.tres in Z2), full playfield threat patrol bounds, Zone 1/2 parallax profiles, threat/pellet visuals (z_index above terrain) & audio
+        ├── incursion_zone_1.gd / .tscn     # EXTEND: ZoneConfig-driven spawner (organic/inorganic/threats: cat_garden.tres in Z1, farmer_shotgun.tres in Z2), shared _build_cat_visual()/_build_farmer_visual() across threats & abducible prey, queue_free() stale threats in _sync_threats(), threat_reclassified_passive sync, full playfield patrol bounds, pellet z_index above terrain & audio
         └── incursion_hud.gd / .tscn        # EXTEND: Hull integrity / threat warning & scrap/biomass feedback
 
 tests/
