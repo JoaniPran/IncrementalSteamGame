@@ -33,7 +33,10 @@ func test_ratio_stays_within_15_to_25_percent_with_and_without_population_densit
 			var ratio: float = float(target) / float(total)
 			assert_true(
 				ratio >= 0.15 and ratio <= 0.25,
-				"Inorganic ratio %.4f must stay in [0.15, 0.25] for organics=%d" % [ratio, effective_organics]
+				(
+					"Inorganic ratio %.4f must stay in [0.15, 0.25] for organics=%d"
+					% [ratio, effective_organics]
+				)
 			)
 
 
@@ -65,7 +68,9 @@ func test_non_overlap_placement_avoids_existing_positions() -> void:
 	var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 	rng.seed = 12345
 
-	var candidate: float = controller.find_non_overlapping_x(existing_xs, 50.0, 500.0, min_spacing, rng)
+	var candidate: float = controller.find_non_overlapping_x(
+		existing_xs, 50.0, 500.0, min_spacing, rng
+	)
 	for x: float in existing_xs:
 		assert_gte(
 			absf(candidate - x),
@@ -82,7 +87,9 @@ func test_pause_and_modal_freeze_respawn_timer() -> void:
 
 	var spawned_paused: int = controller.step(5.0, true, true)
 	assert_eq(spawned_paused, 0, "Paused/modal state must not spawn")
-	assert_almost_eq(controller.respawn_timer, 0.0, 1e-6, "Paused/modal state must freeze respawn_timer")
+	assert_almost_eq(
+		controller.respawn_timer, 0.0, 1e-6, "Paused/modal state must freeze respawn_timer"
+	)
 
 
 func test_stop_on_incursion_end() -> void:
@@ -93,4 +100,6 @@ func test_stop_on_incursion_end() -> void:
 
 	var spawned_ended: int = controller.step(5.0, false, false)
 	assert_eq(spawned_ended, 0, "Ended incursion must not spawn")
-	assert_almost_eq(controller.respawn_timer, 0.0, 1e-6, "Ended incursion must freeze respawn_timer")
+	assert_almost_eq(
+		controller.respawn_timer, 0.0, 1e-6, "Ended incursion must freeze respawn_timer"
+	)

@@ -866,9 +866,7 @@ func abort_incursion_emergency() -> void:
 	_active_incursion.finish(IncursionSession.FinishReason.ABORTO_EMERGENCIA)
 	if _game_state != null:
 		_game_state = _game_state.liquidate_incursion(
-			_active_incursion,
-			IncursionSession.FinishReason.ABORTO_EMERGENCIA,
-			_clock.now_utc()
+			_active_incursion, IncursionSession.FinishReason.ABORTO_EMERGENCIA, _clock.now_utc()
 		)
 		_persist_cycle_update(_game_state)
 		state_changed.emit(_game_state)
@@ -884,9 +882,7 @@ func _step_scale_progression(delta: float) -> void:
 	var effective_scrap: BigNumber = get_effective_scrap()
 	if _active_incursion.scale_progression_config != null:
 		var target_scale: int = _active_incursion.scale_progression_config.resolve_target_scale(
-			prev_scale,
-			effective_scrap,
-			ScaleProgressionConfig.MAX_SCALE
+			prev_scale, effective_scrap, ScaleProgressionConfig.MAX_SCALE
 		)
 		if target_scale > prev_scale:
 			_active_incursion.current_scale_level = target_scale

@@ -221,8 +221,7 @@ func test_us4_emergency_abort_discards_pending_scrap_but_preserves_scale_and_flo
 	incursion.add_pending_loot(BigNumber.try_parse(1.0, 2), BigNumber.try_parse(2.5, 2))
 
 	var aborted: GameState = state.liquidate_incursion(
-		incursion,
-		IncursionSession.FinishReason.ABORTO_EMERGENCIA
+		incursion, IncursionSession.FinishReason.ABORTO_EMERGENCIA
 	)
 	assert_true(
 		aborted.scrap.eq(BigNumber.try_parse(4.5, 2)),

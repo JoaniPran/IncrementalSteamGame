@@ -46,7 +46,9 @@ func test_scrap_collection_scale_evolution_atomic_save_and_mothership_spend() ->
 	assert_eq(evolution_started_events.size(), 1, "Scale evolution must trigger once")
 	assert_eq(evolution_started_events[0]["from"], 1)
 	assert_eq(evolution_started_events[0]["to"], 2)
-	assert_eq(_session.get_current_scale_level(), 2, "GameState scale_level must update immediately to 2")
+	assert_eq(
+		_session.get_current_scale_level(), 2, "GameState scale_level must update immediately to 2"
+	)
 	assert_true(
 		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(450.0)),
 		"Irreversible floor must be 450 M.I."
@@ -93,7 +95,9 @@ func test_scrap_collection_scale_evolution_atomic_save_and_mothership_spend() ->
 		post_liquidation_state.scrap.eq(BigNumber.from_non_negative(150.0)),
 		"Remaining banked scrap should be 150 M.I. (< 400 threshold)"
 	)
-	assert_eq(_session.get_current_scale_level(), 2, "Spending scrap must not downgrade scale_level")
+	assert_eq(
+		_session.get_current_scale_level(), 2, "Spending scrap must not downgrade scale_level"
+	)
 	assert_true(
 		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(450.0)),
 		"Spending scrap must not lower irreversible floor"

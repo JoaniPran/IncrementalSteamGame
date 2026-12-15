@@ -725,10 +725,7 @@ func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> v
 
 
 func _make_us2_inorganic_config(
-	id_val: StringName,
-	weight_val: float,
-	scrap_val: float = 10.0,
-	capture_radius_val: float = 16.0
+	id_val: StringName, weight_val: float, scrap_val: float = 10.0, capture_radius_val: float = 16.0
 ) -> EntitySpeciesConfig:
 	var cfg := EntitySpeciesConfig.new()
 	cfg.species_id = id_val
@@ -753,7 +750,9 @@ func test_us2_inorganic_weight_boundary_1_0_lifts_vs_1_0001_anchored() -> void:
 
 	var light_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"inorg_exact_1", 1.0)
 	var light_ent: TerrainEntityState = TerrainEntityState.new()
-	light_ent.reset(&"inorg_exact_1_01", light_cfg, Vector2(950.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	light_ent.reset(
+		&"inorg_exact_1_01", light_cfg, Vector2(950.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
 
 	var heavy_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"inorg_over_1", 1.0001)
 	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
@@ -873,10 +872,7 @@ func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut
 		if entry.get("entity_id", &"") == &"drop_inorg":
 			stopped_drop_inorg = true
 			break
-	assert_true(
-		stopped_drop_inorg,
-		"Early release must immediately cut magnetic tension audio"
-	)
+	assert_true(stopped_drop_inorg, "Early release must immediately cut magnetic tension audio")
 
 	var landed: bool = false
 	for _i: int in range(300):
@@ -900,9 +896,25 @@ func test_us2_inorganic_pause_freezes_motion_and_30_vs_144_fps_equivalence() -> 
 	var b144: TractorBeamState = _make_active_beam(ufo_pos)
 
 	var e30: TerrainEntityState = TerrainEntityState.new()
-	e30.reset(&"fps_inorg", _make_us2_inorganic_config(&"fps_cfg", 1.0), Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	e30.reset(
+		&"fps_inorg",
+		_make_us2_inorganic_config(&"fps_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
 	var e144: TerrainEntityState = TerrainEntityState.new()
-	e144.reset(&"fps_inorg", _make_us2_inorganic_config(&"fps_cfg", 1.0), Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	e144.reset(
+		&"fps_inorg",
+		_make_us2_inorganic_config(&"fps_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
 
 	c30.register_entity(e30)
 	c144.register_entity(e144)

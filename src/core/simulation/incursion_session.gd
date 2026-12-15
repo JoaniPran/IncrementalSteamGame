@@ -242,11 +242,11 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 
 
 func configure_scale_progression(
-	p_scale_level: int,
-	p_irreversible_floor: BigNumber,
-	p_config: ScaleProgressionConfig = null
+	p_scale_level: int, p_irreversible_floor: BigNumber, p_config: ScaleProgressionConfig = null
 ) -> void:
-	current_scale_level = clampi(p_scale_level, GameState.MIN_SCALE_LEVEL, GameState.MAX_SCALE_LEVEL)
+	current_scale_level = clampi(
+		p_scale_level, GameState.MIN_SCALE_LEVEL, GameState.MAX_SCALE_LEVEL
+	)
 	base_scrap_floor = (
 		p_irreversible_floor.add(BigNumber.zero())
 		if p_irreversible_floor != null

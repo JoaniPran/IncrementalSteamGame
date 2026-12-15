@@ -160,12 +160,36 @@ func test_active_inorganic_scrap_multiplier_scales_and_sanitizes() -> void:
 
 
 func test_chassis_enabled_scale_cap_maps_level_to_zone() -> void:
-	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(-1), 1, "Negative chassis level clamps to Zone 1")
-	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(0), 1, "Chassis level 0 enables up to Zone 1")
-	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(1), 2, "Chassis level 1 enables up to Zone 2")
-	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(2), 3, "Chassis level 2 enables up to Zone 3")
-	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(3), 4, "Chassis level 3 enables up to Zone 4")
-	assert_eq(MothershipUpgradeEffects.chassis_enabled_scale_cap(99), 4, "Chassis level > 3 clamps to Zone 4")
+	assert_eq(
+		MothershipUpgradeEffects.chassis_enabled_scale_cap(-1),
+		1,
+		"Negative chassis level clamps to Zone 1"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.chassis_enabled_scale_cap(0),
+		1,
+		"Chassis level 0 enables up to Zone 1"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.chassis_enabled_scale_cap(1),
+		2,
+		"Chassis level 1 enables up to Zone 2"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.chassis_enabled_scale_cap(2),
+		3,
+		"Chassis level 2 enables up to Zone 3"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.chassis_enabled_scale_cap(3),
+		4,
+		"Chassis level 3 enables up to Zone 4"
+	)
+	assert_eq(
+		MothershipUpgradeEffects.chassis_enabled_scale_cap(99),
+		4,
+		"Chassis level > 3 clamps to Zone 4"
+	)
 
 
 func test_population_density_multiplier_scales_and_sanitizes() -> void:

@@ -1,3 +1,4 @@
+# gdlint:disable=max-file-lines
 extends Node2D
 
 const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
@@ -299,8 +300,10 @@ func _update_camera_follow(delta: float) -> void:
 func _on_scale_evolution_started(_from_scale: int, _to_scale: int) -> void:
 	if _ufo_hull_sprite != null:
 		var tween: Tween = create_tween()
-		var _t1: PropertyTweener = tween.tween_property(_ufo_hull_sprite, "modulate", Color(1.8, 2.0, 2.2, 1.0), 0.15)
-		var _t2: PropertyTweener = tween.tween_property(_ufo_hull_sprite, "modulate", Color.WHITE, 0.45)
+		@warning_ignore("return_value_discarded")
+		tween.tween_property(_ufo_hull_sprite, "modulate", Color(1.8, 2.0, 2.2, 1.0), 0.15)
+		@warning_ignore("return_value_discarded")
+		tween.tween_property(_ufo_hull_sprite, "modulate", Color.WHITE, 0.45)
 	if _tractor_beam_sfx != null and _tractor_beam_sfx.stream != null:
 		_tractor_beam_sfx.pitch_scale = 0.72
 		_tractor_beam_sfx.play()
@@ -356,9 +359,7 @@ func _connect_session_signals() -> void:
 		)
 		assert(err_ret == OK)
 	if not GameSession.scale_evolution_started.is_connected(_on_scale_evolution_started):
-		var err_ss: Error = GameSession.scale_evolution_started.connect(
-			_on_scale_evolution_started
-		)
+		var err_ss: Error = GameSession.scale_evolution_started.connect(_on_scale_evolution_started)
 		assert(err_ss == OK)
 	if not GameSession.scale_evolution_progressed.is_connected(_on_scale_evolution_progressed):
 		var err_sp: Error = GameSession.scale_evolution_progressed.connect(
@@ -706,7 +707,8 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 	if entity.is_inorganic():
 		holder.modulate.a = 0.0
 		var fade_tween: Tween = holder.create_tween()
-		var _t_fade: PropertyTweener = fade_tween.tween_property(holder, "modulate:a", 1.0, 0.25)
+		@warning_ignore("return_value_discarded")
+		fade_tween.tween_property(holder, "modulate:a", 1.0, 0.25)
 	return holder
 
 
@@ -964,10 +966,7 @@ func _apply_damped_screen_shake(shake_amp: float) -> void:
 	if shake_amp <= 0.01:
 		position = Vector2.ZERO
 		return
-	position = Vector2(
-		randf_range(-shake_amp, shake_amp),
-		randf_range(-shake_amp, shake_amp)
-	)
+	position = Vector2(randf_range(-shake_amp, shake_amp), randf_range(-shake_amp, shake_amp))
 
 
 func _on_blender_sfx_triggered(pitch_scale: float, _size_multiplier: float) -> void:

@@ -69,4 +69,6 @@ func test_30fps_vs_144fps_equivalence_within_2_percent() -> void:
 	for i in range(43):
 		t144.step(1.0 / 144.0, false)
 
-	assert_almost_eq(t30.progress, t144.progress, 0.02, "30 FPS vs 144 FPS progress must be within 2%")
+	assert_almost_eq(
+		t30.progress, t144.progress, 0.02, "30 FPS vs 144 FPS progress must be within 2%"
+	)

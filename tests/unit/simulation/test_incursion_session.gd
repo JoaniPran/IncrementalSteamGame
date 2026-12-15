@@ -600,7 +600,8 @@ func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
 	assert_eq(session.consume_pending_inorganic_spawns(), 0)
 
 	# Step 5.0s (default respawn interval) -> 1 spawn
-	# Note: step_flight_and_beam clamps dt to MAX_FRAME_DELTA, so step in 0.5s increments or configure faster interval
+	# Note: step_flight_and_beam clamps dt to MAX_FRAME_DELTA,
+	# so step in 0.5s increments or configure faster interval
 	var catalog: InorganicZoneCatalog = InorganicZoneCatalog.new()
 	catalog.respawn_interval_seconds = 0.2
 	catalog.max_simultaneous_inorganics = 2
@@ -642,8 +643,10 @@ func _make_us3_inorganic_config(
 	return cfg
 
 
-func test_us3_inorganic_gate_capture_credits_pending_scrap_and_resets_streak_without_antimatter_regen() -> void:
-	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+func test_us3_inorganic_capture_credits_scrap_resets_streak_no_antimatter_regen() -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
 	var antimatter_before: String = session.antimatter.remaining_seconds.format_display()
 	session.abduction_controller.manual_streak = 4
 	session.abduction_controller.params.active_inorganic_bonuses = 2.0
@@ -663,18 +666,25 @@ func test_us3_inorganic_gate_capture_credits_pending_scrap_and_resets_streak_wit
 
 	assert_eq(events.captured_events.size(), 1)
 	assert_true(events.streak_reset, "Inorganic capture must emit streak_reset")
-	assert_eq(session.abduction_controller.manual_streak, 0, "Organic Pure Streak must reset to 1.0x (0)")
+	assert_eq(
+		session.abduction_controller.manual_streak, 0, "Organic Pure Streak must reset to 1.0x (0)"
+	)
 	assert_eq(
 		session.antimatter.remaining_seconds.format_display(),
 		antimatter_before,
 		"Inorganic capture must NOT regenerate Antimatter"
 	)
-	assert_eq(session.pending_biomass.format_display(), "0", "Inorganic capture must not credit biomass")
+	assert_eq(
+		session.pending_biomass.format_display(), "0", "Inorganic capture must not credit biomass"
+	)
 	assert_eq(session.pending_scrap.format_display(), "30", "15.0 * 2.0 = 30 pending_scrap")
 
 
-func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_impact_voices() -> void:
-	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_impact_voices(
+) -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
 	session.abduction_controller.params.active_inorganic_bonuses = 1.5
 	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
 	session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
@@ -707,7 +717,9 @@ func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_imp
 
 
 func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> void:
-	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
 	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_nan", 12.0, 1.0, 1.0)
 
 	for bad_bonus: float in [NAN, INF, -5.0]:
@@ -722,7 +734,9 @@ func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> voi
 
 
 func test_us4_effective_scrap_crossing_triggers_scale_evolution() -> void:
-	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
 
 	# Credit 400 M.I. to cross Scale 2 threshold
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))

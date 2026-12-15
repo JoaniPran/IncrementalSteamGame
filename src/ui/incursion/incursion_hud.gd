@@ -17,6 +17,8 @@ var _is_antimatter_warning: bool = false
 var _warning_blink_phase: float = 0.0
 var _biomass_pop_tween: Tween = null
 var _scrap_pop_tween: Tween = null
+var _scale_label: Label = null
+var _scale_progress_bar: ProgressBar = null
 
 @onready var _hud_panel: PanelContainer = %HudPanel
 @onready var _zone_label: Label = %ZoneLabel
@@ -25,8 +27,6 @@ var _scrap_pop_tween: Tween = null
 @onready var _fuel_critical_label: Label = %FuelCriticalLabel
 @onready var _integrity_label: Label = %IntegrityLabel
 @onready var _biomass_label: Label = %BiomassLabel
-var _scale_label: Label = null
-var _scale_progress_bar: ProgressBar = null
 @onready var _scrap_label: Label = %ScrapLabel
 @onready var _streak_label: Label = %StreakLabel
 

@@ -14,6 +14,9 @@ const INORGANIC_SWAY_SPEED_RAD: float = 4.5
 const MAX_INORGANIC_SWAY_RAD: float = 0.10
 const INORGANIC_LIFT_SPEED_MULT: float = 0.65
 const INORGANIC_GRAVITY_MULT: float = 1.45
+const SHAKE_DECAY_RATE: float = 10.0
+const SHAKE_BASE_AMPLITUDE: float = 4.0
+const SHAKE_MAX_AMPLITUDE: float = 18.0
 
 var entities: Array[TerrainEntityState] = []
 var params: IncursionAbductionParams = IncursionAbductionParams.new()
@@ -22,6 +25,7 @@ var manual_streak: int = 0
 
 var _blender_pitch_step: int = 0
 var _pending_unpause_release: bool = false
+var _shake_amplitude: float = 0.0
 
 
 func set_params(p_params: IncursionAbductionParams) -> void:
@@ -43,12 +47,6 @@ func has_active_abduction() -> bool:
 		):
 			return true
 	return false
-
-
-var _shake_amplitude: float = 0.0
-const SHAKE_DECAY_RATE: float = 10.0
-const SHAKE_BASE_AMPLITUDE: float = 4.0
-const SHAKE_MAX_AMPLITUDE: float = 18.0
 
 
 func get_shake_amplitude() -> float:
@@ -298,12 +296,16 @@ func _step_free_fall(
 		entity.panic_phase_rad = 0.0
 		if entity.is_inorganic():
 			if events != null:
-				events.metallic_landings.append(
-					{
-						"entity_id": entity.entity_id,
-						"position": entity.position,
-						"mass_category": int(entity.config.mass_category),
-					}
+				(
+					events
+					. metallic_landings
+					. append(
+						{
+							"entity_id": entity.entity_id,
+							"position": entity.position,
+							"mass_category": int(entity.config.mass_category),
+						}
+					)
 				)
 		else:
 			_recenter_patrol_bounds_at(entity)
@@ -377,8 +379,7 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 	entity.active_voice_slot = -1
 
 	var is_inorganic: bool = (
-		entity.config != null
-		and entity.config.kind == EntitySpeciesConfig.EntityKind.INORGANIC
+		entity.config != null and entity.config.kind == EntitySpeciesConfig.EntityKind.INORGANIC
 	)
 	var size_mult: float = _sanitize_non_negative(entity.config.size_multiplier)
 	var reward: BigNumber = (
