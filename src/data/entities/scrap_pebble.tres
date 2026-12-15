@@ -9,6 +9,7 @@ species_category = 4
 is_organic = false
 kind = 1
 base_biomass = 0.0
+scrap_base = 15.0
 size_multiplier = 1.0
 weight_ratio = 0.5
 resistance_factor = 1.0
