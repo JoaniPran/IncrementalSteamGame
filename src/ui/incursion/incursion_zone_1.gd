@@ -19,6 +19,11 @@ const CAMERA_VIEWPORT_HALF_WIDTH: float = 960.0
 const CAMERA_FOLLOW_SMOOTHNESS: float = 8.0
 
 const ANT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/ant_standard.tres")
+const BEETLE_SPECIES: EntitySpeciesDefinition = preload(
+	"res://src/data/entities/beetle_garden.tres"
+)
+const WORM_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/worm_garden.tres")
+const CAT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cat_garden.tres")
 const COW_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cow_large.tres")
 const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
 	"res://src/data/entities/boulder_beast_heavy.tres"
@@ -137,6 +142,7 @@ class TiledLayer:
 
 var _entity_nodes: Dictionary = {}
 var _entity_shadows: Dictionary = {}
+var _threat_nodes: Dictionary = {}
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
 var _cow_walk_phase: float = 0.0
@@ -174,6 +180,8 @@ var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
 @onready var _tractor_beam_sfx: AudioStreamPlayer = %TractorBeamSfx
 @onready var _integrity_bar: ProgressBar = %IntegrityBar
 @onready var _ground_entities: Node2D = %GroundEntities
+@onready var _threat_layer: Node2D = %ThreatLayer
+@onready var _cat_hiss_sfx: AudioStreamPlayer = %CatHissSfx
 @onready var _floating_popup_layer: Node2D = %FloatingPopupLayer
 @onready var _hatch_particles: CPUParticles2D = %HatchParticles
 @onready var _audio_pool: Node = %AudioPool
@@ -378,6 +386,11 @@ func _connect_session_signals() -> void:
 			_on_incursion_invulnerability_changed
 		)
 		assert(err_inv == OK)
+	if not GameSession.threat_telegraph_started.is_connected(_on_threat_telegraph_started):
+		var err_tt: Error = GameSession.threat_telegraph_started.connect(
+			_on_threat_telegraph_started
+		)
+		assert(err_tt == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -401,6 +414,8 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_invulnerability_changed.disconnect(
 			_on_incursion_invulnerability_changed
 		)
+	if GameSession.threat_telegraph_started.is_connected(_on_threat_telegraph_started):
+		GameSession.threat_telegraph_started.disconnect(_on_threat_telegraph_started)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
@@ -449,6 +464,8 @@ func _setup_audio_pool() -> void:
 	_landing_players.clear()
 	_tension_stream = _create_vocal_stream(110.0)
 	_landing_stream = _create_blender_burst_stream()
+	if _cat_hiss_sfx != null and _cat_hiss_sfx.stream == null:
+		_cat_hiss_sfx.stream = _create_vocal_stream(980.0)
 	_vocal_streams = {
 		int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT):
 		_create_vocal_stream(VOCAL_FREQ_INSECT_HZ),
@@ -513,6 +530,7 @@ func _sync_from_session() -> void:
 	_sync_ufo_shadow_and_parallax(incursion)
 	_sync_tractor_beam(incursion.beam_state)
 	_sync_ground_entities()
+	_sync_threats(incursion)
 
 
 func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
@@ -668,10 +686,100 @@ func _sync_ground_entities() -> void:
 			)
 			visual.position = entity.position + Vector2(shake_x, 0.0)
 			visual.rotation = entity.visual_rotation_rad
-			visual.scale = entity.visual_scale
+			var emergence_scale: Vector2 = entity.visual_scale
+			if (
+				entity.config != null
+				and entity.config.emerges_from_terrain
+				and entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL
+			):
+				var emerge: float = 0.55 + (0.45 * absf(sin(entity.position.x * 0.025)))
+				emergence_scale = Vector2(entity.visual_scale.x, entity.visual_scale.y * emerge)
+			visual.scale = emergence_scale
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
+
+
+func _sync_threats(incursion: IncursionSession) -> void:
+	if incursion == null or incursion.threat_controller == null or _threat_layer == null:
+		return
+	var active_ids: Dictionary = {}
+	for threat: ThreatState in incursion.threat_controller.threats:
+		if threat == null:
+			continue
+		active_ids[threat.threat_id] = true
+		var node: Node2D = _get_or_create_threat_visual(threat)
+		node.visible = true
+		node.position = threat.position
+		node.z_index = Y_SORT_BASE_Z_INDEX + int(threat.ground_y)
+		match threat.phase:
+			ThreatState.Phase.TELEGRAPH:
+				node.scale = Vector2(1.25, 0.72)
+				node.modulate = Color(1.0, 0.55, 0.45, 1.0)
+			ThreatState.Phase.ATTACKING:
+				node.scale = Vector2(0.86, 1.22)
+				node.modulate = Color(1.0, 0.35, 0.25, 1.0)
+			ThreatState.Phase.PASSIVE_PREY:
+				node.scale = Vector2.ONE
+				node.modulate = Color(0.85, 0.95, 1.0, 1.0)
+			_:
+				node.scale = Vector2.ONE
+				node.modulate = Color.WHITE
+	for existing_id: Variant in _threat_nodes.keys():
+		if not active_ids.has(existing_id):
+			var stale: Variant = _threat_nodes[existing_id]
+			if stale is Node2D:
+				(stale as Node2D).visible = false
+
+
+func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
+	var existing: Variant = _threat_nodes.get(threat.threat_id)
+	if existing is Node2D:
+		return existing as Node2D
+	var container: Node2D = Node2D.new()
+	container.name = "Threat_%s" % String(threat.threat_id)
+	var body: Polygon2D = Polygon2D.new()
+	var size: Vector2 = (
+		threat.species_config.visual_size if threat.species_config != null else Vector2(44.0, 32.0)
+	)
+	var hw: float = size.x * 0.5
+	var hh: float = size.y * 0.5
+	body.polygon = PackedVector2Array(
+		[Vector2(-hw, 0.0), Vector2(-hw, -size.y), Vector2(hw, -size.y), Vector2(hw, 0.0)]
+	)
+	body.color = (
+		threat.species_config.display_color
+		if threat.species_config != null
+		else Color(0.88, 0.56, 0.26, 1.0)
+	)
+	container.add_child(body)
+	var ear_l: Polygon2D = Polygon2D.new()
+	ear_l.polygon = PackedVector2Array(
+		[Vector2(-hw, -size.y), Vector2(-hw + 8.0, -size.y - hh * 0.6), Vector2(-hw + 14.0, -size.y)]
+	)
+	ear_l.color = body.color
+	container.add_child(ear_l)
+	var ear_r: Polygon2D = Polygon2D.new()
+	ear_r.polygon = PackedVector2Array(
+		[Vector2(hw - 14.0, -size.y), Vector2(hw - 8.0, -size.y - hh * 0.6), Vector2(hw, -size.y)]
+	)
+	ear_r.color = body.color
+	container.add_child(ear_r)
+	_threat_layer.add_child(container)
+	_threat_nodes[threat.threat_id] = container
+	return container
+
+
+func _on_threat_telegraph_started(
+	_threat_id: StringName, threat_kind: int, _position: Vector2
+) -> void:
+	if (
+		threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER
+		and _cat_hiss_sfx != null
+		and _cat_hiss_sfx.stream != null
+	):
+		_cat_hiss_sfx.pitch_scale = 1.15
+		_cat_hiss_sfx.play()
 
 
 func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:

@@ -60,7 +60,7 @@
 - [x] T226 [US1] Create `src/data/zones/zone_1_micro_garden.tres` (+ `.uid`) referencing Zone 1 organic prey, `zone_1_micro_garden.tres` scrap catalog, and `cat_garden.tres` (`ZoneDefinition.required_scale = 1`, `ZoneDefinition.framing_scale = 1.0`) (depends on T216, T224, T225)
 - [x] T227 [US1] Enforce hostile abduction immunity (`not entity.is_hostile`) in `src/core/simulation/abduction_loop_controller.gd` and implement Cat parabolic leap + Scale 2 harmless interruption/reclassification in `src/core/simulation/threat_controller.gd` (depends on T221, T222, T223)
 - [x] T228 [US1] Wire `ThreatController` into `IncursionSession` (`on_scale_level_changed` reclassification hook) in `src/core/simulation/incursion_session.gd` and emit typed threat signals in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
-- [ ] T229 [US1] Render Zone 1 `1x` 2.5D parallax, Worm terrain emergence, and Cat crouch/hiss telegraph + leap visuals/audio in `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (depends on T226, T228)
+- [x] T229 [US1] Render Zone 1 `1x` 2.5D parallax, Worm terrain emergence, and Cat crouch/hiss telegraph + leap visuals/audio in `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (depends on T226, T228)
 
 **Checkpoint**: User Story 1 is independently playable and testable in headless GUT and in-game Zone 1.
 
