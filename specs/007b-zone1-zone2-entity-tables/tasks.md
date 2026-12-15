@@ -19,8 +19,8 @@
 
 **Purpose**: Prepare directory structure for zone definitions and verify baseline headless GUT and lint tooling.
 
-- [ ] T001 Create `src/data/zones/` directory and verify existing headless GUT baseline passes via `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`
-- [ ] T002 [P] Verify `gdlint src/ tests/` and `gdformat --check src/ tests/` pass cleanly before making changes
+- [ ] T213 Create `src/data/zones/` directory and verify existing headless GUT baseline passes via `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`
+- [ ] T214 [P] Verify `gdlint src/ tests/` and `gdformat --check src/ tests/` pass cleanly before making changes
 
 ---
 
@@ -30,13 +30,13 @@
 
 **⚠️ CRITICAL**: Complete this phase before starting User Stories 1–4.
 
-- [ ] T003 [P] Create pure `ZoneConfig` (`RefCounted`) in `src/core/simulation/zone_config.gd` (+ `.uid`) representing `zone_id`, `display_name`, `required_scale`, `framing_scale`, `parallax_profile_id`, organic/threat config arrays, and inorganic catalog reference
-- [ ] T004 [P] Create `ZoneDefinition` (`Resource`) in `src/data/zone_definition.gd` (+ `.uid`) with `to_config()` conversion enforcing `data-model.md` constraints (`ZoneDefinition.zone_id`, `ZoneDefinition.display_name`, `ZoneDefinition.required_scale >= 1`, `ZoneDefinition.framing_scale > 0.0`, `ZoneDefinition.parallax_profile_id`, `ZoneDefinition.organic_entries`, `ZoneDefinition.inorganic_catalog`)
-- [ ] T005 [P] Extend `EntitySpeciesDefinition` in `src/data/entity_species_definition.gd` and `EntitySpeciesConfig` in `src/core/simulation/entity_species_config.gd` with optional `emerges_from_terrain`, `lift_vocal_id`, `is_hostile_threat`, `threat_kind`, `reclassify_at_scale`, and `attack_damage_percent` fields
-- [ ] T006 [P] Create pure `ThreatState` (`RefCounted`) in `src/core/simulation/threat_state.gd` (+ `.uid`) implementing `ThreatState.threat_kind`, `ThreatState.phase` (`PATROL`, `TELEGRAPH`, `ATTACKING`, `COOLDOWN`, `PASSIVE_PREY`), `ThreatState.reclassify_at_scale`, `ThreatState.is_hostile`, and `ThreatState.attack_damage_percent` per `data-model.md`
-- [ ] T007 [P] Create pure `ProjectileState` (`RefCounted`) and `ThreatFrameEvents` (`RefCounted`) in `src/core/simulation/projectile_state.gd` (+ `.uid`) and `src/core/simulation/threat_frame_events.gd` (+ `.uid`) enforcing `ProjectileState.damage_percent`, `ProjectileState.remaining_lifetime`, and `ProjectileState.is_active` per `data-model.md`
-- [ ] T008 Write failing GUT unit tests for `ThreatController` (sub-stepped motion, hostile abduction immunity flag, Scale reclassification, and Pause freeze) in `tests/unit/simulation/test_threat_simulation.gd` (+ `.uid`)
-- [ ] T009 Implement `ThreatController` (`RefCounted`) in `src/core/simulation/threat_controller.gd` (+ `.uid`) with `MAX_FRAME_DELTA` bounded sub-stepping (`1/120 s`) and `clear_all()`, `reclassify_for_scale()`, and `step()` per `contracts/zone-threat-interface.md` (depends on T006, T007, T008)
+- [ ] T215 [P] Create pure `ZoneConfig` (`RefCounted`) in `src/core/simulation/zone_config.gd` (+ `.uid`) representing `zone_id`, `display_name`, `required_scale`, `framing_scale`, `parallax_profile_id`, organic/threat config arrays, and inorganic catalog reference
+- [ ] T216 [P] Create `ZoneDefinition` (`Resource`) in `src/data/zone_definition.gd` (+ `.uid`) with `to_config()` conversion enforcing `data-model.md` constraints (`ZoneDefinition.zone_id`, `ZoneDefinition.display_name`, `ZoneDefinition.required_scale >= 1`, `ZoneDefinition.framing_scale > 0.0`, `ZoneDefinition.parallax_profile_id`, `ZoneDefinition.organic_entries`, `ZoneDefinition.inorganic_catalog`)
+- [ ] T217 [P] Extend `EntitySpeciesDefinition` in `src/data/entity_species_definition.gd` and `EntitySpeciesConfig` in `src/core/simulation/entity_species_config.gd` with optional `emerges_from_terrain`, `lift_vocal_id`, `is_hostile_threat`, `threat_kind`, `reclassify_at_scale`, and `attack_damage_percent` fields
+- [ ] T218 [P] Create pure `ThreatState` (`RefCounted`) in `src/core/simulation/threat_state.gd` (+ `.uid`) implementing `ThreatState.threat_kind`, `ThreatState.phase` (`PATROL`, `TELEGRAPH`, `ATTACKING`, `COOLDOWN`, `PASSIVE_PREY`), `ThreatState.reclassify_at_scale`, `ThreatState.is_hostile`, and `ThreatState.attack_damage_percent` per `data-model.md`
+- [ ] T219 [P] Create pure `ProjectileState` (`RefCounted`) and `ThreatFrameEvents` (`RefCounted`) in `src/core/simulation/projectile_state.gd` (+ `.uid`) and `src/core/simulation/threat_frame_events.gd` (+ `.uid`) enforcing `ProjectileState.damage_percent`, `ProjectileState.remaining_lifetime`, and `ProjectileState.is_active` per `data-model.md`
+- [ ] T220 Write failing GUT unit tests for `ThreatController` (sub-stepped motion, hostile abduction immunity flag, Scale reclassification, and Pause freeze) in `tests/unit/simulation/test_threat_simulation.gd` (+ `.uid`)
+- [ ] T221 Implement `ThreatController` (`RefCounted`) in `src/core/simulation/threat_controller.gd` (+ `.uid`) with `MAX_FRAME_DELTA` bounded sub-stepping (`1/120 s`) and `clear_all()`, `reclassify_for_scale()`, and `step()` per `contracts/zone-threat-interface.md` (depends on T218, T219, T220)
 
 **Checkpoint**: Foundation ready — `ThreatController`, `ZoneConfig`, and `ZoneDefinition` pass unit tests; user stories can now proceed.
 
@@ -50,17 +50,17 @@
 
 ### Tests for User Story 1 (Write FIRST — Red) ⚠️
 
-- [ ] T010 [P] [US1] Add failing GUT unit tests for Zone 1 organic/inorganic tables (Ant, Beetle, Worm, Screw, Pebble, Rusty Nut, Crushed Can), Pure Streak reset on scrap capture, and real-time Scale 2 evaluation in `tests/unit/simulation/test_zone_progression_gating.gd` (+ `.uid`)
-- [ ] T011 [P] [US1] Add failing GUT unit tests for Cat `PATROL` → `TELEGRAPH` → `LEAPING` → `COOLDOWN`, hostile abduction immunity at Scale 1, and mid-incursion Scale 2 reclassification interrupting mid-telegraph/mid-leap Cats harmlessly in `tests/unit/simulation/test_threat_simulation.gd`
+- [ ] T222 [P] [US1] Add failing GUT unit tests for Zone 1 organic/inorganic tables (Ant, Beetle, Worm, Screw, Pebble, Rusty Nut, Crushed Can), Pure Streak reset on scrap capture, and real-time Scale 2 evaluation in `tests/unit/simulation/test_zone_progression_gating.gd` (+ `.uid`)
+- [ ] T223 [P] [US1] Add failing GUT unit tests for Cat `PATROL` → `TELEGRAPH` → `LEAPING` → `COOLDOWN`, hostile abduction immunity at Scale 1, and mid-incursion Scale 2 reclassification interrupting mid-telegraph/mid-leap Cats harmlessly in `tests/unit/simulation/test_threat_simulation.gd`
 
 ### Implementation for User Story 1
 
-- [ ] T012 [P] [US1] Create Zone 1 species `.tres` assets (`beetle_garden.tres`, `worm_garden.tres`, `cat_garden.tres` + `.uid` files) in `src/data/entities/`
-- [ ] T013 [P] [US1] Add `scrap_pebble.tres` entry to `src/data/inorganic_catalogs/zone_1_micro_garden.tres` alongside existing 007a items (`rusty_nut`, `crushed_can`, `screw_bolt`)
-- [ ] T014 [US1] Create `src/data/zones/zone_1_micro_garden.tres` (+ `.uid`) referencing Zone 1 organic prey, `zone_1_micro_garden.tres` scrap catalog, and `cat_garden.tres` (`ZoneDefinition.required_scale = 1`, `ZoneDefinition.framing_scale = 1.0`) (depends on T004, T012, T013)
-- [ ] T015 [US1] Enforce hostile abduction immunity (`not entity.is_hostile`) in `src/core/simulation/abduction_loop_controller.gd` and implement Cat parabolic leap + Scale 2 harmless interruption/reclassification in `src/core/simulation/threat_controller.gd` (depends on T009, T010, T011)
-- [ ] T016 [US1] Wire `ThreatController` into `IncursionSession` (`on_scale_level_changed` reclassification hook) in `src/core/simulation/incursion_session.gd` and emit typed threat signals in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
-- [ ] T017 [US1] Render Zone 1 `1x` 2.5D parallax, Worm terrain emergence, and Cat crouch/hiss telegraph + leap visuals/audio in `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (depends on T014, T016)
+- [ ] T224 [P] [US1] Create Zone 1 species `.tres` assets (`beetle_garden.tres`, `worm_garden.tres`, `cat_garden.tres` + `.uid` files) in `src/data/entities/`
+- [ ] T225 [P] [US1] Add `scrap_pebble.tres` entry to `src/data/inorganic_catalogs/zone_1_micro_garden.tres` alongside existing 007a items (`rusty_nut`, `crushed_can`, `screw_bolt`)
+- [ ] T226 [US1] Create `src/data/zones/zone_1_micro_garden.tres` (+ `.uid`) referencing Zone 1 organic prey, `zone_1_micro_garden.tres` scrap catalog, and `cat_garden.tres` (`ZoneDefinition.required_scale = 1`, `ZoneDefinition.framing_scale = 1.0`) (depends on T216, T224, T225)
+- [ ] T227 [US1] Enforce hostile abduction immunity (`not entity.is_hostile`) in `src/core/simulation/abduction_loop_controller.gd` and implement Cat parabolic leap + Scale 2 harmless interruption/reclassification in `src/core/simulation/threat_controller.gd` (depends on T221, T222, T223)
+- [ ] T228 [US1] Wire `ThreatController` into `IncursionSession` (`on_scale_level_changed` reclassification hook) in `src/core/simulation/incursion_session.gd` and emit typed threat signals in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
+- [ ] T229 [US1] Render Zone 1 `1x` 2.5D parallax, Worm terrain emergence, and Cat crouch/hiss telegraph + leap visuals/audio in `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (depends on T226, T228)
 
 **Checkpoint**: User Story 1 is independently playable and testable in headless GUT and in-game Zone 1.
 
@@ -74,17 +74,17 @@
 
 ### Tests for User Story 2 (Write FIRST — Red) ⚠️
 
-- [ ] T018 [P] [US2] Add failing GUT unit tests for Zone 2 organic/inorganic tables (Chicken, Sheep, Cow, passive Cat, Shovel, Metal Bucket, Bicycle overload bounce) and `BigNumber` formatting (`K`, `M`, `B`, `T`) in `tests/unit/simulation/test_zone_progression_gating.gd`
-- [ ] T019 [P] [US2] Add failing GUT unit tests for Farmer `PATROL` → `AIM_TELEGRAPH` → `FIRING` → `RELOAD_COOLDOWN`, upward pellet burst trajectories, hostile immunity below Scale 3, and Scale 3+ passive reclassification in `tests/unit/simulation/test_threat_simulation.gd`
+- [ ] T230 [P] [US2] Add failing GUT unit tests for Zone 2 organic/inorganic tables (Chicken, Sheep, Cow, passive Cat, Shovel, Metal Bucket, Bicycle overload bounce) and `BigNumber` formatting (`K`, `M`, `B`, `T`) in `tests/unit/simulation/test_zone_progression_gating.gd`
+- [ ] T231 [P] [US2] Add failing GUT unit tests for Farmer `PATROL` → `AIM_TELEGRAPH` → `FIRING` → `RELOAD_COOLDOWN`, upward pellet burst trajectories, hostile immunity below Scale 3, and Scale 3+ passive reclassification in `tests/unit/simulation/test_threat_simulation.gd`
 
 ### Implementation for User Story 2
 
-- [ ] T020 [P] [US2] Create Zone 2 species `.tres` assets (`chicken_farm.tres`, `sheep_farm.tres`, `cat_passive.tres`, `farmer_shotgun.tres` + `.uid` files) and verify `cow_large.tres` `lift_vocal_id` in `src/data/entities/`
-- [ ] T021 [US2] Create `src/data/zones/zone_2_farm.tres` (+ `.uid`) referencing Zone 2 organic prey, passive Cat, `src/data/inorganic_catalogs/zone_2_farm.tres` (Shovel, Metal Bucket, Bicycle), and `farmer_shotgun.tres` (`ZoneDefinition.required_scale = 2`) (depends on T004, T020)
-- [ ] T022 [US2] Implement Farmer aim/telegraph, upward multi-pellet burst spawning, and bounded projectile lifetime/cleanup in `src/core/simulation/threat_controller.gd` (depends on T018, T019)
-- [ ] T023 [US2] Add Zone 2 selection/unlock helpers (`GameState.is_zone_unlocked()`, `GameState.get_highest_unlocked_zone()`, `GameState.select_zone()` updating `GameState.active_zone` per `data-model.md`) in `src/core/simulation/game_state.gd` and expose `select_incursion_zone()` / `zone_selection_changed` in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
-- [ ] T024 [US2] Add Mothership zone selector UI widget in `src/ui/mothership/mothership.gd` and `src/ui/mothership/Mothership.tscn` locking Zone 2 below Scale 2 and pre-selecting highest unlocked zone at Scale 2+ (depends on T023)
-- [ ] T025 [US2] Add Zone 2 rural 2.5D parallax profile, Scale 2 framing, Cow lift moo SFX, Bicycle overload sparks/bounce, and Farmer aim/cocking/burst visuals & audio in the shared 2.5D incursion scene `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (reused for Zones 1 and 2) (depends on T021, T022, T023)
+- [ ] T232 [P] [US2] Create Zone 2 species `.tres` assets (`chicken_farm.tres`, `sheep_farm.tres`, `cat_passive.tres`, `farmer_shotgun.tres` + `.uid` files) and verify `cow_large.tres` `lift_vocal_id` in `src/data/entities/`
+- [ ] T233 [US2] Create `src/data/zones/zone_2_farm.tres` (+ `.uid`) referencing Zone 2 organic prey, passive Cat, `src/data/inorganic_catalogs/zone_2_farm.tres` (Shovel, Metal Bucket, Bicycle), and `farmer_shotgun.tres` (`ZoneDefinition.required_scale = 2`) (depends on T216, T232)
+- [ ] T234 [US2] Implement Farmer aim/telegraph, upward multi-pellet burst spawning, and bounded projectile lifetime/cleanup in `src/core/simulation/threat_controller.gd` (depends on T230, T231)
+- [ ] T235 [US2] Add Zone 2 selection/unlock helpers (`GameState.is_zone_unlocked()`, `GameState.get_highest_unlocked_zone()`, `GameState.select_zone()` updating `GameState.active_zone` per `data-model.md`) in `src/core/simulation/game_state.gd` and expose `select_incursion_zone()` / `zone_selection_changed` in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
+- [ ] T236 [US2] Add Mothership zone selector UI widget in `src/ui/mothership/mothership.gd` and `src/ui/mothership/Mothership.tscn` locking Zone 2 below Scale 2 and pre-selecting highest unlocked zone at Scale 2+ (depends on T235)
+- [ ] T237 [US2] Add Zone 2 rural 2.5D parallax profile, Scale 2 framing, Cow lift moo SFX, Bicycle overload sparks/bounce, and Farmer aim/cocking/burst visuals & audio in the shared 2.5D incursion scene `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (reused for Zones 1 and 2) (depends on T233, T234, T235)
 
 **Checkpoint**: User Stories 1 and 2 both work independently; players can progress from Zone 1 (Scale 1) into Zone 2 (Scale 2).
 
@@ -98,13 +98,13 @@
 
 ### Tests for User Story 3 (Write FIRST — Red) ⚠️
 
-- [ ] T026 [P] [US3] Write failing GUT unit tests for `apply_threat_hit()`, `25%` unconsolidated `BigNumber` discount, `1.0x` Pure Streak reset, banked scrap & `irreversible_scrap_floor` preservation, multi-pellet burst clamping at `0`, single-trigger `ABORTO_EMERGENCIA`, and `settings.cfg` preservation in `tests/unit/simulation/test_threat_hit_penalties.gd` (+ `.uid`)
+- [ ] T238 [P] [US3] Write failing GUT unit tests for `apply_threat_hit()`, `25%` unconsolidated `BigNumber` discount, `1.0x` Pure Streak reset, banked scrap & `irreversible_scrap_floor` preservation, multi-pellet burst clamping at `0`, single-trigger `ABORTO_EMERGENCIA`, and `settings.cfg` preservation in `tests/unit/simulation/test_threat_hit_penalties.gd` (+ `.uid`)
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Add configurable `IncursionAbductionParams.hit_loot_discount_fraction` (`0.25`, `[0.0, 1.0]`), `IncursionAbductionParams.cat_leap_damage_percent` (`25.0`), and `IncursionAbductionParams.farmer_pellet_damage_percent` (`15.0`) per `data-model.md` in `src/core/simulation/incursion_abduction_params.gd`
-- [ ] T028 [US3] Implement `IncursionSession.apply_threat_hit()` (clamping `ufo_integrity_percent` to `[0.0, 100.0]`, resetting `manual_streak = 0`, discounting `pending_biomass` & `pending_scrap` by `IncursionAbductionParams.hit_loot_discount_fraction` in `BigNumber` per `data-model.md`, and guarding single-trigger `ABORTO_EMERGENCIA`) in `src/core/simulation/incursion_session.gd` (depends on T026, T027)
-- [ ] T029 [US3] Wire UFO–Cat and UFO–pellet collision resolution to `apply_threat_hit()`, emit `ufo_threat_hit` in `src/services/game_session.gd`, and update Hull Integrity / hit feedback in `src/ui/incursion/incursion_hud.gd` and `src/ui/incursion/IncursionHud.tscn` (depends on T028)
+- [ ] T239 [US3] Add configurable `IncursionAbductionParams.hit_loot_discount_fraction` (`0.25`, `[0.0, 1.0]`), `IncursionAbductionParams.cat_leap_damage_percent` (`25.0`), and `IncursionAbductionParams.farmer_pellet_damage_percent` (`15.0`) per `data-model.md` in `src/core/simulation/incursion_abduction_params.gd`
+- [ ] T240 [US3] Implement `IncursionSession.apply_threat_hit()` (clamping `ufo_integrity_percent` to `[0.0, 100.0]`, resetting `manual_streak = 0`, discounting `pending_biomass` & `pending_scrap` by `IncursionAbductionParams.hit_loot_discount_fraction` in `BigNumber` per `data-model.md`, and guarding single-trigger `ABORTO_EMERGENCIA`) in `src/core/simulation/incursion_session.gd` (depends on T238, T239)
+- [ ] T241 [US3] Wire UFO–Cat and UFO–pellet collision resolution to `apply_threat_hit()`, emit `ufo_threat_hit` in `src/services/game_session.gd`, and update Hull Integrity / hit feedback in `src/ui/incursion/incursion_hud.gd` and `src/ui/incursion/IncursionHud.tscn` (depends on T240)
 
 **Checkpoint**: All threat impacts, loot penalties, and Emergency Aborts enforce mathematical and persistence invariants.
 
@@ -118,13 +118,13 @@
 
 ### Tests for User Story 4 (Write FIRST — Red) ⚠️
 
-- [ ] T030 [P] [US4] Add failing GUT unit tests for premature Zone 2 deployment rejection (`scale_level < 2`) in `tests/unit/simulation/test_zone_progression_gating.gd`
-- [ ] T031 [P] [US4] Add failing GUT unit tests for 30 FPS vs. 144 FPS Cat leap & Farmer pellet trajectory equivalence, Pause mid-jump/mid-burst freeze with zero drift on resume, and full threat/projectile cleanup on `finish()` in `tests/unit/simulation/test_threat_simulation.gd`
+- [ ] T242 [P] [US4] Add failing GUT unit tests for premature Zone 2 deployment rejection (`scale_level < 2`) in `tests/unit/simulation/test_zone_progression_gating.gd`
+- [ ] T243 [P] [US4] Add failing GUT unit tests for 30 FPS vs. 144 FPS Cat leap & Farmer pellet trajectory equivalence, Pause mid-jump/mid-burst freeze with zero drift on resume, and full threat/projectile cleanup on `finish()` in `tests/unit/simulation/test_threat_simulation.gd`
 
 ### Implementation for User Story 4
 
-- [ ] T032 [US4] Enforce `GameState.is_zone_unlocked()` gating in `GameSession.start_incursion()` (`src/services/game_session.gd`) and `ThreatController.clear_all()` cleanup on `IncursionSession.finish()` (`src/core/simulation/incursion_session.gd`) (depends on T030, T031)
-- [ ] T033 [US4] Ensure `IncursionZone1` (`src/ui/incursion/incursion_zone_1.gd`) freezes/resumes all threat animations, timers, projectile visuals, and warning/combat audio on `incursion_pause_changed` and clears all spawned threat/projectile nodes on `incursion_ended` (depends on T032)
+- [ ] T244 [US4] Enforce `GameState.is_zone_unlocked()` gating in `GameSession.start_incursion()` (`src/services/game_session.gd`) and `ThreatController.clear_all()` cleanup on `IncursionSession.finish()` (`src/core/simulation/incursion_session.gd`) (depends on T242, T243)
+- [ ] T245 [US4] Ensure `IncursionZone1` (`src/ui/incursion/incursion_zone_1.gd`) freezes/resumes all threat animations, timers, projectile visuals, and warning/combat audio on `incursion_pause_changed` and clears all spawned threat/projectile nodes on `incursion_ended` (depends on T244)
 
 **Checkpoint**: All 4 user stories are complete, gated, deterministic, and independently verified.
 
@@ -134,9 +134,9 @@
 
 **Purpose**: Final static analysis, formatting, full headless GUT suite verification, and quickstart validation.
 
-- [ ] T034 [P] Verify every new `.gd`, `.tscn`, and `.tres` file has a paired `.uid` file tracked in git on branch `007b-zone1-zone2-entity-tables`
-- [ ] T035 Run `gdlint src/ tests/` and `gdformat --check src/ tests/` and resolve any warnings or formatting diffs
-- [ ] T036 Run full headless GUT suite (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) and validate all scenarios in `specs/007b-zone1-zone2-entity-tables/quickstart.md`
+- [ ] T246 [P] Verify every new `.gd`, `.tscn`, and `.tres` file has a paired `.uid` file tracked in git on branch `007b-zone1-zone2-entity-tables`
+- [ ] T247 Run `gdlint src/ tests/` and `gdformat --check src/ tests/` and resolve any warnings or formatting diffs
+- [ ] T248 Run full headless GUT suite (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) and validate all scenarios in `specs/007b-zone1-zone2-entity-tables/quickstart.md`
 
 ---
 
@@ -152,10 +152,10 @@
 - **Polish (Phase 7)**: Depends on Phases 3–6.
 
 ### Parallel Opportunities
-- **Phase 2**: `T003`, `T004`, `T005`, `T006`, `T007` target separate files and can run in parallel before `T008`–`T009`.
-- **US1**: `T010` + `T011` (tests) and `T012` + `T013` (`.tres` assets) run in parallel.
-- **US2**: `T018` + `T019` (tests) run in parallel; `T020` can run in parallel with `T023`.
-- **US4**: `T030` + `T031` (tests) run in parallel.
+- **Phase 2**: `T215`, `T216`, `T217`, `T218`, `T219` target separate files and can run in parallel before `T220`–`T221`.
+- **US1**: `T222` + `T223` (tests) and `T224` + `T225` (`.tres` assets) run in parallel.
+- **US2**: `T230` + `T231` (tests) run in parallel; `T232` can run in parallel with `T235`.
+- **US4**: `T242` + `T243` (tests) run in parallel.
 
 ---
 
@@ -163,12 +163,12 @@
 
 ```bash
 # Write US1 GUT tests first (parallel):
-Task: "T010 [P] [US1] Zone 1 entity/scrap catalog tests in tests/unit/simulation/test_zone_progression_gating.gd"
-Task: "T011 [P] [US1] Cat state machine & Scale 2 reclassification tests in tests/unit/simulation/test_threat_simulation.gd"
+Task: "T222 [P] [US1] Zone 1 entity/scrap catalog tests in tests/unit/simulation/test_zone_progression_gating.gd"
+Task: "T223 [P] [US1] Cat state machine & Scale 2 reclassification tests in tests/unit/simulation/test_threat_simulation.gd"
 
 # Create Zone 1 .tres definitions (parallel):
-Task: "T012 [P] [US1] Create beetle_garden.tres, worm_garden.tres, cat_garden.tres in src/data/entities/"
-Task: "T013 [P] [US1] Add scrap_pebble.tres to src/data/inorganic_catalogs/zone_1_micro_garden.tres"
+Task: "T224 [P] [US1] Create beetle_garden.tres, worm_garden.tres, cat_garden.tres in src/data/entities/"
+Task: "T225 [P] [US1] Add scrap_pebble.tres to src/data/inorganic_catalogs/zone_1_micro_garden.tres"
 ```
 
 ---
