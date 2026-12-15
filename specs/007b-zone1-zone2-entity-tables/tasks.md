@@ -51,7 +51,7 @@
 ### Tests for User Story 1 (Write FIRST — Red) ⚠️
 
 - [x] T222 [P] [US1] Add failing GUT unit tests for Zone 1 organic/inorganic tables (Ant, Beetle, Worm, Screw, Pebble, Rusty Nut, Crushed Can), Pure Streak reset on scrap capture, and real-time Scale 2 evaluation in `tests/unit/simulation/test_zone_progression_gating.gd` (+ `.uid`)
-- [ ] T223 [P] [US1] Add failing GUT unit tests for Cat `PATROL` → `TELEGRAPH` → `LEAPING` → `COOLDOWN`, hostile abduction immunity at Scale 1, and mid-incursion Scale 2 reclassification interrupting mid-telegraph/mid-leap Cats harmlessly in `tests/unit/simulation/test_threat_simulation.gd`
+- [x] T223 [P] [US1] Add failing GUT unit tests for Cat `PATROL` → `TELEGRAPH` → `LEAPING` → `COOLDOWN`, hostile abduction immunity at Scale 1, and mid-incursion Scale 2 reclassification interrupting mid-telegraph/mid-leap Cats harmlessly in `tests/unit/simulation/test_threat_simulation.gd`
 
 ### Implementation for User Story 1
 

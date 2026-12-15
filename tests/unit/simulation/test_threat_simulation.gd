@@ -101,3 +101,83 @@ func test_clear_all_removes_threats_and_projectiles() -> void:
 	ctrl.clear_all()
 	assert_eq(ctrl.threats.size(), 0)
 	assert_eq(ctrl.projectiles.size(), 0)
+
+
+func test_cat_patrol_telegraph_leap_cooldown_cycle() -> void:
+	var ctrl: ThreatController = ThreatController.new()
+	var cat: ThreatState = _make_cat_threat(&"cat_cycle", 200.0)
+	ctrl.add_threat(cat)
+
+	var saw_telegraph: bool = false
+	var saw_attacking: bool = false
+	var saw_cooldown: bool = false
+	var ufo_pos: Vector2 = Vector2(200.0, 320.0)
+
+	for _i: int in range(180):
+		var events: ThreatFrameEvents = ctrl.step(1.0 / 60.0, ufo_pos, 20.0, 1, false)
+		if cat.phase == ThreatState.Phase.TELEGRAPH or not events.telegraph_started.is_empty():
+			saw_telegraph = true
+		if cat.phase == ThreatState.Phase.ATTACKING:
+			saw_attacking = true
+		if saw_attacking and cat.phase == ThreatState.Phase.COOLDOWN:
+			saw_cooldown = true
+			break
+
+	assert_true(saw_telegraph, "Cat must enter TELEGRAPH before leaping")
+	assert_true(saw_attacking, "Cat must enter ATTACKING parabolic leap")
+	assert_true(saw_cooldown, "Cat must enter COOLDOWN after landing")
+
+
+func test_hostile_cat_is_immune_to_abduction_at_scale_1() -> void:
+	var ctrl: AbductionLoopController = AbductionLoopController.new()
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.phase = TractorBeamState.BeamPhase.ACTIVE
+	beam.phase_progress = 1.0
+	beam.hatch_world_origin = Vector2(200.0, 100.0)
+	beam.ground_contact_point = Vector2(200.0, 500.0)
+	beam.beam_axis_ground_intersect = Vector2(200.0, 500.0)
+
+	var cat_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cat_cfg.species_id = &"cat_garden"
+	cat_cfg.is_organic = true
+	cat_cfg.is_hostile_threat = true
+	cat_cfg.threat_kind = EntitySpeciesConfig.ThreatKind.LEAPER
+	cat_cfg.reclassify_at_scale = 2
+	cat_cfg.weight_ratio = 0.5
+
+	var cat_entity: TerrainEntityState = TerrainEntityState.new()
+	cat_entity.reset(&"cat_hostile_1", cat_cfg, Vector2(200.0, 500.0), 500.0)
+	ctrl.register_entity(cat_entity)
+
+	for _i: int in range(30):
+		ctrl.step(1.0 / 60.0, beam.hatch_world_origin, beam, false)
+
+	assert_eq(
+		cat_entity.cycle_state,
+		TerrainEntityState.CycleState.GROUND_PATROL,
+		"Hostile Cat must be immune to tractor beam abduction at Scale 1"
+	)
+	assert_almost_eq(cat_entity.position.y, 500.0, 0.01)
+
+
+func test_mid_incursion_scale2_interrupts_mid_leap_cat_harmlessly() -> void:
+	var ctrl: ThreatController = ThreatController.new()
+	var cat: ThreatState = _make_cat_threat(&"cat_midleap", 200.0)
+	cat.phase = ThreatState.Phase.ATTACKING
+	cat.position = Vector2(200.0, 360.0)
+	cat.velocity = Vector2(0.0, -180.0)
+	ctrl.add_threat(cat)
+
+	var events: ThreatFrameEvents = ctrl.step(1.0 / 60.0, Vector2(200.0, 355.0), 30.0, 2, false)
+	assert_false(cat.is_hostile)
+	assert_eq(cat.phase, ThreatState.Phase.PASSIVE_PREY)
+	assert_eq(events.reclassified_passive.size(), 1)
+	assert_true(events.ufo_hits.is_empty(), "Reclassified mid-leap Cat must deal zero damage")
+
+	for _i: int in range(120):
+		var fall_events: ThreatFrameEvents = ctrl.step(
+			1.0 / 60.0, Vector2(200.0, 355.0), 30.0, 2, false
+		)
+		assert_true(fall_events.ufo_hits.is_empty())
+
+	assert_almost_eq(cat.position.y, cat.ground_y, 0.01)
