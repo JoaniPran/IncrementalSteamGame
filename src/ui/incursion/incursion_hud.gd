@@ -175,6 +175,9 @@ func _connect_session_signals() -> void:
 			_on_incursion_retreat_started
 		)
 		assert(err_retreat == OK)
+	if not GameSession.ufo_threat_hit.is_connected(_on_ufo_threat_hit):
+		var err_hit: Error = GameSession.ufo_threat_hit.connect(_on_ufo_threat_hit)
+		assert(err_hit == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -196,13 +199,32 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_fuel_critical_changed.disconnect(_on_incursion_fuel_critical_changed)
 	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
 		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
+	if GameSession.ufo_threat_hit.is_connected(_on_ufo_threat_hit):
+		GameSession.ufo_threat_hit.disconnect(_on_ufo_threat_hit)
 
 
 func _on_incursion_started(session: IncursionSession) -> void:
 	_is_paused = false
+	_integrity_label.modulate = Color.WHITE
 	sync_from_session(session)
 	_update_biomass(GameSession.get_incursion_biomass_display(), false)
 	_update_scrap(_resolve_scrap_display(session), false)
+
+
+func _on_ufo_threat_hit(
+	_damage_percent: float,
+	new_integrity_percent: float,
+	_lost_biomass: BigNumber,
+	_lost_scrap: BigNumber
+) -> void:
+	var clamped_pct: float = clampf(new_integrity_percent, 0.0, 100.0)
+	_integrity_label.text = "Integridad: %d%%" % int(roundf(clamped_pct))
+	_integrity_label.modulate = BioUiPalette.DANGER_RED
+	var target_color: Color = (
+		BioUiPalette.DANGER_RED if clamped_pct <= 25.0 else Color.WHITE
+	)
+	var tween: Tween = create_tween()
+	tween.tween_property(_integrity_label, "modulate", target_color, 0.25)
 	_update_streak(GameSession.get_incursion_manual_streak())
 
 

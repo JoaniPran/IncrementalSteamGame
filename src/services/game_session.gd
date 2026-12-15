@@ -51,6 +51,12 @@ signal threat_telegraph_started(threat_id: StringName, threat_kind: int, positio
 signal threat_attack_launched(threat_id: StringName, threat_kind: int, position: Vector2)
 signal threat_reclassified_passive(threat_id: StringName, species_id: StringName)
 signal projectile_spawned(projectile_id: StringName, position: Vector2, velocity: Vector2)
+signal ufo_threat_hit(
+	damage_percent: float,
+	new_integrity_percent: float,
+	lost_biomass: BigNumber,
+	lost_scrap: BigNumber
+)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -550,6 +556,30 @@ func _emit_threat_frame_events() -> void:
 		var p_vel_var: Variant = entry.get("velocity", Vector2.ZERO)
 		var p_vel: Vector2 = p_vel_var if p_vel_var is Vector2 else Vector2.ZERO
 		projectile_spawned.emit(p_id, p_pos, p_vel)
+	for entry: Dictionary in t_events.ufo_hits:
+		if _active_incursion == null:
+			break
+		var dmg: float = _variant_to_float(entry.get("damage_percent", 0.0), 0.0)
+		var hit_result: Dictionary = _active_incursion.apply_threat_hit(dmg)
+		if hit_result.get("applied", false):
+			var new_integrity: float = _variant_to_float(
+				hit_result.get("new_integrity_percent", _active_incursion.ufo_integrity_percent),
+				_active_incursion.ufo_integrity_percent
+			)
+			var lost_bio_var: Variant = hit_result.get("lost_biomass", null)
+			var lost_bio: BigNumber = (
+				lost_bio_var if lost_bio_var is BigNumber else BigNumber.zero()
+			)
+			var lost_scrap_var: Variant = hit_result.get("lost_scrap", null)
+			var lost_scrap: BigNumber = (
+				lost_scrap_var if lost_scrap_var is BigNumber else BigNumber.zero()
+			)
+			ufo_threat_hit.emit(dmg, new_integrity, lost_bio, lost_scrap)
+			incursion_streak_changed.emit(0)
+			incursion_biomass_changed.emit(_active_incursion.pending_biomass.format_display())
+			if hit_result.get("triggered_abort", false):
+				abort_incursion_emergency()
+				break
 
 
 static func _variant_to_float(val: Variant, fallback: float) -> float:

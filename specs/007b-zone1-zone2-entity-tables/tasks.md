@@ -104,7 +104,7 @@
 
 - [x] T239 [US3] Add configurable `IncursionAbductionParams.hit_loot_discount_fraction` (`0.25`, `[0.0, 1.0]`), `IncursionAbductionParams.cat_leap_damage_percent` (`25.0`), and `IncursionAbductionParams.farmer_pellet_damage_percent` (`15.0`) per `data-model.md` in `src/core/simulation/incursion_abduction_params.gd`
 - [x] T240 [US3] Implement `IncursionSession.apply_threat_hit()` (clamping `ufo_integrity_percent` to `[0.0, 100.0]`, resetting `manual_streak = 0`, discounting `pending_biomass` & `pending_scrap` by `IncursionAbductionParams.hit_loot_discount_fraction` in `BigNumber` per `data-model.md`, and guarding single-trigger `ABORTO_EMERGENCIA`) in `src/core/simulation/incursion_session.gd` (depends on T238, T239)
-- [ ] T241 [US3] Wire UFO–Cat and UFO–pellet collision resolution to `apply_threat_hit()`, emit `ufo_threat_hit` in `src/services/game_session.gd`, and update Hull Integrity / hit feedback in `src/ui/incursion/incursion_hud.gd` and `src/ui/incursion/IncursionHud.tscn` (depends on T240)
+- [x] T241 [US3] Wire UFO–Cat and UFO–pellet collision resolution to `apply_threat_hit()`, emit `ufo_threat_hit` in `src/services/game_session.gd`, and update Hull Integrity / hit feedback in `src/ui/incursion/incursion_hud.gd` and `src/ui/incursion/IncursionHud.tscn` (depends on T240)
 
 **Checkpoint**: All threat impacts, loot penalties, and Emergency Aborts enforce mathematical and persistence invariants.
 
