@@ -860,6 +860,12 @@ func execute_debug_action(action: DebugHarnessController.Action) -> DebugActionR
 		_game_state = result.next_state
 		state_changed.emit(_game_state)
 
+		if action == DebugHarnessController.Action.ADVANCE_SCALE and _active_incursion != null:
+			_active_incursion.current_scale_level = _game_state.scale_level
+			@warning_ignore("return_value_discarded")
+			_active_incursion.on_scale_level_changed(_active_incursion.current_scale_level)
+			_emit_threat_frame_events()
+
 	if (
 		action == DebugHarnessController.Action.REFILL_ANTIMATTER
 		and _active_incursion != null
@@ -986,6 +992,9 @@ func _step_scale_progression(delta: float) -> void:
 				)
 				_persist_cycle_update(_game_state)
 			scale_evolution_started.emit(prev_scale, target_scale)
+			@warning_ignore("return_value_discarded")
+			_active_incursion.on_scale_level_changed(target_scale)
+			_emit_threat_frame_events()
 
 	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
 	if st != null and st.is_active:

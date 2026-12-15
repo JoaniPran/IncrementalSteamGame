@@ -310,6 +310,8 @@ func _register_passive_threat_as_prey(threat: ThreatState) -> void:
 		max_x,
 		threat.patrol_direction
 	)
+	if entity.position.y < entity.ground_y:
+		entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
 	abduction_controller.register_entity(entity)
 
 

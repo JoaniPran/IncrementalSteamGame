@@ -440,6 +440,11 @@ func _connect_session_signals() -> void:
 	if not GameSession.threat_attack_launched.is_connected(_on_threat_attack_launched):
 		var err_ta: Error = GameSession.threat_attack_launched.connect(_on_threat_attack_launched)
 		assert(err_ta == OK)
+	if not GameSession.threat_reclassified_passive.is_connected(_on_threat_reclassified_passive):
+		var err_tr: Error = GameSession.threat_reclassified_passive.connect(
+			_on_threat_reclassified_passive
+		)
+		assert(err_tr == OK)
 	if not GameSession.incursion_ended.is_connected(_on_incursion_ended):
 		var err_ie: Error = GameSession.incursion_ended.connect(_on_incursion_ended)
 		assert(err_ie == OK)
@@ -470,6 +475,8 @@ func _disconnect_session_signals() -> void:
 		GameSession.threat_telegraph_started.disconnect(_on_threat_telegraph_started)
 	if GameSession.threat_attack_launched.is_connected(_on_threat_attack_launched):
 		GameSession.threat_attack_launched.disconnect(_on_threat_attack_launched)
+	if GameSession.threat_reclassified_passive.is_connected(_on_threat_reclassified_passive):
+		GameSession.threat_reclassified_passive.disconnect(_on_threat_reclassified_passive)
 	if GameSession.incursion_ended.is_connected(_on_incursion_ended):
 		GameSession.incursion_ended.disconnect(_on_incursion_ended)
 
@@ -790,12 +797,17 @@ func _sync_threats(incursion: IncursionSession) -> void:
 			_:
 				node.scale = Vector2.ONE
 				node.modulate = Color.WHITE
+	var stale_ids: Array[Variant] = []
 	for existing_id: Variant in _threat_nodes.keys():
 		if not active_ids.has(existing_id):
-			var stale: Variant = _threat_nodes[existing_id]
-			if stale is Node2D:
-				var stale_node: Node2D = stale
-				stale_node.visible = false
+			stale_ids.append(existing_id)
+	for stale_id: Variant in stale_ids:
+		var stale: Variant = _threat_nodes[stale_id]
+		if stale is Node and is_instance_valid(stale):
+			var stale_node: Node = stale
+			stale_node.queue_free()
+		@warning_ignore("return_value_discarded")
+		_threat_nodes.erase(stale_id)
 	_sync_projectiles(incursion)
 
 
@@ -842,68 +854,85 @@ func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
 		return existing_node
 	var container: Node2D = Node2D.new()
 	container.name = "Threat_%s" % String(threat.threat_id)
-	var body: Polygon2D = Polygon2D.new()
 	var size: Vector2 = (
 		threat.species_config.visual_size if threat.species_config != null else Vector2(44.0, 32.0)
 	)
-	var hw: float = size.x * 0.5
-	var hh: float = size.y * 0.5
-	body.polygon = PackedVector2Array(
-		[Vector2(-hw, 0.0), Vector2(-hw, -size.y), Vector2(hw, -size.y), Vector2(hw, 0.0)]
-	)
-	body.color = (
+	var body_color: Color = (
 		threat.species_config.display_color
 		if threat.species_config != null
 		else Color(0.88, 0.56, 0.26, 1.0)
 	)
-	container.add_child(body)
 	if threat.threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST:
-		var hat: Polygon2D = Polygon2D.new()
-		hat.polygon = PackedVector2Array(
-			[
-				Vector2(-hw * 1.2, -size.y),
-				Vector2(hw * 1.2, -size.y),
-				Vector2(hw * 0.7, -size.y - 12.0),
-				Vector2(-hw * 0.7, -size.y - 12.0),
-			]
-		)
-		hat.color = Color(0.68, 0.48, 0.22, 1.0)
-		container.add_child(hat)
-		var barrel: Polygon2D = Polygon2D.new()
-		barrel.polygon = PackedVector2Array(
-			[
-				Vector2(hw * 0.3, -hh),
-				Vector2(hw * 1.4, -size.y - 10.0),
-				Vector2(hw * 1.4 + 5.0, -size.y - 6.0),
-				Vector2(hw * 0.3 + 5.0, -hh + 4.0),
-			]
-		)
-		barrel.color = Color(0.22, 0.24, 0.28, 1.0)
-		container.add_child(barrel)
+		_build_farmer_visual(container, size, body_color)
 	else:
-		var ear_l: Polygon2D = Polygon2D.new()
-		ear_l.polygon = PackedVector2Array(
-			[
-				Vector2(-hw, -size.y),
-				Vector2(-hw + 8.0, -size.y - hh * 0.6),
-				Vector2(-hw + 14.0, -size.y),
-			]
-		)
-		ear_l.color = body.color
-		container.add_child(ear_l)
-		var ear_r: Polygon2D = Polygon2D.new()
-		ear_r.polygon = PackedVector2Array(
-			[
-				Vector2(hw - 14.0, -size.y),
-				Vector2(hw - 8.0, -size.y - hh * 0.6),
-				Vector2(hw, -size.y),
-			]
-		)
-		ear_r.color = body.color
-		container.add_child(ear_r)
+		_build_cat_visual(container, size, body_color)
 	_threat_layer.add_child(container)
 	_threat_nodes[threat.threat_id] = container
 	return container
+
+
+func _build_cat_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
+	var hw: float = size.x * 0.5
+	var hh: float = size.y * 0.5
+	var body: Polygon2D = Polygon2D.new()
+	body.polygon = PackedVector2Array(
+		[Vector2(-hw, 0.0), Vector2(-hw, -size.y), Vector2(hw, -size.y), Vector2(hw, 0.0)]
+	)
+	body.color = body_color
+	holder.add_child(body)
+	var ear_l: Polygon2D = Polygon2D.new()
+	ear_l.polygon = PackedVector2Array(
+		[
+			Vector2(-hw, -size.y),
+			Vector2(-hw + 8.0, -size.y - hh * 0.6),
+			Vector2(-hw + 14.0, -size.y),
+		]
+	)
+	ear_l.color = body_color
+	holder.add_child(ear_l)
+	var ear_r: Polygon2D = Polygon2D.new()
+	ear_r.polygon = PackedVector2Array(
+		[
+			Vector2(hw - 14.0, -size.y),
+			Vector2(hw - 8.0, -size.y - hh * 0.6),
+			Vector2(hw, -size.y),
+		]
+	)
+	ear_r.color = body_color
+	holder.add_child(ear_r)
+
+
+func _build_farmer_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
+	var hw: float = size.x * 0.5
+	var hh: float = size.y * 0.5
+	var body: Polygon2D = Polygon2D.new()
+	body.polygon = PackedVector2Array(
+		[Vector2(-hw, 0.0), Vector2(-hw, -size.y), Vector2(hw, -size.y), Vector2(hw, 0.0)]
+	)
+	body.color = body_color
+	holder.add_child(body)
+	var hat: Polygon2D = Polygon2D.new()
+	hat.polygon = PackedVector2Array(
+		[
+			Vector2(-hw * 1.2, -size.y),
+			Vector2(hw * 1.2, -size.y),
+			Vector2(hw * 0.7, -size.y - 12.0),
+			Vector2(-hw * 0.7, -size.y - 12.0),
+		]
+	)
+	hat.color = Color(0.68, 0.48, 0.22, 1.0)
+	holder.add_child(hat)
+	var barrel: Polygon2D = Polygon2D.new()
+	barrel.polygon = PackedVector2Array(
+		[
+			Vector2(hw * 0.3, -hh),
+			Vector2(hw * 1.4, -size.y - 10.0),
+			Vector2(hw * 1.4 + 5.0, -size.y - 6.0),
+			Vector2(hw * 0.3 + 5.0, -hh + 4.0),
+		]
+	)
+	barrel.color = Color(0.22, 0.24, 0.28, 1.0)
+	holder.add_child(barrel)
 
 
 func _on_threat_telegraph_started(
@@ -937,22 +966,35 @@ func _on_threat_attack_launched(
 		_farmer_shot_sfx.play()
 
 
+func _on_threat_reclassified_passive(_threat_id: StringName, _species_id: StringName) -> void:
+	_sync_ground_entities()
+	_sync_threats(GameSession.get_active_incursion())
+
+
 func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 	var existing: Variant = _entity_nodes.get(entity.entity_id)
 	if existing is Node2D:
 		return existing
 	var holder: Node2D = Node2D.new()
 	holder.name = String(entity.entity_id)
+	var sp_id: StringName = entity.config.species_id if entity.config != null else &""
+	var visual_size: Vector2 = (
+		entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
+	)
+	var disp_color: Color = (
+		entity.config.display_color if entity.config != null else Color(0.88, 0.56, 0.26, 1.0)
+	)
 	if String(entity.entity_id).begins_with("cow"):
 		_build_cow_rig(holder, entity.entity_id)
 	elif String(entity.entity_id).begins_with("ant"):
 		_build_ant_rig(holder, entity.entity_id)
+	elif sp_id == &"cat_garden" or sp_id == &"cat_passive":
+		_build_cat_visual(holder, visual_size, disp_color)
+	elif sp_id == &"farmer_shotgun":
+		_build_farmer_visual(holder, visual_size, disp_color)
 	else:
 		var sprite: Sprite2D = Sprite2D.new()
 		sprite.texture = _get_entity_texture(entity)
-		var visual_size: Vector2 = (
-			entity.config.visual_size if entity.config != null else Vector2(18.0, 12.0)
-		)
 		var tex_size: Vector2 = sprite.texture.get_size() if sprite.texture != null else visual_size
 		if String(entity.entity_id).begins_with("scrap") and tex_size.y > 0.0:
 			var uniform_scale: float = SCRAP_TARGET_HEIGHT_PX / tex_size.y

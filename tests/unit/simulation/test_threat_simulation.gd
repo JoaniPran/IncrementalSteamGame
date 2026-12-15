@@ -561,3 +561,57 @@ func test_zone2_farmer_hostile_at_scale2_and_abducible_at_scale3() -> void:
 		session.pending_biomass.gt(BigNumber.zero()),
 		"Reclassified Scale 3 Farmer must be abducible and award Biomass"
 	)
+
+
+func test_mid_leap_reclassified_cat_preserves_pos_and_abducts() -> void:
+	var cat_res: Resource = ResourceLoader.load("res://src/data/entities/cat_garden.tres")
+	var cat_def: EntitySpeciesDefinition = cat_res as EntitySpeciesDefinition
+	assert_not_null(cat_def)
+	var cat_cfg: EntitySpeciesConfig = cat_def.to_config()
+
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var gy: float = session.airspace_bounds.ground_y
+	session.current_scale_level = 1
+	session.flight_state.position = Vector2(420.0, gy - 180.0)
+	var cat: ThreatState = ThreatState.from_species_config(
+		&"threat_cat_garden_0", cat_cfg, Vector2(420.0, gy - 90.0), gy
+	)
+	cat.phase = ThreatState.Phase.ATTACKING
+	cat.velocity = Vector2(20.0, -120.0)
+	session.threat_controller.add_threat(cat)
+
+	# Trigger immediate Scale 2 reclassification while mid-leap
+	var reclassified: Array[ThreatState] = session.on_scale_level_changed(2)
+	assert_eq(reclassified.size(), 1)
+	assert_eq(session.threat_controller.threats.size(), 0)
+	assert_eq(session.abduction_controller.entities.size(), 1)
+
+	var prey: TerrainEntityState = session.abduction_controller.entities[0]
+	assert_eq(prey.entity_id, &"threat_cat_garden_0")
+	assert_eq(prey.config.species_id, &"cat_garden")
+	assert_false(prey.config.is_hostile_threat)
+	assert_true(prey.is_active)
+	assert_almost_eq(prey.position.x, 420.0, 0.01)
+	assert_almost_eq(prey.position.y, gy - 90.0, 0.01)
+	assert_almost_eq(prey.ground_y, gy, 0.01)
+	assert_eq(
+		prey.cycle_state,
+		TerrainEntityState.CycleState.FREE_FALL,
+		"Airborne reclassified Cat must enter FREE_FALL to land cleanly on terrain"
+	)
+
+	# Let Cat land on ground, then abduct and blend for Biomass
+	for _i: int in range(90):
+		session.step_frame(1.0 / 60.0, Vector2(prey.position.x, gy - 180.0), Vector2.ZERO, false)
+	assert_almost_eq(prey.position.y, gy, 0.5)
+	assert_eq(prey.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+	for _i: int in range(600):
+		session.step_frame(1.0 / 60.0, Vector2(prey.position.x, gy - 180.0), Vector2.ZERO, true)
+		if session.pending_biomass.gt(BigNumber.zero()):
+			break
+
+	assert_true(
+		session.pending_biomass.gt(BigNumber.zero()),
+		"Mid-leap reclassified Cat must land and complete abduction for Biomass"
+	)
