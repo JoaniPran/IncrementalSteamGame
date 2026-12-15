@@ -98,7 +98,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 ### Implementation for User Story 3
 
-- [ ] T198 [US3] Extend gate capture processing in `src/core/simulation/abduction_loop_controller.gd` and `src/core/simulation/incursion_session.gd` to credit `pending_scrap`, reset organic Pure Streak to `1.0x` without Antimatter regen, update damped mass-scaled shake state, and emit metallic impact + floating Scrap popup events
+- [x] T198 [US3] Extend gate capture processing in `src/core/simulation/abduction_loop_controller.gd` and `src/core/simulation/incursion_session.gd` to credit `pending_scrap`, reset organic Pure Streak to `1.0x` without Antimatter regen, update damped mass-scaled shake state, and emit metallic impact + floating Scrap popup events
 - [ ] T199 [US3] Wire formatted floating Scrap popup (`+15`, `+120`, `+2.5K`), hull vibration, damped screen shake, orange/yellow incandescent sparks (independent of Satirical Gore Mode), and pitch-varied metallic crusher SFX in `src/ui/incursion/incursion_zone_1.gd`
 
 **Checkpoint**: Complete inorganic collection loop (spawn → lift → gate credit → streak reset → feedback) is functional.

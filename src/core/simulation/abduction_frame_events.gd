@@ -9,6 +9,7 @@ var blender_bursts: Array[Dictionary] = []
 var magnetic_tension_started: Array[Dictionary] = []
 var magnetic_tension_stopped: Array[Dictionary] = []
 var metallic_landings: Array[Dictionary] = []
+var metallic_impacts: Array[Dictionary] = []
 var beam_overloaded: bool = false
 var streak_reset: bool = false
 
@@ -22,5 +23,6 @@ func clear() -> void:
 	magnetic_tension_started.clear()
 	magnetic_tension_stopped.clear()
 	metallic_landings.clear()
+	metallic_impacts.clear()
 	beam_overloaded = false
 	streak_reset = false

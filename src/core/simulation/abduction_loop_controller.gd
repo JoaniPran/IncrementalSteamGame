@@ -45,6 +45,16 @@ func has_active_abduction() -> bool:
 	return false
 
 
+var _shake_amplitude: float = 0.0
+const SHAKE_DECAY_RATE: float = 10.0
+const SHAKE_BASE_AMPLITUDE: float = 4.0
+const SHAKE_MAX_AMPLITUDE: float = 18.0
+
+
+func get_shake_amplitude() -> float:
+	return _shake_amplitude
+
+
 func stop_all_vocals() -> AbductionFrameEvents:
 	_pending_unpause_release = true
 	var events: AbductionFrameEvents = AbductionFrameEvents.new()
@@ -73,6 +83,7 @@ func step(
 	_pending_unpause_release = false
 	var safe_dt: float = minf(_sanitize_dt(dt), SimulationEngine.MAX_FRAME_DELTA)
 	polyphony.step_timers(safe_dt)
+	_shake_amplitude = maxf(0.0, _shake_amplitude * exp(-SHAKE_DECAY_RATE * safe_dt))
 
 	var substeps: int = 1 if safe_dt <= 0.0 else maxi(1, int(ceilf(safe_dt / MAX_SUBSTEP_DT)))
 	var sub_dt: float = safe_dt / float(substeps)
@@ -365,9 +376,23 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 	entity.is_overloaded = false
 	entity.active_voice_slot = -1
 
-	var reward: BigNumber = _compute_biomass_reward(entity.config)
+	var is_inorganic: bool = (
+		entity.config != null
+		and entity.config.kind == EntitySpeciesConfig.EntityKind.INORGANIC
+	)
 	var size_mult: float = _sanitize_non_negative(entity.config.size_multiplier)
-	manual_streak += 1
+	var reward: BigNumber = (
+		_compute_scrap_reward(entity.config)
+		if is_inorganic
+		else _compute_biomass_reward(entity.config)
+	)
+	if is_inorganic:
+		manual_streak = 0
+		events.streak_reset = true
+		var impact_amp: float = SHAKE_BASE_AMPLITUDE * clampf(size_mult, 0.5, 4.0)
+		_shake_amplitude = minf(SHAKE_MAX_AMPLITUDE, maxf(_shake_amplitude, impact_amp))
+	else:
+		manual_streak += 1
 
 	(
 		events
@@ -375,6 +400,7 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 		. append(
 			{
 				"entity_id": entity.entity_id,
+				"is_inorganic": is_inorganic,
 				"reward": reward,
 				"reward_display": reward.format_display(),
 				"world_pos": entity.position,
@@ -383,7 +409,19 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 			}
 		)
 	)
-	if polyphony.try_acquire_blender_layer():
+	if is_inorganic:
+		if polyphony.try_acquire_metallic_impact():
+			(
+				events
+				. metallic_impacts
+				. append(
+					{
+						"pitch_scale": _next_blender_pitch(),
+						"size_multiplier": size_mult,
+					}
+				)
+			)
+	elif polyphony.try_acquire_blender_layer():
 		(
 			events
 			. blender_bursts
@@ -394,6 +432,16 @@ func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -
 				}
 			)
 		)
+
+
+func _compute_scrap_reward(cfg: EntitySpeciesConfig) -> BigNumber:
+	if cfg == null or cfg.scrap_base == null:
+		return BigNumber.zero()
+	var bonus: float = _sanitize_non_negative(params.active_inorganic_bonuses)
+	var total: BigNumber = cfg.scrap_base.mul_scalar(bonus)
+	if total == null:
+		return BigNumber.zero()
+	return total
 
 
 func _compute_biomass_reward(cfg: EntitySpeciesConfig) -> BigNumber:

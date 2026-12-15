@@ -179,7 +179,12 @@ func step_frame(
 		var raw_reward: Variant = captured.get("reward", null)
 		if raw_reward is BigNumber:
 			var reward: BigNumber = raw_reward
-			add_pending_loot(reward, null)
+			var is_inorganic_val: Variant = captured.get("is_inorganic", false)
+			if is_inorganic_val is bool and is_inorganic_val:
+				add_pending_loot(null, reward)
+				notify_inorganic_processed()
+			else:
+				add_pending_loot(reward, null)
 	_append_released_ids(released, last_abduction_events.released_entity_ids)
 	return released
 

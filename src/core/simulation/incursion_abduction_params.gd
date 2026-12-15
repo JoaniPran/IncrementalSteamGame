@@ -7,6 +7,7 @@ const BASE_MAX_WEIGHT_CAPACITY: float = 1.0
 var suction_power: float = BASE_SUCTION_POWER
 var min_suction_effectiveness: float = 0.20
 var metabolism_multiplier: float = 1.0
+var active_inorganic_bonuses: float = 1.0
 var max_weight_capacity: float = BASE_MAX_WEIGHT_CAPACITY
 var centering_stiffness: float = 8.0
 var gravity_accel: float = 980.0
