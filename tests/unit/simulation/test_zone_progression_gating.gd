@@ -17,7 +17,7 @@ func test_zone1_definition_loads_organic_and_inorganic_tables() -> void:
 	assert_eq(cfg.parallax_profile_id, &"garden_micro")
 
 	var organic_by_id: Dictionary = {}
-	for entry: EntitySpeciesConfig in cfg.organic_entries:
+	for entry: EntitySpeciesConfig in cfg.organic_configs:
 		organic_by_id[entry.species_id] = entry
 
 	assert_true(organic_by_id.has(&"ant_standard"))
@@ -37,7 +37,7 @@ func test_zone1_definition_loads_organic_and_inorganic_tables() -> void:
 		assert_true(worm.emerges_from_terrain)
 
 	var threat_by_id: Dictionary = {}
-	for entry: EntitySpeciesConfig in cfg.threat_entries:
+	for entry: EntitySpeciesConfig in cfg.threat_configs:
 		threat_by_id[entry.species_id] = entry
 	assert_true(threat_by_id.has(&"cat_garden"))
 	if threat_by_id.has(&"cat_garden"):
