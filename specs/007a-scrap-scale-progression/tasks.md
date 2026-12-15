@@ -52,7 +52,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 ### Tests for User Story 1 (TDD — Write First) ⚠️
 
-- [ ] T187 [P] [US1] Write GUT unit tests in `tests/unit/simulation/test_inorganic_spawn_controller.gd` covering `15%–25%` ratio (with/without Population Density), `max_simultaneous` cap (no spawn debt), non-overlap placement, Pause/modal timer freeze, stop on incursion end, and Zones 1–4 catalog loading
+- [x] T187 [P] [US1] Write GUT unit tests in `tests/unit/simulation/test_inorganic_spawn_controller.gd` covering `15%–25%` ratio (with/without Population Density), `max_simultaneous` cap (no spawn debt), non-overlap placement, Pause/modal timer freeze, stop on incursion end, and Zones 1–4 catalog loading
 
 ### Implementation for User Story 1
 
