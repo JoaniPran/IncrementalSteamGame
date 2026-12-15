@@ -582,7 +582,10 @@ func _emit_threat_frame_events() -> void:
 			)
 			ufo_threat_hit.emit(dmg, new_integrity, lost_bio, lost_scrap)
 			incursion_streak_changed.emit(0)
-			incursion_biomass_changed.emit(_active_incursion.pending_biomass.format_display())
+			incursion_biomass_changed.emit(
+				_active_incursion.pending_biomass,
+				_active_incursion.pending_biomass.format_display()
+			)
 			if hit_result.get("triggered_abort", false):
 				abort_incursion_emergency()
 				break
