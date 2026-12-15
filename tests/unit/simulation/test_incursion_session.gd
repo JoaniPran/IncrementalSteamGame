@@ -624,3 +624,93 @@ func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
 	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
 	assert_eq(session.consume_pending_inorganic_spawns(), 0)
+
+
+func _make_us3_inorganic_config(
+	id_val: StringName,
+	base_scrap_val: float = 15.0,
+	weight_val: float = 1.0,
+	size_mult: float = 1.0
+) -> EntitySpeciesConfig:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = id_val
+	cfg.entity_kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	cfg.base_weight = BigNumber.from_non_negative(weight_val)
+	cfg.base_scrap = BigNumber.from_non_negative(base_scrap_val)
+	cfg.size_multiplier = size_mult
+	cfg.capture_radius_px = 16.0
+	return cfg
+
+
+func test_us3_inorganic_gate_capture_credits_pending_scrap_and_resets_streak_without_antimatter_regen() -> void:
+	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+	session.antimatter.consume(10.0)
+	var antimatter_before: float = session.antimatter.remaining_seconds
+	session.abduction_controller.manual_streak = 4
+	session.abduction_controller.params.active_inorganic_bonuses = 2.0
+
+	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_car_01", 15.0, 1.0, 1.0)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"scrap_car_01_1", cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	session.abduction_controller.register_entity(ent)
+
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var events: AbductionFrameEvents = session.get_last_abduction_events()
+
+	assert_eq(events.captured_events.size(), 1)
+	assert_true(events.streak_reset, "Inorganic capture must emit streak_reset")
+	assert_eq(session.abduction_controller.manual_streak, 0, "Organic Pure Streak must reset to 1.0x (0)")
+	assert_almost_eq(
+		session.antimatter.remaining_seconds,
+		antimatter_before,
+		1e-6,
+		"Inorganic capture must NOT regenerate Antimatter"
+	)
+	assert_eq(session.pending_biomass.format_display(), "0", "Inorganic capture must not credit biomass")
+	assert_eq(session.pending_scrap.format_display(), "30", "15.0 * 2.0 = 30 pending_scrap")
+
+
+func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_impact_voices() -> void:
+	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+	session.abduction_controller.params.active_inorganic_bonuses = 1.5
+	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_drum", 10.0, 1.0, 1.0)
+
+	for i: int in range(5):
+		var ent: TerrainEntityState = TerrainEntityState.new()
+		ent.reset(
+			StringName("scrap_drum_%d" % i),
+			cfg,
+			Vector2(960.0, 240.0),
+			820.0,
+			800.0,
+			1100.0,
+			1.0
+		)
+		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+		session.abduction_controller.register_entity(ent)
+
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var events: AbductionFrameEvents = session.get_last_abduction_events()
+
+	assert_eq(events.captured_events.size(), 5)
+	assert_eq(session.pending_scrap.format_display(), "75", "5 * (10 * 1.5) = 75 pending_scrap")
+	assert_true(
+		events.metallic_impacts.size() <= AbductionPolyphonyTracker.MAX_METALLIC_IMPACT_LAYERS,
+		"Metallic impact SFX must be capped at 3 voices"
+	)
+
+
+func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> void:
+	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_nan", 12.0, 1.0, 1.0)
+
+	for bad_bonus: float in [NAN, INF, -5.0]:
+		session.abduction_controller.params.active_inorganic_bonuses = bad_bonus
+		var ent: TerrainEntityState = TerrainEntityState.new()
+		ent.reset(&"scrap_nan_1", cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+		session.abduction_controller.register_entity(ent)
+		session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+
+	assert_eq(session.pending_scrap.format_display(), "0", "Invalid bonuses must sanitize to 0")

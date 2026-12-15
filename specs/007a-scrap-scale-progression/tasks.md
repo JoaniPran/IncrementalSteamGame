@@ -94,7 +94,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 ### Tests for User Story 3 (TDD — Write First) ⚠️
 
-- [ ] T197 [P] [US3] Extend `tests/unit/simulation/test_abduction_loop_controller.gd` and `tests/unit/simulation/test_incursion_session.gd` with GUT tests for inorganic gate reward (`base_scrap * active_inorganic_bonuses`), Pure Streak reset to `1.0x` (no Antimatter regen), simultaneous burst captures, mass-scaled damped shake (Pause freeze), and `NaN`/`INF`/negative sanitization
+- [x] T197 [P] [US3] Extend `tests/unit/simulation/test_abduction_loop_controller.gd` and `tests/unit/simulation/test_incursion_session.gd` with GUT tests for inorganic gate reward (`base_scrap * active_inorganic_bonuses`), Pure Streak reset to `1.0x` (no Antimatter regen), simultaneous burst captures, mass-scaled damped shake (Pause freeze), and `NaN`/`INF`/negative sanitization
 
 ### Implementation for User Story 3
 

@@ -915,3 +915,59 @@ func test_us2_inorganic_pause_freezes_motion_and_30_vs_144_fps_equivalence() -> 
 	@warning_ignore("return_value_discarded")
 	c30.step(0.5, ufo_pos, b30, true)
 	assert_eq(e30.position, frozen_pos, "Pause must freeze inorganic motion")
+
+
+func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.active_inorganic_bonuses = 1.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	light_cfg.species_id = &"scrap_light"
+	light_cfg.entity_kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	light_cfg.base_weight = BigNumber.from_non_negative(1.0)
+	light_cfg.base_scrap = BigNumber.from_non_negative(10.0)
+	light_cfg.size_multiplier = 1.0
+
+	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	heavy_cfg.species_id = &"scrap_heavy"
+	heavy_cfg.entity_kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.base_weight = BigNumber.from_non_negative(5.0)
+	heavy_cfg.base_scrap = BigNumber.from_non_negative(50.0)
+	heavy_cfg.size_multiplier = 2.0
+
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(&"scrap_light_1", light_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	light_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(light_ent)
+
+	var ev_light: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(ev_light.captured_events.size(), 1)
+	assert_true(ev_light.captured_events[0].get("is_inorganic", false))
+	var shake_after_light: float = controller.get_shake_amplitude()
+	assert_gt(shake_after_light, 0.0)
+
+	# Pause must freeze shake decay
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, true)
+	assert_almost_eq(
+		controller.get_shake_amplitude(),
+		shake_after_light,
+		1e-6,
+		"Pause must freeze damped shake amplitude"
+	)
+
+	# Unpause decays shake
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, false)
+	assert_lt(controller.get_shake_amplitude(), shake_after_light)
+
+	# Heavy inorganic produces larger shake than light
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(&"scrap_heavy_1", heavy_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	heavy_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(heavy_ent)
+	@warning_ignore("return_value_discarded")
+	controller.step(0.016, ufo_pos, beam, false)
+	assert_gt(controller.get_shake_amplitude(), shake_after_light)
