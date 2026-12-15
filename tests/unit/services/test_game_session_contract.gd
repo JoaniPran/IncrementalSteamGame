@@ -893,11 +893,11 @@ func test_us4_atomic_save_on_scale_crossing_contract() -> void:
 	assert_true(_variant_is_true(session.call("start_new_game", false)))
 	watch_signals(session)
 
-	var game_state: GameState = session.call("get_game_state")
-	assert_not_null(game_state)
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
 	# Crossing 400 M.I. threshold should trigger scale_evolution_started and atomic save
-	if game_state != null:
-		game_state.scrap = BigNumber.try_parse(4.0, 2)
+	if incursion != null:
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
 		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
 		assert_signal_emitted(session, "scale_evolution_started")
 		assert_eq(int(session.call("get_current_scale_level")), 2)

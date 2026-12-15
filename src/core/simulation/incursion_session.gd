@@ -237,6 +237,8 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 		pending_biomass = pending_biomass.add(biomass_delta)
 	if scrap_delta != null:
 		pending_scrap = pending_scrap.add(scrap_delta)
+		@warning_ignore("return_value_discarded")
+		_evaluate_scale_progression()
 
 
 func configure_scale_progression(

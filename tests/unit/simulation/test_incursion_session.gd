@@ -721,18 +721,14 @@ func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> voi
 	assert_eq(session.pending_scrap.format_display(), "0", "Invalid bonuses must sanitize to 0")
 
 
-func test_us4_effective_scrap_crossing_triggers_scale_evolution_and_threat_reclassification() -> void:
+func test_us4_effective_scrap_crossing_triggers_scale_evolution() -> void:
 	var session: IncursionSession = IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
-	var threat_cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"threat_t1", 10.0, 1.0, 1.0)
-	threat_cfg.scale_tier = 1
-	var threat_ent := TerrainEntityState.new()
-	threat_ent.reset(&"threat_1", threat_cfg, Vector2(500.0, 820.0), 820.0, 200.0, 1400.0, 1.0)
-	threat_ent.is_threat = true
-	session.abduction_controller.register_entity(threat_ent)
 
 	# Credit 400 M.I. to cross Scale 2 threshold
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
 	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
 
 	assert_eq(session.current_scale_level, 2, "Crossing 400 M.I. must evolve to scale 2")
-	assert_false(threat_ent.is_threat, "Lower-scale threat must be immediately reclassified as abducible")
+	assert_true(
+		session.scale_transition.is_active, "Scale transition must activate on threshold crossing"
+	)

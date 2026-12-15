@@ -730,20 +730,24 @@ func _make_us2_inorganic_config(
 	scrap_val: float = 10.0,
 	capture_radius_val: float = 16.0
 ) -> EntitySpeciesConfig:
-	return EntitySpeciesConfig.create_inorganic(
-		id_val,
-		BigNumber.from_float(weight_val),
-		BigNumber.from_float(scrap_val),
-		0.0,
-		capture_radius_val,
-		0.0,
-		0
-	)
+	var cfg := EntitySpeciesConfig.new()
+	cfg.species_id = id_val
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.INORGANIC_SCRAP
+	cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	cfg.is_organic = false
+	cfg.is_static_ground = true
+	cfg.patrol_speed = 0.0
+	cfg.weight_ratio = weight_val
+	cfg.effective_mass = BigNumber.from_non_negative(weight_val)
+	cfg.scrap_base = BigNumber.from_non_negative(scrap_val)
+	cfg.base_biomass = BigNumber.zero()
+	cfg.visual_size = Vector2(capture_radius_val * 2.0, capture_radius_val * 2.0)
+	return cfg
 
 
 func test_us2_inorganic_weight_boundary_1_0_lifts_vs_1_0001_anchored() -> void:
 	var controller: AbductionLoopController = _create_controller()
-	controller.set_suction_power(BigNumber.from_float(1.0))
+	controller.params.max_weight_capacity = 1.0
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 
@@ -773,7 +777,7 @@ func test_us2_inorganic_weight_boundary_1_0_lifts_vs_1_0001_anchored() -> void:
 
 func test_us2_mixed_beam_light_inorganic_lifts_while_heavy_overloads() -> void:
 	var controller: AbductionLoopController = _create_controller()
-	controller.set_suction_power(BigNumber.from_float(1.0))
+	controller.params.max_weight_capacity = 1.0
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 
@@ -813,7 +817,7 @@ func test_us2_mixed_beam_light_inorganic_lifts_while_heavy_overloads() -> void:
 
 func test_us2_inorganic_heavy_inertia_sway_keeps_visual_scale_one() -> void:
 	var controller: AbductionLoopController = _create_controller()
-	controller.set_suction_power(BigNumber.from_float(2.0))
+	controller.params.max_weight_capacity = 2.0
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 
@@ -839,7 +843,7 @@ func test_us2_inorganic_heavy_inertia_sway_keeps_visual_scale_one() -> void:
 
 func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut() -> void:
 	var controller: AbductionLoopController = _create_controller()
-	controller.set_suction_power(BigNumber.from_float(2.0))
+	controller.params.max_weight_capacity = 2.0
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 
@@ -863,9 +867,14 @@ func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut
 	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	var release_events: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
-	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.FALLING)
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.FREE_FALL)
+	var stopped_drop_inorg: bool = false
+	for entry: Dictionary in release_events.magnetic_tension_stopped:
+		if entry.get("entity_id", &"") == &"drop_inorg":
+			stopped_drop_inorg = true
+			break
 	assert_true(
-		release_events.magnetic_tension_stopped.has(&"drop_inorg"),
+		stopped_drop_inorg,
 		"Early release must immediately cut magnetic tension audio"
 	)
 
@@ -883,8 +892,8 @@ func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut
 func test_us2_inorganic_pause_freezes_motion_and_30_vs_144_fps_equivalence() -> void:
 	var c30: AbductionLoopController = _create_controller()
 	var c144: AbductionLoopController = _create_controller()
-	c30.set_suction_power(BigNumber.from_float(2.0))
-	c144.set_suction_power(BigNumber.from_float(2.0))
+	c30.params.max_weight_capacity = 2.0
+	c144.params.max_weight_capacity = 2.0
 
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var b30: TractorBeamState = _make_active_beam(ufo_pos)
@@ -920,6 +929,7 @@ func test_us2_inorganic_pause_freezes_motion_and_30_vs_144_fps_equivalence() -> 
 func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause() -> void:
 	var controller: AbductionLoopController = _create_controller()
 	controller.params.active_inorganic_bonuses = 1.0
+	controller.params.max_weight_capacity = 10.0
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
 
@@ -970,6 +980,8 @@ func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause(
 	heavy_ent.reset(&"scrap_heavy_1", heavy_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
 	heavy_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	controller.register_entity(heavy_ent)
-	@warning_ignore("return_value_discarded")
-	controller.step(0.016, ufo_pos, beam, false)
+	for _i: int in range(10):
+		var ev_heavy: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+		if ev_heavy.captured_events.size() > 0:
+			break
 	assert_gt(controller.get_shake_amplitude(), shake_after_light)

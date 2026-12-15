@@ -19,7 +19,7 @@
 
 **Purpose**: Prepare directory structure for zone definitions and verify baseline headless GUT and lint tooling.
 
-- [ ] T213 Create `src/data/zones/` directory and verify existing headless GUT baseline passes via `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`
+- [x] T213 Create `src/data/zones/` directory and verify existing headless GUT baseline passes via `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`
 - [ ] T214 [P] Verify `gdlint src/ tests/` and `gdformat --check src/ tests/` pass cleanly before making changes
 
 ---
