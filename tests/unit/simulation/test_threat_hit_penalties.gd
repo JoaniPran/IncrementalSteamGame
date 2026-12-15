@@ -22,9 +22,7 @@ func test_abduction_params_exposes_and_sanitizes_threat_hit_defaults() -> void:
 
 func test_apply_threat_hit_discounts_unconsolidated_loot_and_resets_pure_streak() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
-	session.add_pending_loot(
-		BigNumber.from_non_negative(200.0), BigNumber.from_non_negative(100.0)
-	)
+	session.add_pending_loot(BigNumber.from_non_negative(200.0), BigNumber.from_non_negative(100.0))
 	session.abduction_controller.manual_streak = 5
 
 	var result: Dictionary = session.apply_threat_hit(25.0)
@@ -46,9 +44,7 @@ func test_apply_threat_hit_preserves_banked_scrap_and_irreversible_floor() -> vo
 
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	session.configure_scale_progression(state.scale_level, state.irreversible_scrap_floor)
-	session.add_pending_loot(
-		BigNumber.from_non_negative(100.0), BigNumber.from_non_negative(80.0)
-	)
+	session.add_pending_loot(BigNumber.from_non_negative(100.0), BigNumber.from_non_negative(80.0))
 
 	session.apply_threat_hit(25.0)
 	assert_true(state.scrap.eq(BigNumber.from_non_negative(500.0)))
@@ -59,9 +55,7 @@ func test_apply_threat_hit_preserves_banked_scrap_and_irreversible_floor() -> vo
 func test_multi_pellet_burst_clamps_integrity_at_zero_and_triggers_single_abort() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	session.set_ufo_integrity(20.0)
-	session.add_pending_loot(
-		BigNumber.from_non_negative(400.0), BigNumber.from_non_negative(200.0)
-	)
+	session.add_pending_loot(BigNumber.from_non_negative(400.0), BigNumber.from_non_negative(200.0))
 
 	var first: Dictionary = session.apply_threat_hit(15.0)
 	assert_true(first.get("applied", false))
@@ -95,9 +89,7 @@ func test_emergency_abort_liquidation_preserves_banked_scrap_floor_and_settings(
 
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	session.configure_scale_progression(state.scale_level, state.irreversible_scrap_floor)
-	session.add_pending_loot(
-		BigNumber.from_non_negative(300.0), BigNumber.from_non_negative(120.0)
-	)
+	session.add_pending_loot(BigNumber.from_non_negative(300.0), BigNumber.from_non_negative(120.0))
 	session.apply_threat_hit(100.0)
 	assert_true(session.is_finished)
 	assert_eq(session.finish_reason, IncursionSession.FinishReason.ABORTO_EMERGENCIA)

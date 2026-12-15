@@ -13,11 +13,15 @@ func test_threat_frame_events_starts_empty() -> void:
 
 func test_threat_frame_events_records_entries_and_is_not_empty() -> void:
 	var events: ThreatFrameEvents = ThreatFrameEvents.new()
-	events.telegraph_started.append(
-		{
-			"threat_id": &"cat_1",
-			"threat_kind": ThreatState.ThreatKind.LEAPER,
-			"position": Vector2(10.0, 20.0),
-		}
+	(
+		events
+		. telegraph_started
+		. append(
+			{
+				"threat_id": &"cat_1",
+				"threat_kind": ThreatState.ThreatKind.LEAPER,
+				"position": Vector2(10.0, 20.0),
+			}
+		)
 	)
 	assert_false(events.is_empty())

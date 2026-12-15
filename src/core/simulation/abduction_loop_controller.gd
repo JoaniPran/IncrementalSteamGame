@@ -115,10 +115,7 @@ func _step_substep(
 			continue
 
 		var is_inorganic: bool = entity.is_inorganic()
-		if (
-			(not entity.config.is_organic and not is_inorganic)
-			or entity.config.is_hostile_threat
-		):
+		if (not entity.config.is_organic and not is_inorganic) or entity.config.is_hostile_threat:
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL

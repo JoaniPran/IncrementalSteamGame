@@ -139,9 +139,7 @@ func apply_threat_hit(damage_percent: float) -> Dictionary:
 		else BigNumber.zero()
 	)
 	var lost_scrap: BigNumber = (
-		pending_scrap.mul_scalar(discount_fraction)
-		if pending_scrap != null
-		else BigNumber.zero()
+		pending_scrap.mul_scalar(discount_fraction) if pending_scrap != null else BigNumber.zero()
 	)
 	if pending_biomass != null:
 		pending_biomass = pending_biomass.sub_clamped(lost_biomass)
@@ -232,11 +230,7 @@ func step_frame(
 	)
 	if threat_controller != null and not is_finished:
 		last_threat_events = threat_controller.step(
-			safe_dt,
-			flight_state.position,
-			DEFAULT_UFO_HIT_RADIUS,
-			current_scale_level,
-			is_paused
+			safe_dt, flight_state.position, DEFAULT_UFO_HIT_RADIUS, current_scale_level, is_paused
 		)
 	else:
 		last_threat_events = ThreatFrameEvents.new()

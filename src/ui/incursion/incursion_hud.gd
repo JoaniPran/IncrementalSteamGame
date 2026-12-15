@@ -220,9 +220,7 @@ func _on_ufo_threat_hit(
 	var clamped_pct: float = clampf(new_integrity_percent, 0.0, 100.0)
 	_integrity_label.text = "Integridad: %d%%" % int(roundf(clamped_pct))
 	_integrity_label.modulate = BioUiPalette.DANGER_RED
-	var target_color: Color = (
-		BioUiPalette.DANGER_RED if clamped_pct <= 25.0 else Color.WHITE
-	)
+	var target_color: Color = BioUiPalette.DANGER_RED if clamped_pct <= 25.0 else Color.WHITE
 	var tween: Tween = create_tween()
 	tween.tween_property(_integrity_label, "modulate", target_color, 0.25)
 	_update_streak(GameSession.get_incursion_manual_streak())

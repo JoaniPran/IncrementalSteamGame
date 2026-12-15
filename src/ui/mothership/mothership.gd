@@ -240,9 +240,7 @@ func _refresh_zone_selector(state: GameState) -> void:
 		"Zona 2: Granja (Pequeño)" if zone_2_unlocked else "Zona 2: Granja [Bloqueada]"
 	)
 	BioUiPalette.apply_tab_button_style(
-		_zone_1_button,
-		BioUiPalette.BIOMASS_NEON,
-		active_zone == GameState.ZONE_1_MICRO_GARDEN
+		_zone_1_button, BioUiPalette.BIOMASS_NEON, active_zone == GameState.ZONE_1_MICRO_GARDEN
 	)
 	BioUiPalette.apply_tab_button_style(
 		_zone_2_button,

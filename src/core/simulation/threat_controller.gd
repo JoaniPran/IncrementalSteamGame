@@ -58,26 +58,24 @@ func reclassify_for_scale(
 			reclassified.append(threat)
 			if events != null:
 				var species_id: StringName = (
-					threat.species_config.species_id
-					if threat.species_config != null
-					else &""
+					threat.species_config.species_id if threat.species_config != null else &""
 				)
-				events.reclassified_passive.append(
-					{
-						"threat_id": threat.threat_id,
-						"species_id": species_id,
-						"position": threat.position,
-					}
+				(
+					events
+					. reclassified_passive
+					. append(
+						{
+							"threat_id": threat.threat_id,
+							"species_id": species_id,
+							"position": threat.position,
+						}
+					)
 				)
 	return reclassified
 
 
 func step(
-	dt: float,
-	ufo_pos: Vector2,
-	ufo_radius: float,
-	current_scale: int,
-	is_paused: bool
+	dt: float, ufo_pos: Vector2, ufo_radius: float, current_scale: int, is_paused: bool
 ) -> ThreatFrameEvents:
 	var events: ThreatFrameEvents = ThreatFrameEvents.new()
 	if is_paused:
@@ -85,7 +83,7 @@ func step(
 	if is_nan(dt) or is_inf(dt) or dt <= 0.0:
 		return events
 
-	var _reclassified: Array[ThreatState] = reclassify_for_scale(current_scale, events)
+	reclassify_for_scale(current_scale, events)
 
 	var remaining: float = minf(dt, SimulationEngine.MAX_FRAME_DELTA)
 	var safe_radius: float = maxf(ufo_radius, 0.0)
@@ -124,9 +122,7 @@ func _step_threats(
 func _step_patrol(
 	threat: ThreatState, sub_dt: float, ufo_pos: Vector2, events: ThreatFrameEvents
 ) -> void:
-	var speed: float = (
-		threat.species_config.patrol_speed if threat.species_config != null else 48.0
-	)
+	var speed: float = threat.species_config.patrol_speed if threat.species_config != null else 48.0
 	threat.position.x += threat.patrol_direction * speed * sub_dt
 	if threat.position.x < patrol_min_x:
 		threat.position.x = patrol_min_x
@@ -143,12 +139,16 @@ func _step_patrol(
 			threat.phase = ThreatState.Phase.TELEGRAPH
 			threat.phase_timer = CAT_TELEGRAPH_DURATION
 			threat.velocity = Vector2.ZERO
-			events.telegraph_started.append(
-				{
-					"threat_id": threat.threat_id,
-					"threat_kind": threat.threat_kind,
-					"position": threat.position,
-				}
+			(
+				events
+				. telegraph_started
+				. append(
+					{
+						"threat_id": threat.threat_id,
+						"threat_kind": threat.threat_kind,
+						"position": threat.position,
+					}
+				)
 			)
 		elif (
 			threat.threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST
@@ -157,12 +157,16 @@ func _step_patrol(
 			threat.phase = ThreatState.Phase.TELEGRAPH
 			threat.phase_timer = FARMER_TELEGRAPH_DURATION
 			threat.velocity = Vector2.ZERO
-			events.telegraph_started.append(
-				{
-					"threat_id": threat.threat_id,
-					"threat_kind": threat.threat_kind,
-					"position": threat.position,
-				}
+			(
+				events
+				. telegraph_started
+				. append(
+					{
+						"threat_id": threat.threat_id,
+						"threat_kind": threat.threat_kind,
+						"position": threat.position,
+					}
+				)
 			)
 
 
@@ -182,12 +186,16 @@ func _step_telegraph(
 		threat.velocity = Vector2(vx, vy)
 		threat.has_hit_ufo_this_attack = false
 		threat.phase = ThreatState.Phase.ATTACKING
-		events.attack_launched.append(
-			{
-				"threat_id": threat.threat_id,
-				"threat_kind": threat.threat_kind,
-				"position": threat.position,
-			}
+		(
+			events
+			. attack_launched
+			. append(
+				{
+					"threat_id": threat.threat_id,
+					"threat_kind": threat.threat_kind,
+					"position": threat.position,
+				}
+			)
 		)
 	elif threat.threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST:
 		_fire_farmer_pellet_burst(threat, ufo_pos, events)
@@ -218,19 +226,27 @@ func _fire_farmer_pellet_burst(
 		proj.remaining_lifetime = FARMER_PELLET_LIFETIME
 		proj.is_active = true
 		add_projectile(proj)
-		events.projectiles_spawned.append(
+		(
+			events
+			. projectiles_spawned
+			. append(
+				{
+					"projectile_id": proj.projectile_id,
+					"position": proj.position,
+					"velocity": proj.velocity,
+				}
+			)
+		)
+	(
+		events
+		. attack_launched
+		. append(
 			{
-				"projectile_id": proj.projectile_id,
-				"position": proj.position,
-				"velocity": proj.velocity,
+				"threat_id": threat.threat_id,
+				"threat_kind": threat.threat_kind,
+				"position": threat.position,
 			}
 		)
-	events.attack_launched.append(
-		{
-			"threat_id": threat.threat_id,
-			"threat_kind": threat.threat_kind,
-			"position": threat.position,
-		}
 	)
 
 
@@ -252,17 +268,18 @@ func _step_attacking(
 ) -> void:
 	threat.velocity.y += gravity * sub_dt
 	threat.position += threat.velocity * sub_dt
-	if (
-		not threat.has_hit_ufo_this_attack
-		and threat.position.distance_to(ufo_pos) <= ufo_radius
-	):
+	if not threat.has_hit_ufo_this_attack and threat.position.distance_to(ufo_pos) <= ufo_radius:
 		threat.has_hit_ufo_this_attack = true
-		events.ufo_hits.append(
-			{
-				"source_id": threat.threat_id,
-				"damage_percent": threat.attack_damage_percent,
-				"position": threat.position,
-			}
+		(
+			events
+			. ufo_hits
+			. append(
+				{
+					"source_id": threat.threat_id,
+					"damage_percent": threat.attack_damage_percent,
+					"position": threat.position,
+				}
+			)
 		)
 	if threat.position.y >= threat.ground_y:
 		threat.position.y = threat.ground_y
@@ -282,12 +299,16 @@ func _step_projectiles(
 		proj.remaining_lifetime = maxf(proj.remaining_lifetime - sub_dt, 0.0)
 		if proj.position.distance_to(ufo_pos) <= ufo_radius:
 			proj.deactivate()
-			events.ufo_hits.append(
-				{
-					"source_id": proj.projectile_id,
-					"damage_percent": proj.damage_percent,
-					"position": proj.position,
-				}
+			(
+				events
+				. ufo_hits
+				. append(
+					{
+						"source_id": proj.projectile_id,
+						"damage_percent": proj.damage_percent,
+						"position": proj.position,
+					}
+				)
 			)
 		elif proj.remaining_lifetime <= 0.0:
 			proj.deactivate()

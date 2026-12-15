@@ -54,10 +54,7 @@ func reclassify_to_passive() -> void:
 
 
 static func from_species_config(
-	id: StringName,
-	config: EntitySpeciesConfig,
-	start_position: Vector2,
-	terrain_y: float
+	id: StringName, config: EntitySpeciesConfig, start_position: Vector2, terrain_y: float
 ) -> ThreatState:
 	var state: ThreatState = ThreatState.new()
 	state.threat_id = id if id != &"" else DEFAULT_THREAT_ID

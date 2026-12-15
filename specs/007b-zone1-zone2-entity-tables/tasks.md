@@ -135,7 +135,7 @@
 **Purpose**: Final static analysis, formatting, full headless GUT suite verification, and quickstart validation.
 
 - [x] T246 [P] Verify every new `.gd`, `.tscn`, and `.tres` file has a paired `.uid` file tracked in git on branch `007b-zone1-zone2-entity-tables`
-- [ ] T247 Run `gdlint src/ tests/` and `gdformat --check src/ tests/` and resolve any warnings or formatting diffs
+- [x] T247 Run `gdlint src/ tests/` and `gdformat --check src/ tests/` and resolve any warnings or formatting diffs
 - [ ] T248 Run full headless GUT suite (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) and validate all scenarios in `specs/007b-zone1-zone2-entity-tables/quickstart.md`
 
 ---
