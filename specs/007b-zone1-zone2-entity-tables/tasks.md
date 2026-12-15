@@ -98,7 +98,7 @@
 
 ### Tests for User Story 3 (Write FIRST — Red) ⚠️
 
-- [ ] T238 [P] [US3] Write failing GUT unit tests for `apply_threat_hit()`, `25%` unconsolidated `BigNumber` discount, `1.0x` Pure Streak reset, banked scrap & `irreversible_scrap_floor` preservation, multi-pellet burst clamping at `0`, single-trigger `ABORTO_EMERGENCIA`, and `settings.cfg` preservation in `tests/unit/simulation/test_threat_hit_penalties.gd` (+ `.uid`)
+- [x] T238 [P] [US3] Write failing GUT unit tests for `apply_threat_hit()`, `25%` unconsolidated `BigNumber` discount, `1.0x` Pure Streak reset, banked scrap & `irreversible_scrap_floor` preservation, multi-pellet burst clamping at `0`, single-trigger `ABORTO_EMERGENCIA`, and `settings.cfg` preservation in `tests/unit/simulation/test_threat_hit_penalties.gd` (+ `.uid`)
 
 ### Implementation for User Story 3
 
