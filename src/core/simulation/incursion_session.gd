@@ -1,7 +1,7 @@
 class_name IncursionSession
 extends RefCounted
 
-enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0 }
+enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0, ABORTO_EMERGENCIA = 1 }
 
 const ZONE_1_ID: StringName = &"zone_1_micro_garden"
 const ZONE_1_FRAMING_SCALE: float = 1.0
@@ -34,6 +34,10 @@ var abduction_controller: AbductionLoopController = null
 var last_abduction_events: AbductionFrameEvents = null
 var inorganic_spawn_controller: InorganicSpawnController = null
 var pending_inorganic_spawns: int = 0
+var scale_transition: ScaleEvolutionTransition = null
+var scale_progression_config: ScaleProgressionConfig = null
+var current_scale_level: int = GameState.MIN_SCALE_LEVEL
+var base_scrap_floor: BigNumber = null
 
 
 func _init(
@@ -70,6 +74,10 @@ func _init(
 	inorganic_spawn_controller = InorganicSpawnController.new()
 	inorganic_spawn_controller.zone_id = zone_id
 	pending_inorganic_spawns = 0
+	scale_transition = ScaleEvolutionTransition.new()
+	scale_progression_config = ScaleProgressionConfig.new()
+	current_scale_level = GameState.MIN_SCALE_LEVEL
+	base_scrap_floor = BigNumber.zero()
 
 
 static func create_zone_1() -> IncursionSession:
@@ -229,6 +237,52 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 		pending_biomass = pending_biomass.add(biomass_delta)
 	if scrap_delta != null:
 		pending_scrap = pending_scrap.add(scrap_delta)
+		@warning_ignore("return_value_discarded")
+		_evaluate_scale_progression()
+
+
+func configure_scale_progression(
+	p_scale_level: int,
+	p_irreversible_floor: BigNumber,
+	p_config: ScaleProgressionConfig = null
+) -> void:
+	current_scale_level = clampi(p_scale_level, GameState.MIN_SCALE_LEVEL, GameState.MAX_SCALE_LEVEL)
+	base_scrap_floor = (
+		p_irreversible_floor.add(BigNumber.zero())
+		if p_irreversible_floor != null
+		else BigNumber.zero()
+	)
+	if p_config != null:
+		scale_progression_config = p_config
+	scale_transition.from_scale = current_scale_level
+	scale_transition.to_scale = current_scale_level
+	scale_transition.is_active = false
+
+
+func get_effective_scrap() -> BigNumber:
+	var floor_val: BigNumber = base_scrap_floor if base_scrap_floor != null else BigNumber.zero()
+	var pending: BigNumber = pending_scrap if pending_scrap != null else BigNumber.zero()
+	return floor_val.add(pending)
+
+
+func step_scale_transition(delta: float) -> bool:
+	if scale_transition != null:
+		return scale_transition.step(delta, is_paused)
+	return false
+
+
+func _evaluate_scale_progression() -> int:
+	if scale_progression_config == null:
+		return current_scale_level
+	var target: int = scale_progression_config.resolve_target_scale(
+		current_scale_level, get_effective_scrap(), scale_transition.is_active
+	)
+	if target > current_scale_level:
+		var prev: int = current_scale_level
+		current_scale_level = target
+		if scale_transition != null:
+			scale_transition.start(prev, target)
+	return current_scale_level
 
 
 func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void:

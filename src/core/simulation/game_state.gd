@@ -61,8 +61,24 @@ func apply_incursion_liquidation(incursion: IncursionSession, now_utc: int) -> G
 		next.biomass = next.biomass.add(incursion.pending_biomass)
 		next.scrap = next.scrap.add(incursion.pending_scrap)
 		next.irreversible_scrap_floor = BigNumber.max_val(next.irreversible_scrap_floor, next.scrap)
+		next.scale_level = maxi(next.scale_level, incursion.current_scale_level)
 	next.last_saved_utc = maxi(now_utc, 0)
 	return next
+
+
+func liquidate_incursion(
+	incursion: IncursionSession,
+	reason: IncursionSession.FinishReason = IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA,
+	now_utc: int = 0
+) -> GameState:
+	if reason == IncursionSession.FinishReason.ABORTO_EMERGENCIA:
+		var aborted: GameState = duplicate_state()
+		if incursion != null:
+			aborted.scale_level = maxi(aborted.scale_level, incursion.current_scale_level)
+		if now_utc > 0:
+			aborted.last_saved_utc = now_utc
+		return aborted
+	return apply_incursion_liquidation(incursion, now_utc)
 
 
 func apply_upgrade_purchase(

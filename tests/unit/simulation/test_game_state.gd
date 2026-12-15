@@ -244,6 +244,6 @@ func test_us4_new_game_and_prestige_reset_scale_level_and_floor() -> void:
 	assert_eq(fresh.scale_level, 1)
 	assert_true(fresh.irreversible_scrap_floor.is_zero())
 
-	var prestiged: GameState = state.apply_prestige_reset(3000)
+	var prestiged: GameState = state.apply_prestige_reset(BigNumber.zero(), {}, 3000)
 	assert_eq(prestiged.scale_level, 1)
 	assert_true(prestiged.irreversible_scrap_floor.is_zero())
