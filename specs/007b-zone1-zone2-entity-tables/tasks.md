@@ -79,7 +79,7 @@
 
 ### Implementation for User Story 2
 
-- [ ] T232 [P] [US2] Create Zone 2 species `.tres` assets (`chicken_farm.tres`, `sheep_farm.tres`, `cat_passive.tres`, `farmer_shotgun.tres` + `.uid` files) and verify `cow_large.tres` `lift_vocal_id` in `src/data/entities/`
+- [x] T232 [P] [US2] Create Zone 2 species `.tres` assets (`chicken_farm.tres`, `sheep_farm.tres`, `cat_passive.tres`, `farmer_shotgun.tres` + `.uid` files) and verify `cow_large.tres` `lift_vocal_id` in `src/data/entities/`
 - [ ] T233 [US2] Create `src/data/zones/zone_2_farm.tres` (+ `.uid`) referencing Zone 2 organic prey, passive Cat, `src/data/inorganic_catalogs/zone_2_farm.tres` (Shovel, Metal Bucket, Bicycle), and `farmer_shotgun.tres` (`ZoneDefinition.required_scale = 2`) (depends on T216, T232)
 - [ ] T234 [US2] Implement Farmer aim/telegraph, upward multi-pellet burst spawning, and bounded projectile lifetime/cleanup in `src/core/simulation/threat_controller.gd` (depends on T230, T231)
 - [ ] T235 [US2] Add Zone 2 selection/unlock helpers (`GameState.is_zone_unlocked()`, `GameState.get_highest_unlocked_zone()`, `GameState.select_zone()` updating `GameState.active_zone` per `data-model.md`) in `src/core/simulation/game_state.gd` and expose `select_incursion_zone()` / `zone_selection_changed` in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
