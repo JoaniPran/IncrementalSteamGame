@@ -2,6 +2,10 @@ class_name MothershipUpgradeEffects
 extends RefCounted
 
 const SUCTION_VELOCITY_STEP: float = 0.25
+const INORGANIC_SCRAP_STEP: float = 0.25
+const POPULATION_DENSITY_STEP: float = 0.25
+const MIN_ENABLED_SCALE_ZONE: int = 1
+const MAX_ENABLED_SCALE_ZONE: int = 4
 
 
 static func suction_velocity_factor(level: int) -> float:
@@ -14,6 +18,18 @@ static func weight_capacity_factor(level: int) -> float:
 
 static func metabolism_factor(level: int) -> int:
 	return maxi(level, 0) + 1
+
+
+static func active_inorganic_scrap_multiplier(level: int) -> float:
+	return 1.0 + (INORGANIC_SCRAP_STEP * float(maxi(level, 0)))
+
+
+static func chassis_enabled_scale_cap(level: int) -> int:
+	return clampi(level + 1, MIN_ENABLED_SCALE_ZONE, MAX_ENABLED_SCALE_ZONE)
+
+
+static func population_density_multiplier(level: int) -> float:
+	return 1.0 + (POPULATION_DENSITY_STEP * float(maxi(level, 0)))
 
 
 static func resolve_params(
