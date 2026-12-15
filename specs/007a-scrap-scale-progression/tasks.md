@@ -77,7 +77,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 ### Implementation for User Story 2
 
-- [ ] T193 [P] [US2] Extend `src/core/simulation/abduction_polyphony_tracker.gd` with independent `3`-voice magnetic tension (*drop-new*) and `3`-voice metallic impact channels
+- [x] T193 [P] [US2] Extend `src/core/simulation/abduction_polyphony_tracker.gd` with independent `3`-voice magnetic tension (*drop-new*) and `3`-voice metallic impact channels
 - [ ] T194 [P] [US2] Extend `src/core/simulation/terrain_entity_state.gd`, `src/core/simulation/tractor_beam_state.gd`, and `src/core/simulation/abduction_frame_events.gd` for inorganic `CycleState` transitions (`data-model.md` §1.2), mixed-beam overload flag, and magnetic tension/landing events
 - [ ] T195 [US2] Extend `src/core/simulation/abduction_loop_controller.gd` with individual `BigNumber` weight evaluation, heavy vertical ascent, heavy-inertia angular sway, accelerated gravity fall, immediate tension audio stop, and Pause freeze
 - [ ] T196 [US2] Wire heavy sway (no elastic stretch), overload vibration/sparks, playable Z-layer ordering, magnetic tension SFX, and dry landing SFX in `src/ui/incursion/incursion_zone_1.gd`
