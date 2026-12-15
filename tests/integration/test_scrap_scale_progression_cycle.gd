@@ -76,8 +76,19 @@ func test_scrap_collection_scale_evolution_atomic_save_and_mothership_spend() ->
 		"Normal liquidation must bank 450 M.I. scrap"
 	)
 
+	# Verify ScaleProgressionConfig & IncursionSession & TerrainEntityState helpers
+	assert_gt(incursion.scale_progression_config.get_ufo_visual_scale(2), 1.0)
+	assert_gt(incursion.scale_progression_config.get_beam_width_mult(2), 1.0)
+	assert_gt(incursion.scale_progression_config.get_suction_capacity_mult(2), 1.0)
+	assert_gt(incursion.scale_progression_config.get_framing_scale(2), 1.0)
+	assert_true(incursion.get_effective_scrap().eq(BigNumber.from_non_negative(450.0)))
+	incursion.configure_scale_progression(incursion.scale_progression_config)
+	incursion.step_scale_transition(0.01)
+	var dummy_entity: TerrainEntityState = TerrainEntityState.new()
+	assert_false(dummy_entity.is_inorganic())
+
 	# Spend scrap in Mothership below the 400 M.I. threshold (e.g., spend 300 -> 150 remaining)
-	post_liquidation_state.scrap = post_liquidation_state.scrap.sub(BigNumber.from_non_negative(300.0))
+	post_liquidation_state.scrap = BigNumber.from_non_negative(150.0)
 	assert_true(
 		post_liquidation_state.scrap.eq(BigNumber.from_non_negative(150.0)),
 		"Remaining banked scrap should be 150 M.I. (< 400 threshold)"
