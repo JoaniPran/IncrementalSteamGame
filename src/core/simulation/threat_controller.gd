@@ -5,6 +5,10 @@ const MAX_SUBSTEP_DT: float = 1.0 / 120.0
 const DEFAULT_GRAVITY: float = 980.0
 const DEFAULT_PATROL_MIN_X: float = 0.0
 const DEFAULT_PATROL_MAX_X: float = 1280.0
+const CAT_TRIGGER_RANGE_X: float = 260.0
+const CAT_TELEGRAPH_DURATION: float = 0.5
+const CAT_COOLDOWN_DURATION: float = 1.2
+const CAT_MAX_LEAP_VX: float = 360.0
 
 var threats: Array[ThreatState] = []
 var projectiles: Array[ProjectileState] = []
@@ -97,9 +101,9 @@ func _step_threats(
 			continue
 		match threat.phase:
 			ThreatState.Phase.PATROL:
-				_step_patrol(threat, sub_dt)
+				_step_patrol(threat, sub_dt, ufo_pos, events)
 			ThreatState.Phase.TELEGRAPH:
-				threat.phase_timer = maxf(threat.phase_timer - sub_dt, 0.0)
+				_step_telegraph(threat, sub_dt, ufo_pos, events)
 			ThreatState.Phase.ATTACKING:
 				_step_attacking(threat, sub_dt, ufo_pos, ufo_radius, events)
 			ThreatState.Phase.COOLDOWN:
@@ -108,7 +112,9 @@ func _step_threats(
 					threat.phase = ThreatState.Phase.PATROL
 
 
-func _step_patrol(threat: ThreatState, sub_dt: float) -> void:
+func _step_patrol(
+	threat: ThreatState, sub_dt: float, ufo_pos: Vector2, events: ThreatFrameEvents
+) -> void:
 	var speed: float = (
 		threat.species_config.patrol_speed if threat.species_config != null else 48.0
 	)
@@ -120,6 +126,48 @@ func _step_patrol(threat: ThreatState, sub_dt: float) -> void:
 		threat.position.x = patrol_max_x
 		threat.patrol_direction = -1.0
 	threat.position.y = threat.ground_y
+	if (
+		threat.is_hostile
+		and threat.threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER
+		and absf(ufo_pos.x - threat.position.x) <= CAT_TRIGGER_RANGE_X
+	):
+		threat.phase = ThreatState.Phase.TELEGRAPH
+		threat.phase_timer = CAT_TELEGRAPH_DURATION
+		threat.velocity = Vector2.ZERO
+		events.telegraph_started.append(
+			{
+				"threat_id": threat.threat_id,
+				"threat_kind": threat.threat_kind,
+				"position": threat.position,
+			}
+		)
+
+
+func _step_telegraph(
+	threat: ThreatState, sub_dt: float, ufo_pos: Vector2, events: ThreatFrameEvents
+) -> void:
+	threat.phase_timer = maxf(threat.phase_timer - sub_dt, 0.0)
+	if (
+		threat.phase_timer <= 0.0
+		and threat.is_hostile
+		and threat.threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER
+	):
+		var dy: float = maxf(threat.ground_y - ufo_pos.y, 80.0)
+		var vy: float = -sqrt(2.0 * gravity * (dy + 32.0))
+		var time_to_apex: float = maxf(-vy / gravity, 0.25)
+		var vx: float = clampf(
+			(ufo_pos.x - threat.position.x) / time_to_apex, -CAT_MAX_LEAP_VX, CAT_MAX_LEAP_VX
+		)
+		threat.velocity = Vector2(vx, vy)
+		threat.has_hit_ufo_this_attack = false
+		threat.phase = ThreatState.Phase.ATTACKING
+		events.attack_launched.append(
+			{
+				"threat_id": threat.threat_id,
+				"threat_kind": threat.threat_kind,
+				"position": threat.position,
+			}
+		)
 
 
 func _step_passive_fall(threat: ThreatState, sub_dt: float) -> void:
@@ -157,6 +205,7 @@ func _step_attacking(
 		threat.velocity = Vector2.ZERO
 		threat.has_hit_ufo_this_attack = false
 		threat.phase = ThreatState.Phase.COOLDOWN
+		threat.phase_timer = CAT_COOLDOWN_DURATION
 
 
 func _step_projectiles(
