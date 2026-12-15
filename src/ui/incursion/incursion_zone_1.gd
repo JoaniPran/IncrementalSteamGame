@@ -826,9 +826,10 @@ func _get_or_create_projectile_visual(proj: ProjectileState) -> Node2D:
 	var pellet: Polygon2D = Polygon2D.new()
 	pellet.name = "Pellet_%s" % String(proj.projectile_id)
 	pellet.polygon = PackedVector2Array(
-		[Vector2(-4.0, 0.0), Vector2(0.0, -6.0), Vector2(4.0, 0.0), Vector2(0.0, 6.0)]
+		[Vector2(-5.0, 0.0), Vector2(0.0, -9.0), Vector2(5.0, 0.0), Vector2(0.0, 9.0)]
 	)
-	pellet.color = Color(1.0, 0.65, 0.18, 1.0)
+	pellet.color = Color(1.0, 0.78, 0.2, 1.0)
+	pellet.z_index = Y_SORT_BASE_Z_INDEX + 1100
 	_projectile_layer.add_child(pellet)
 	_projectile_nodes[proj.projectile_id] = pellet
 	return pellet
@@ -1163,6 +1164,8 @@ func _spawn_initial_ground_entities() -> void:
 				slot_offset += 1
 	if incursion.threat_controller != null:
 		incursion.threat_controller.clear_all()
+		incursion.threat_controller.patrol_min_x = PLAYFIELD_MIN_X
+		incursion.threat_controller.patrol_max_x = PLAYFIELD_MAX_X
 		for threat_cfg: EntitySpeciesConfig in zone_config.threat_configs:
 			_spawn_threat_config_group(incursion, threat_cfg, INITIAL_THREAT_X)
 

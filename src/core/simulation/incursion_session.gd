@@ -9,7 +9,7 @@ const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 20.0
 const ZONE_1_UFO_INTEGRITY_PERCENT: float = 100.0
 const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
 const RETREAT_DURATION_SECONDS: float = 1.5
-const DEFAULT_UFO_HIT_RADIUS: float = 28.0
+const DEFAULT_UFO_HIT_RADIUS: float = 52.0
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE

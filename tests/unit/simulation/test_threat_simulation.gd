@@ -405,3 +405,69 @@ func test_incursion_session_finish_clears_all_threats_and_projectiles() -> void:
 		0,
 		"IncursionSession.finish() must clear all active projectiles"
 	)
+
+
+func test_zone2_farmer_fires_pellets_and_damages_hovering_ufo_with_loot_discount() -> void:
+	var farmer_res: Resource = ResourceLoader.load("res://src/data/entities/farmer_shotgun.tres")
+	assert_not_null(farmer_res, "farmer_shotgun.tres must load")
+	var farmer_def: EntitySpeciesDefinition = farmer_res as EntitySpeciesDefinition
+	assert_not_null(farmer_def)
+	var farmer_cfg: EntitySpeciesConfig = farmer_def.to_config()
+	assert_true(farmer_cfg.is_hostile_threat)
+	assert_eq(farmer_cfg.threat_kind, EntitySpeciesConfig.ThreatKind.RANGED_BURST)
+	assert_eq(farmer_cfg.reclassify_at_scale, 3)
+
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.current_scale_level = 2
+	session.pending_biomass = BigNumber.from_non_negative(1000.0)
+	session.pending_scrap = BigNumber.from_non_negative(400.0)
+	session.flight_state.position = Vector2(2180.0, 460.0)
+	session.threat_controller.patrol_min_x = 80.0
+	session.threat_controller.patrol_max_x = 3760.0
+
+	var farmer: ThreatState = ThreatState.from_species_config(
+		&"farmer_z2_0", farmer_cfg, Vector2(2180.0, 680.0), 680.0
+	)
+	session.threat_controller.add_threat(farmer)
+
+	var saw_telegraph: bool = false
+	var saw_pellets: bool = false
+	var saw_hit: bool = false
+	for _step: int in range(120):
+		var events: ThreatFrameEvents = session.threat_controller.step(
+			1.0 / 60.0,
+			session.flight_state.position,
+			IncursionSession.DEFAULT_UFO_HIT_RADIUS,
+			session.current_scale_level,
+			false
+		)
+		if not events.telegraph_started.is_empty():
+			saw_telegraph = true
+		if not events.projectiles_spawned.is_empty():
+			saw_pellets = true
+		for hit_entry: Dictionary in events.ufo_hits:
+			var dmg_var: Variant = hit_entry.get("damage_percent", 0.0)
+			var dmg: float = float(dmg_var) if (dmg_var is float or dmg_var is int) else 0.0
+			var res: Dictionary = session.apply_threat_hit(dmg)
+			if res.get("applied", false):
+				saw_hit = true
+		if saw_hit:
+			break
+
+	assert_true(saw_telegraph, "Zone 2 Farmer must enter telegraph when UFO hovers above")
+	assert_true(saw_pellets, "Zone 2 Farmer must fire upward pellet burst")
+	assert_true(saw_hit, "Fired pellet must collide with hovering UFO")
+	assert_almost_eq(
+		session.ufo_integrity_percent,
+		85.0,
+		0.01,
+		"Single pellet hit must deal 15% Hull Integrity damage"
+	)
+	assert_true(
+		session.pending_biomass.eq(BigNumber.from_non_negative(750.0)),
+		"Pellet hit must discount unconsolidated pending_biomass by 25%"
+	)
+	assert_true(
+		session.pending_scrap.eq(BigNumber.from_non_negative(300.0)),
+		"Pellet hit must discount unconsolidated pending_scrap by 25%"
+	)
