@@ -84,7 +84,7 @@
 - [x] T234 [US2] Implement Farmer aim/telegraph, upward multi-pellet burst spawning, and bounded projectile lifetime/cleanup in `src/core/simulation/threat_controller.gd` (depends on T230, T231)
 - [x] T235 [US2] Add Zone 2 selection/unlock helpers (`GameState.is_zone_unlocked()`, `GameState.get_highest_unlocked_zone()`, `GameState.select_zone()` updating `GameState.active_zone` per `data-model.md`) in `src/core/simulation/game_state.gd` and expose `select_incursion_zone()` / `zone_selection_changed` in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
 - [x] T236 [US2] Add Mothership zone selector UI widget in `src/ui/mothership/mothership.gd` and `src/ui/mothership/Mothership.tscn` locking Zone 2 below Scale 2 and pre-selecting highest unlocked zone at Scale 2+ (depends on T235)
-- [ ] T237 [US2] Add Zone 2 rural 2.5D parallax profile, Scale 2 framing, Cow lift moo SFX, Bicycle overload sparks/bounce, and Farmer aim/cocking/burst visuals & audio in the shared 2.5D incursion scene `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (reused for Zones 1 and 2) (depends on T233, T234, T235)
+- [x] T237 [US2] Add Zone 2 rural 2.5D parallax profile, Scale 2 framing, Cow lift moo SFX, Bicycle overload sparks/bounce, and Farmer aim/cocking/burst visuals & audio in the shared 2.5D incursion scene `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (reused for Zones 1 and 2) (depends on T233, T234, T235)
 
 **Checkpoint**: User Stories 1 and 2 both work independently; players can progress from Zone 1 (Scale 1) into Zone 2 (Scale 2).
 

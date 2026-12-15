@@ -145,6 +145,22 @@ position = Vector2(960, 820)
 color = Color(0.22, 1, 0.48, 0.72)
 polygon = PackedVector2Array(-0.55, 0, -0.39, -12, 0, -17, 0.39, -12, 0.55, 0, 0.39, 12, 0, 17, -0.39, 12)
 
+[node name="OverloadSparks" type="CPUParticles2D" parent="ShadowAndRingLayer"]
+unique_name_in_owner = true
+position = Vector2(960, 820)
+emitting = false
+amount = 18
+lifetime = 0.28
+explosiveness = 0.6
+direction = Vector2(0, -1)
+spread = 75.0
+gravity = Vector2(0, 380)
+initial_velocity_min = 120.0
+initial_velocity_max = 260.0
+scale_amount_min = 2.5
+scale_amount_max = 5.0
+color = Color(1, 0.72, 0.18, 1)
+
 [node name="GroundEntities" type="Node2D" parent="."]
 unique_name_in_owner = true
 z_index = 6
@@ -152,6 +168,10 @@ z_index = 6
 [node name="ThreatLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
 z_index = 6
+
+[node name="ProjectileLayer" type="Node2D" parent="."]
+unique_name_in_owner = true
+z_index = 7
 
 [node name="TractorBeam" type="Polygon2D" parent="."]
 unique_name_in_owner = true
@@ -190,6 +210,18 @@ bus = &"SFX"
 bus = &"SFX"
 
 [node name="CatHissSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="FarmerCockSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="FarmerShotSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="CowMooSfx" type="AudioStreamPlayer" parent="AudioPool"]
 unique_name_in_owner = true
 bus = &"SFX"
 

@@ -24,6 +24,16 @@ const BEETLE_SPECIES: EntitySpeciesDefinition = preload(
 )
 const WORM_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/worm_garden.tres")
 const CAT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cat_garden.tres")
+const CHICKEN_SPECIES: EntitySpeciesDefinition = preload(
+	"res://src/data/entities/chicken_farm.tres"
+)
+const SHEEP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/sheep_farm.tres")
+const CAT_PASSIVE_SPECIES: EntitySpeciesDefinition = preload(
+	"res://src/data/entities/cat_passive.tres"
+)
+const FARMER_SPECIES: EntitySpeciesDefinition = preload(
+	"res://src/data/entities/farmer_shotgun.tres"
+)
 const COW_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/cow_large.tres")
 const BOULDER_SPECIES: EntitySpeciesDefinition = preload(
 	"res://src/data/entities/boulder_beast_heavy.tres"
@@ -88,6 +98,9 @@ const SHADOW_MIN_ALPHA: float = 0.42
 const SHADOW_MAX_ALPHA: float = 0.90
 
 const INITIAL_ANT_X: Array[float] = [320.0, 920.0, 1680.0, 2480.0, 3260.0]
+const INITIAL_CHICKEN_X: Array[float] = [360.0, 1080.0, 1820.0, 2640.0, 3320.0]
+const INITIAL_SHEEP_X: Array[float] = [620.0, 1520.0, 2420.0, 3180.0]
+const INITIAL_PASSIVE_CAT_X: Array[float] = [880.0, 2240.0]
 const INITIAL_COW_X: Array[float] = [740.0, 1980.0, 3040.0]
 const INITIAL_BOULDER_X: Array[float] = [1320.0, 2740.0]
 const INITIAL_SCRAP_X: Array[float] = [480.0, 1180.0, 2180.0, 3440.0]
@@ -143,6 +156,7 @@ class TiledLayer:
 var _entity_nodes: Dictionary = {}
 var _entity_shadows: Dictionary = {}
 var _threat_nodes: Dictionary = {}
+var _projectile_nodes: Dictionary = {}
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
 var _cow_walk_phase: float = 0.0
@@ -177,11 +191,16 @@ var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
 @onready var _ufo_hull_sprite: Sprite2D = %UfoHullSprite
 @onready var _tractor_beam: Polygon2D = %TractorBeam
 @onready var _beam_ground_ring: Polygon2D = %BeamGroundRing
+@onready var _overload_sparks: CPUParticles2D = %OverloadSparks
 @onready var _tractor_beam_sfx: AudioStreamPlayer = %TractorBeamSfx
 @onready var _integrity_bar: ProgressBar = %IntegrityBar
 @onready var _ground_entities: Node2D = %GroundEntities
 @onready var _threat_layer: Node2D = %ThreatLayer
+@onready var _projectile_layer: Node2D = %ProjectileLayer
 @onready var _cat_hiss_sfx: AudioStreamPlayer = %CatHissSfx
+@onready var _farmer_cock_sfx: AudioStreamPlayer = %FarmerCockSfx
+@onready var _farmer_shot_sfx: AudioStreamPlayer = %FarmerShotSfx
+@onready var _cow_moo_sfx: AudioStreamPlayer = %CowMooSfx
 @onready var _floating_popup_layer: Node2D = %FloatingPopupLayer
 @onready var _hatch_particles: CPUParticles2D = %HatchParticles
 @onready var _audio_pool: Node = %AudioPool
@@ -199,6 +218,7 @@ func _ready() -> void:
 	if _tractor_beam_sfx.stream == null:
 		_tractor_beam_sfx.stream = _create_beam_loop_stream()
 	_setup_audio_pool()
+	_apply_zone_visual_profile()
 	BioUiPalette.apply_progress_bar_style(_integrity_bar, BioUiPalette.BIOMASS_NEON)
 	_integrity_bar.value = 100.0
 	_configure_belt_scroller_session()
@@ -209,6 +229,26 @@ func _ready() -> void:
 		get_viewport().gui_release_focus()
 		_last_screen_mouse_pos = get_viewport().get_mouse_position()
 	_mouse_guide_active = false
+
+
+func _is_zone_2_active() -> bool:
+	var state: GameState = GameSession.get_game_state()
+	return state != null and state.active_zone == GameState.ZONE_2_FARM
+
+
+func _apply_zone_visual_profile() -> void:
+	if _is_zone_2_active():
+		_orbital_sky_layer.modulate = Color(1.0, 0.88, 0.72, 1.0)
+		_far_horizon_parallax.modulate = Color(0.96, 0.84, 0.68, 1.0)
+		_midground_parallax.modulate = Color(1.02, 0.94, 0.76, 1.0)
+		_ground_layer.modulate = Color(1.04, 0.94, 0.74, 1.0)
+		_zone_camera.zoom = Vector2(0.85, 0.85)
+	else:
+		_orbital_sky_layer.modulate = Color.WHITE
+		_far_horizon_parallax.modulate = Color.WHITE
+		_midground_parallax.modulate = Color.WHITE
+		_ground_layer.modulate = Color.WHITE
+		_zone_camera.zoom = Vector2.ONE
 
 
 func _configure_belt_scroller_session() -> void:
@@ -391,6 +431,9 @@ func _connect_session_signals() -> void:
 			_on_threat_telegraph_started
 		)
 		assert(err_tt == OK)
+	if not GameSession.threat_attack_launched.is_connected(_on_threat_attack_launched):
+		var err_ta: Error = GameSession.threat_attack_launched.connect(_on_threat_attack_launched)
+		assert(err_ta == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -416,10 +459,15 @@ func _disconnect_session_signals() -> void:
 		)
 	if GameSession.threat_telegraph_started.is_connected(_on_threat_telegraph_started):
 		GameSession.threat_telegraph_started.disconnect(_on_threat_telegraph_started)
+	if GameSession.threat_attack_launched.is_connected(_on_threat_attack_launched):
+		GameSession.threat_attack_launched.disconnect(_on_threat_attack_launched)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
 	_beam_overloaded = is_overloaded
+	if _overload_sparks != null:
+		_overload_sparks.position = _beam_ground_ring.position
+		_overload_sparks.emitting = is_overloaded
 
 
 func _on_incursion_retreat_started(_reason: int) -> void:
@@ -466,6 +514,12 @@ func _setup_audio_pool() -> void:
 	_landing_stream = _create_blender_burst_stream()
 	if _cat_hiss_sfx != null and _cat_hiss_sfx.stream == null:
 		_cat_hiss_sfx.stream = _create_vocal_stream(980.0)
+	if _farmer_cock_sfx != null and _farmer_cock_sfx.stream == null:
+		_farmer_cock_sfx.stream = _create_vocal_stream(420.0)
+	if _farmer_shot_sfx != null and _farmer_shot_sfx.stream == null:
+		_farmer_shot_sfx.stream = _create_blender_burst_stream()
+	if _cow_moo_sfx != null and _cow_moo_sfx.stream == null:
+		_cow_moo_sfx.stream = _create_vocal_stream(125.0)
 	_vocal_streams = {
 		int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT):
 		_create_vocal_stream(VOCAL_FREQ_INSECT_HZ),
@@ -730,6 +784,40 @@ func _sync_threats(incursion: IncursionSession) -> void:
 			var stale: Variant = _threat_nodes[existing_id]
 			if stale is Node2D:
 				(stale as Node2D).visible = false
+	_sync_projectiles(incursion)
+
+
+func _sync_projectiles(incursion: IncursionSession) -> void:
+	if incursion == null or incursion.threat_controller == null or _projectile_layer == null:
+		return
+	var active_ids: Dictionary = {}
+	for proj: ProjectileState in incursion.threat_controller.projectiles:
+		if proj == null or not proj.is_active:
+			continue
+		active_ids[proj.projectile_id] = true
+		var node: Node2D = _get_or_create_projectile_visual(proj)
+		node.visible = true
+		node.position = proj.position
+	for existing_id: Variant in _projectile_nodes.keys():
+		if not active_ids.has(existing_id):
+			var stale: Variant = _projectile_nodes[existing_id]
+			if stale is Node2D:
+				(stale as Node2D).visible = false
+
+
+func _get_or_create_projectile_visual(proj: ProjectileState) -> Node2D:
+	var existing: Variant = _projectile_nodes.get(proj.projectile_id)
+	if existing is Node2D:
+		return existing as Node2D
+	var pellet: Polygon2D = Polygon2D.new()
+	pellet.name = "Pellet_%s" % String(proj.projectile_id)
+	pellet.polygon = PackedVector2Array(
+		[Vector2(-4.0, 0.0), Vector2(0.0, -6.0), Vector2(4.0, 0.0), Vector2(0.0, 6.0)]
+	)
+	pellet.color = Color(1.0, 0.65, 0.18, 1.0)
+	_projectile_layer.add_child(pellet)
+	_projectile_nodes[proj.projectile_id] = pellet
+	return pellet
 
 
 func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
@@ -753,18 +841,50 @@ func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
 		else Color(0.88, 0.56, 0.26, 1.0)
 	)
 	container.add_child(body)
-	var ear_l: Polygon2D = Polygon2D.new()
-	ear_l.polygon = PackedVector2Array(
-		[Vector2(-hw, -size.y), Vector2(-hw + 8.0, -size.y - hh * 0.6), Vector2(-hw + 14.0, -size.y)]
-	)
-	ear_l.color = body.color
-	container.add_child(ear_l)
-	var ear_r: Polygon2D = Polygon2D.new()
-	ear_r.polygon = PackedVector2Array(
-		[Vector2(hw - 14.0, -size.y), Vector2(hw - 8.0, -size.y - hh * 0.6), Vector2(hw, -size.y)]
-	)
-	ear_r.color = body.color
-	container.add_child(ear_r)
+	if threat.threat_kind == EntitySpeciesConfig.ThreatKind.SHOOTER:
+		var hat: Polygon2D = Polygon2D.new()
+		hat.polygon = PackedVector2Array(
+			[
+				Vector2(-hw * 1.2, -size.y),
+				Vector2(hw * 1.2, -size.y),
+				Vector2(hw * 0.7, -size.y - 12.0),
+				Vector2(-hw * 0.7, -size.y - 12.0),
+			]
+		)
+		hat.color = Color(0.68, 0.48, 0.22, 1.0)
+		container.add_child(hat)
+		var barrel: Polygon2D = Polygon2D.new()
+		barrel.polygon = PackedVector2Array(
+			[
+				Vector2(hw * 0.3, -hh),
+				Vector2(hw * 1.4, -size.y - 10.0),
+				Vector2(hw * 1.4 + 5.0, -size.y - 6.0),
+				Vector2(hw * 0.3 + 5.0, -hh + 4.0),
+			]
+		)
+		barrel.color = Color(0.22, 0.24, 0.28, 1.0)
+		container.add_child(barrel)
+	else:
+		var ear_l: Polygon2D = Polygon2D.new()
+		ear_l.polygon = PackedVector2Array(
+			[
+				Vector2(-hw, -size.y),
+				Vector2(-hw + 8.0, -size.y - hh * 0.6),
+				Vector2(-hw + 14.0, -size.y),
+			]
+		)
+		ear_l.color = body.color
+		container.add_child(ear_l)
+		var ear_r: Polygon2D = Polygon2D.new()
+		ear_r.polygon = PackedVector2Array(
+			[
+				Vector2(hw - 14.0, -size.y),
+				Vector2(hw - 8.0, -size.y - hh * 0.6),
+				Vector2(hw, -size.y),
+			]
+		)
+		ear_r.color = body.color
+		container.add_child(ear_r)
 	_threat_layer.add_child(container)
 	_threat_nodes[threat.threat_id] = container
 	return container
@@ -780,6 +900,25 @@ func _on_threat_telegraph_started(
 	):
 		_cat_hiss_sfx.pitch_scale = 1.15
 		_cat_hiss_sfx.play()
+	elif (
+		threat_kind == EntitySpeciesConfig.ThreatKind.SHOOTER
+		and _farmer_cock_sfx != null
+		and _farmer_cock_sfx.stream != null
+	):
+		_farmer_cock_sfx.pitch_scale = 1.0
+		_farmer_cock_sfx.play()
+
+
+func _on_threat_attack_launched(
+	_threat_id: StringName, threat_kind: int, _position: Vector2
+) -> void:
+	if (
+		threat_kind == EntitySpeciesConfig.ThreatKind.SHOOTER
+		and _farmer_shot_sfx != null
+		and _farmer_shot_sfx.stream != null
+	):
+		_farmer_shot_sfx.pitch_scale = 0.95
+		_farmer_shot_sfx.play()
 
 
 func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
@@ -984,6 +1123,13 @@ func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
 
 
 func _spawn_initial_ground_entities() -> void:
+	if _is_zone_2_active():
+		_spawn_species_group(&"chicken", CHICKEN_SPECIES, INITIAL_CHICKEN_X)
+		_spawn_species_group(&"sheep", SHEEP_SPECIES, INITIAL_SHEEP_X)
+		_spawn_species_group(&"cow", COW_SPECIES, INITIAL_COW_X)
+		_spawn_species_group(&"cat_passive", CAT_PASSIVE_SPECIES, INITIAL_PASSIVE_CAT_X)
+		_spawn_species_group(&"scrap", SCRAP_SPECIES, INITIAL_SCRAP_X)
+		return
 	_spawn_species_group(&"ant", ANT_SPECIES, INITIAL_ANT_X)
 	_spawn_species_group(&"cow", COW_SPECIES, INITIAL_COW_X)
 	_spawn_species_group(&"boulder", BOULDER_SPECIES, INITIAL_BOULDER_X)
@@ -1087,8 +1233,18 @@ func _on_blender_sfx_triggered(pitch_scale: float, _size_multiplier: float) -> v
 
 
 func _on_abduction_vocal_started(
-	_entity_id: StringName, species_category: int, slot_index: int, pitch_scale: float
+	entity_id: StringName, species_category: int, slot_index: int, pitch_scale: float
 ) -> void:
+	if (
+		(
+			String(entity_id).begins_with("cow")
+			or species_category == int(EntitySpeciesConfig.SpeciesCategory.LIVESTOCK)
+		)
+		and _cow_moo_sfx != null
+		and _cow_moo_sfx.stream != null
+	):
+		_cow_moo_sfx.pitch_scale = clampf(pitch_scale, 0.85, 1.05)
+		_cow_moo_sfx.play()
 	if slot_index < 0 or slot_index >= _panic_voice_players.size():
 		return
 	var player: AudioStreamPlayer = _panic_voice_players[slot_index]
