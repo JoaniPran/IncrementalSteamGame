@@ -232,6 +232,7 @@ func step_frame(
 		last_threat_events = threat_controller.step(
 			safe_dt, flight_state.position, DEFAULT_UFO_HIT_RADIUS, current_scale_level, is_paused
 		)
+		_convert_reclassified_threats_to_prey()
 	else:
 		last_threat_events = ThreatFrameEvents.new()
 	if inorganic_spawn_controller != null:
@@ -274,7 +275,71 @@ func get_last_threat_events() -> ThreatFrameEvents:
 func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
 	if threat_controller == null:
 		return []
-	return threat_controller.reclassify_for_scale(new_scale, last_threat_events)
+	var reclassified: Array[ThreatState] = threat_controller.reclassify_for_scale(
+		new_scale, last_threat_events
+	)
+	_convert_reclassified_threats_to_prey()
+	return reclassified
+
+
+func _convert_reclassified_threats_to_prey() -> void:
+	if threat_controller == null or abduction_controller == null:
+		return
+	var remaining: Array[ThreatState] = []
+	for threat: ThreatState in threat_controller.threats:
+		if threat == null:
+			continue
+		if threat.phase == ThreatState.Phase.PASSIVE_PREY and not threat.is_hostile:
+			_register_passive_threat_as_prey(threat)
+		else:
+			remaining.append(threat)
+	threat_controller.threats = remaining
+
+
+func _register_passive_threat_as_prey(threat: ThreatState) -> void:
+	var passive_cfg: EntitySpeciesConfig = _build_passive_species_config(threat.species_config)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	var min_x: float = threat_controller.patrol_min_x if threat_controller != null else 0.0
+	var max_x: float = threat_controller.patrol_max_x if threat_controller != null else 1280.0
+	entity.reset(
+		threat.threat_id,
+		passive_cfg,
+		threat.position,
+		threat.ground_y,
+		min_x,
+		max_x,
+		threat.patrol_direction
+	)
+	abduction_controller.register_entity(entity)
+
+
+static func _build_passive_species_config(src: EntitySpeciesConfig) -> EntitySpeciesConfig:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	if src != null:
+		cfg.species_id = src.species_id
+		cfg.species_category = src.species_category
+		cfg.kind = src.kind
+		cfg.mass_category = src.mass_category
+		cfg.scale_tier = src.scale_tier
+		cfg.is_organic = src.is_organic
+		cfg.base_biomass = src.base_biomass
+		cfg.scrap_base = src.scrap_base
+		cfg.effective_mass = src.effective_mass
+		cfg.is_static_ground = src.is_static_ground
+		cfg.size_multiplier = src.size_multiplier
+		cfg.weight_ratio = src.weight_ratio
+		cfg.resistance_factor = src.resistance_factor
+		cfg.patrol_speed = src.patrol_speed
+		cfg.visual_size = src.visual_size
+		cfg.display_color = src.display_color
+		cfg.emerges_from_terrain = src.emerges_from_terrain
+		cfg.lift_vocal_id = src.lift_vocal_id
+		cfg.reclassify_at_scale = src.reclassify_at_scale
+	cfg.is_hostile_threat = false
+	cfg.threat_kind = EntitySpeciesConfig.ThreatKind.NONE
+	cfg.attack_damage_percent = 0.0
+	cfg.sanitize()
+	return cfg
 
 
 func configure_inorganic_spawner(catalog: InorganicZoneCatalog) -> void:

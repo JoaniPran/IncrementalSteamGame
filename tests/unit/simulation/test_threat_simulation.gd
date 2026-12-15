@@ -471,3 +471,93 @@ func test_zone2_farmer_fires_pellets_and_damages_hovering_ufo_with_loot_discount
 		session.pending_scrap.eq(BigNumber.from_non_negative(300.0)),
 		"Pellet hit must discount unconsolidated pending_scrap by 25%"
 	)
+
+
+func test_scale2_reclassified_cat_becomes_abducible_prey_for_biomass() -> void:
+	var cat_res: Resource = ResourceLoader.load("res://src/data/entities/cat_garden.tres")
+	var cat_def: EntitySpeciesDefinition = cat_res as EntitySpeciesDefinition
+	assert_not_null(cat_def)
+	var cat_cfg: EntitySpeciesConfig = cat_def.to_config()
+	assert_eq(cat_cfg.reclassify_at_scale, 2)
+
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var gy: float = session.airspace_bounds.ground_y
+	session.current_scale_level = 1
+	session.flight_state.position = Vector2(300.0, gy - 180.0)
+	var cat: ThreatState = ThreatState.from_species_config(
+		&"cat_z1_evolve", cat_cfg, Vector2(300.0, gy), gy
+	)
+	session.threat_controller.add_threat(cat)
+	assert_eq(session.abduction_controller.entities.size(), 0)
+
+	# Evolve to Scale 2 (400 M.I.)
+	session.current_scale_level = 2
+	session.step_frame(1.0 / 60.0, Vector2(300.0, gy - 180.0), Vector2.ZERO, false)
+
+	assert_false(cat.is_hostile, "Cat must become non-hostile at Scale 2")
+	assert_eq(
+		session.threat_controller.threats.size(),
+		0,
+		"Reclassified Cat must move out of ThreatController into AbductionLoopController"
+	)
+	assert_eq(
+		session.abduction_controller.entities.size(),
+		1,
+		"Reclassified Cat must be registered as abducible TerrainEntityState"
+	)
+	var cat_prey: TerrainEntityState = session.abduction_controller.entities[0]
+	assert_false(cat_prey.config.is_hostile_threat)
+
+	# Hold tractor beam while tracking Cat until lifted and blended for Biomass
+	for _i: int in range(600):
+		session.step_frame(1.0 / 60.0, Vector2(cat_prey.position.x, gy - 180.0), Vector2.ZERO, true)
+		if session.pending_biomass.gt(BigNumber.zero()):
+			break
+
+	assert_true(
+		session.pending_biomass.gt(BigNumber.zero()),
+		"Reclassified Scale 2 Cat must be abducible and award Biomass"
+	)
+
+
+func test_zone2_farmer_hostile_at_scale2_and_abducible_at_scale3() -> void:
+	var farmer_res: Resource = ResourceLoader.load("res://src/data/entities/farmer_shotgun.tres")
+	var farmer_def: EntitySpeciesDefinition = farmer_res as EntitySpeciesDefinition
+	assert_not_null(farmer_def)
+	var farmer_cfg: EntitySpeciesConfig = farmer_def.to_config()
+	assert_eq(farmer_cfg.reclassify_at_scale, 3)
+
+	var session: IncursionSession = IncursionSession.new(GameState.ZONE_2_FARM, 1.35)
+	var gy: float = session.airspace_bounds.ground_y
+	session.current_scale_level = 2
+	session.flight_state.position = Vector2(300.0, gy - 180.0)
+	var farmer: ThreatState = ThreatState.from_species_config(
+		&"farmer_z2_scale", farmer_cfg, Vector2(300.0, gy), gy
+	)
+	session.threat_controller.add_threat(farmer)
+
+	# At Scale 2, Farmer stays hostile and is NOT moved to abduction_controller
+	session.step_frame(1.0 / 60.0, Vector2(300.0, gy - 180.0), Vector2.ZERO, false)
+	assert_true(farmer.is_hostile, "Farmer must remain hostile at Scale 2")
+	assert_eq(session.threat_controller.threats.size(), 1)
+	assert_eq(session.abduction_controller.entities.size(), 0)
+
+	# At Scale 3, Farmer reclassifies to passive prey and becomes abducible
+	session.current_scale_level = 3
+	session.step_frame(1.0 / 60.0, Vector2(300.0, gy - 180.0), Vector2.ZERO, false)
+	assert_false(farmer.is_hostile, "Farmer must become passive at Scale 3")
+	assert_eq(session.threat_controller.threats.size(), 0)
+	assert_eq(session.abduction_controller.entities.size(), 1)
+
+	var farmer_prey: TerrainEntityState = session.abduction_controller.entities[0]
+	for _i: int in range(600):
+		session.step_frame(
+			1.0 / 60.0, Vector2(farmer_prey.position.x, gy - 180.0), Vector2.ZERO, true
+		)
+		if session.pending_biomass.gt(BigNumber.zero()):
+			break
+
+	assert_true(
+		session.pending_biomass.gt(BigNumber.zero()),
+		"Reclassified Scale 3 Farmer must be abducible and award Biomass"
+	)
