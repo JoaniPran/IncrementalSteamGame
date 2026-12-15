@@ -46,6 +46,7 @@ signal scale_evolution_completed(new_scale: int)
 signal incursion_hud_scrap_updated(
 	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
 )
+signal zone_selection_changed(zone_id: StringName, is_unlocked: bool)
 signal threat_telegraph_started(threat_id: StringName, threat_kind: int, position: Vector2)
 signal threat_attack_launched(threat_id: StringName, threat_kind: int, position: Vector2)
 signal threat_reclassified_passive(threat_id: StringName, species_id: StringName)
@@ -304,6 +305,24 @@ func _close_incursion(
 	state_changed.emit(_game_state.duplicate_state())
 	_current_screen = Screen.MOTHERSHIP
 	screen_requested.emit(Screen.MOTHERSHIP)
+	return true
+
+
+func get_highest_unlocked_zone() -> StringName:
+	_ensure_dependencies()
+	if _game_state == null:
+		return GameState.ZONE_1_MICRO_GARDEN
+	return _game_state.get_highest_unlocked_zone()
+
+
+func select_incursion_zone(zone_id: StringName) -> bool:
+	_ensure_dependencies()
+	if _game_state == null:
+		return false
+	if not _game_state.select_zone(zone_id):
+		return false
+	zone_selection_changed.emit(zone_id, true)
+	state_changed.emit(_game_state.duplicate_state())
 	return true
 
 

@@ -204,3 +204,21 @@ func test_bignumber_formatting_supports_k_m_b_t_magnitudes() -> void:
 	assert_eq(BigNumber.from_non_negative(2500000.0).format_display(), "2.50e6")
 	assert_eq(BigNumber.from_non_negative(3500000000.0).format_display(), "3.50e9")
 	assert_eq(BigNumber.from_non_negative(4500000000000.0).format_display(), "4.50e12")
+
+
+func test_game_state_zone_unlock_and_selection_helpers() -> void:
+	var state: GameState = GameState.create_new_game()
+	assert_true(state.is_zone_unlocked(GameState.ZONE_1_MICRO_GARDEN))
+	assert_false(state.is_zone_unlocked(GameState.ZONE_2_FARM))
+	assert_false(state.is_zone_unlocked(&"unknown_zone"))
+	assert_eq(state.get_highest_unlocked_zone(), GameState.ZONE_1_MICRO_GARDEN)
+	assert_false(state.select_zone(GameState.ZONE_2_FARM))
+	assert_eq(state.active_zone, GameState.ZONE_1_MICRO_GARDEN)
+
+	state.scale_level = 2
+	assert_true(state.is_zone_unlocked(GameState.ZONE_2_FARM))
+	assert_eq(state.get_highest_unlocked_zone(), GameState.ZONE_2_FARM)
+	assert_true(state.select_zone(GameState.ZONE_2_FARM))
+	assert_eq(state.active_zone, GameState.ZONE_2_FARM)
+	assert_true(state.select_zone(GameState.ZONE_1_MICRO_GARDEN))
+	assert_eq(state.active_zone, GameState.ZONE_1_MICRO_GARDEN)

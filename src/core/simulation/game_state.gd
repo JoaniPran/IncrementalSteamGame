@@ -2,6 +2,7 @@ class_name GameState
 extends RefCounted
 
 const ZONE_1_MICRO_GARDEN: StringName = &"zone_1_micro_garden"
+const ZONE_2_FARM: StringName = &"zone_2_farm"
 const MIN_SCALE_LEVEL: int = 1
 const MAX_SCALE_LEVEL: int = 10
 
@@ -32,6 +33,25 @@ func get_upgrade_level(upgrade_id: StringName) -> int:
 	if not upgrade_levels.has(upgrade_id):
 		return 0
 	return maxi(upgrade_levels[upgrade_id], 0)
+
+
+func is_zone_unlocked(zone_id: StringName) -> bool:
+	if zone_id == ZONE_1_MICRO_GARDEN:
+		return true
+	if zone_id == ZONE_2_FARM:
+		return scale_level >= 2
+	return false
+
+
+func get_highest_unlocked_zone() -> StringName:
+	return ZONE_2_FARM if scale_level >= 2 else ZONE_1_MICRO_GARDEN
+
+
+func select_zone(zone_id: StringName) -> bool:
+	if not is_zone_unlocked(zone_id):
+		return false
+	active_zone = zone_id
+	return true
 
 
 func duplicate_state() -> GameState:
