@@ -21,6 +21,12 @@ enum MassCategory {
 	COLOSSAL = 3,
 }
 
+enum ThreatKind {
+	NONE = -1,
+	LEAPER = 0,
+	RANGED_BURST = 1,
+}
+
 const DEFAULT_SPECIES_ID: StringName = &"ant"
 const MIN_RESISTANCE_FACTOR: float = 0.05
 const MIN_SCALE_TIER: int = 1
@@ -42,6 +48,12 @@ var resistance_factor: float = 1.0
 var patrol_speed: float = 48.0
 var visual_size: Vector2 = Vector2(18.0, 10.0)
 var display_color: Color = Color(0.28, 0.12, 0.08, 1.0)
+var emerges_from_terrain: bool = false
+var lift_vocal_id: StringName = &""
+var is_hostile_threat: bool = false
+var threat_kind: ThreatKind = ThreatKind.NONE
+var reclassify_at_scale: int = 0
+var attack_damage_percent: float = 0.0
 
 
 func sanitize() -> void:
@@ -59,6 +71,8 @@ func sanitize() -> void:
 	if is_nan(resistance_factor) or is_inf(resistance_factor) or resistance_factor <= 0.0:
 		resistance_factor = MIN_RESISTANCE_FACTOR
 	patrol_speed = _sanitize_non_negative(patrol_speed)
+	reclassify_at_scale = maxi(reclassify_at_scale, 0)
+	attack_damage_percent = clampf(_sanitize_non_negative(attack_damage_percent), 0.0, 100.0)
 
 
 static func _sanitize_non_negative(value: float) -> float:

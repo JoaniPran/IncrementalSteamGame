@@ -21,6 +21,12 @@ enum MassCategory {
 	COLOSSAL = 3,
 }
 
+enum ThreatKind {
+	NONE = -1,
+	LEAPER = 0,
+	RANGED_BURST = 1,
+}
+
 const _ENTITY_SPECIES_CONFIG_PATH: String = "res://src/core/simulation/entity_species_config.gd"
 
 @export var species_id: StringName = &"ant"
@@ -39,6 +45,12 @@ const _ENTITY_SPECIES_CONFIG_PATH: String = "res://src/core/simulation/entity_sp
 @export_range(0.0, 1000.0, 1.0) var patrol_speed: float = 48.0
 @export var visual_size: Vector2 = Vector2(18.0, 10.0)
 @export var display_color: Color = Color(0.28, 0.12, 0.08, 1.0)
+@export var emerges_from_terrain: bool = false
+@export var lift_vocal_id: StringName = &""
+@export var is_hostile_threat: bool = false
+@export var threat_kind: ThreatKind = ThreatKind.NONE
+@export_range(0, 4, 1) var reclassify_at_scale: int = 0
+@export_range(0.0, 100.0, 0.5) var attack_damage_percent: float = 0.0
 
 
 func to_config() -> RefCounted:
@@ -64,4 +76,10 @@ func to_config() -> RefCounted:
 	config.set(&"patrol_speed", patrol_speed)
 	config.set(&"visual_size", visual_size)
 	config.set(&"display_color", display_color)
+	config.set(&"emerges_from_terrain", emerges_from_terrain)
+	config.set(&"lift_vocal_id", lift_vocal_id)
+	config.set(&"is_hostile_threat", is_hostile_threat)
+	config.set(&"threat_kind", int(threat_kind))
+	config.set(&"reclassify_at_scale", reclassify_at_scale)
+	config.set(&"attack_damage_percent", attack_damage_percent)
 	return config
