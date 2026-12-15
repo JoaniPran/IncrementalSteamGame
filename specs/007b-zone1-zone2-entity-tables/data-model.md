@@ -69,10 +69,14 @@
 | `remaining_lifetime` | `float` | Bounded TTL so off-screen pellets despawn cleanly |
 | `is_active` | `bool` | `false` on hit, TTL expiry, or round exit |
 
+### `IncursionAbductionParams` Extensions (`src/core/simulation/incursion_abduction_params.gd`)
+- `hit_loot_discount_fraction: float = 0.25` — configurable fraction (`[0.0, 1.0]`) of `pending_biomass` and `pending_scrap` lost on threat impact.
+- `cat_leap_damage_percent: float = 25.0` — default Hull Integrity damage per Cat leap impact.
+- `farmer_pellet_damage_percent: float = 15.0` — default Hull Integrity damage per Farmer pellet impact.
+
 ### `IncursionSession` Extensions (`src/core/simulation/incursion_session.gd`)
 - `threat_controller: ThreatController` — owns active `ThreatState` and `ProjectileState` arrays; stepped with `safe_dt` only when not paused/finished; cleared completely on `finish()`.
-- `hit_loot_discount_fraction: float = 0.25` — configurable fraction of `pending_biomass` and `pending_scrap` lost on threat impact.
-- `apply_threat_hit(damage_percent: float) -> ThreatHitResult` — clamps `ufo_integrity_percent` to `[0.0, 100.0]`, resets `abduction_controller.manual_streak = 0`, discounts `pending_biomass` and `pending_scrap` in `BigNumber` (`sub_clamped` / `mul` with `1.0 - fraction`), and triggers `finish(FinishReason.ABORTO_EMERGENCIA)` at most once if `ufo_integrity_percent <= 0.0`.
+- `apply_threat_hit(damage_percent: float) -> ThreatHitResult` — clamps `ufo_integrity_percent` to `[0.0, 100.0]`, resets `abduction_controller.manual_streak = 0`, discounts `pending_biomass` and `pending_scrap` by `abduction_controller.params.hit_loot_discount_fraction` in `BigNumber` (`sub_clamped` / `mul` with `1.0 - fraction`), and triggers `finish(FinishReason.ABORTO_EMERGENCIA)` at most once if `ufo_integrity_percent <= 0.0`.
 - `on_scale_level_changed(new_scale: int)` — immediately notifies `threat_controller.reclassify_for_scale(new_scale)` so active Cats in Zone 1 cancel any telegraph/leap and convert to passive abducible prey.
 
 ### `GameState` Extensions (`src/core/simulation/game_state.gd`)

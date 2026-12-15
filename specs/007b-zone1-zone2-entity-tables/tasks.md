@@ -31,7 +31,7 @@
 **⚠️ CRITICAL**: Complete this phase before starting User Stories 1–4.
 
 - [ ] T003 [P] Create pure `ZoneConfig` (`RefCounted`) in `src/core/simulation/zone_config.gd` (+ `.uid`) representing `zone_id`, `display_name`, `required_scale`, `framing_scale`, `parallax_profile_id`, organic/threat config arrays, and inorganic catalog reference
-- [ ] T004 [P] Create `ZoneDefinition` (`Resource`) in `src/data/zone_definition.gd` (+ `.uid`) with `to_config()` conversion enforcing `data-model.md` constraints (`ZoneDefinition.zone_id`, `ZoneDefinition.required_scale >= 1`, `ZoneDefinition.framing_scale > 0.0`, `ZoneDefinition.organic_entries`, `ZoneDefinition.inorganic_catalog`)
+- [ ] T004 [P] Create `ZoneDefinition` (`Resource`) in `src/data/zone_definition.gd` (+ `.uid`) with `to_config()` conversion enforcing `data-model.md` constraints (`ZoneDefinition.zone_id`, `ZoneDefinition.display_name`, `ZoneDefinition.required_scale >= 1`, `ZoneDefinition.framing_scale > 0.0`, `ZoneDefinition.parallax_profile_id`, `ZoneDefinition.organic_entries`, `ZoneDefinition.inorganic_catalog`)
 - [ ] T005 [P] Extend `EntitySpeciesDefinition` in `src/data/entity_species_definition.gd` and `EntitySpeciesConfig` in `src/core/simulation/entity_species_config.gd` with optional `emerges_from_terrain`, `lift_vocal_id`, `is_hostile_threat`, `threat_kind`, `reclassify_at_scale`, and `attack_damage_percent` fields
 - [ ] T006 [P] Create pure `ThreatState` (`RefCounted`) in `src/core/simulation/threat_state.gd` (+ `.uid`) implementing `ThreatState.threat_kind`, `ThreatState.phase` (`PATROL`, `TELEGRAPH`, `ATTACKING`, `COOLDOWN`, `PASSIVE_PREY`), `ThreatState.reclassify_at_scale`, `ThreatState.is_hostile`, and `ThreatState.attack_damage_percent` per `data-model.md`
 - [ ] T007 [P] Create pure `ProjectileState` (`RefCounted`) and `ThreatFrameEvents` (`RefCounted`) in `src/core/simulation/projectile_state.gd` (+ `.uid`) and `src/core/simulation/threat_frame_events.gd` (+ `.uid`) enforcing `ProjectileState.damage_percent`, `ProjectileState.remaining_lifetime`, and `ProjectileState.is_active` per `data-model.md`
@@ -82,9 +82,9 @@
 - [ ] T020 [P] [US2] Create Zone 2 species `.tres` assets (`chicken_farm.tres`, `sheep_farm.tres`, `cat_passive.tres`, `farmer_shotgun.tres` + `.uid` files) and verify `cow_large.tres` `lift_vocal_id` in `src/data/entities/`
 - [ ] T021 [US2] Create `src/data/zones/zone_2_farm.tres` (+ `.uid`) referencing Zone 2 organic prey, passive Cat, `src/data/inorganic_catalogs/zone_2_farm.tres` (Shovel, Metal Bucket, Bicycle), and `farmer_shotgun.tres` (`ZoneDefinition.required_scale = 2`) (depends on T004, T020)
 - [ ] T022 [US2] Implement Farmer aim/telegraph, upward multi-pellet burst spawning, and bounded projectile lifetime/cleanup in `src/core/simulation/threat_controller.gd` (depends on T018, T019)
-- [ ] T023 [US2] Add Zone 2 selection/unlock helpers (`GameState.is_zone_unlocked()`, `GameState.get_highest_unlocked_zone()`, `GameState.select_zone()`) in `src/core/simulation/game_state.gd` and expose `select_incursion_zone()` / `zone_selection_changed` in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
+- [ ] T023 [US2] Add Zone 2 selection/unlock helpers (`GameState.is_zone_unlocked()`, `GameState.get_highest_unlocked_zone()`, `GameState.select_zone()` updating `GameState.active_zone` per `data-model.md`) in `src/core/simulation/game_state.gd` and expose `select_incursion_zone()` / `zone_selection_changed` in `src/services/game_session.gd` per `contracts/zone-threat-interface.md`
 - [ ] T024 [US2] Add Mothership zone selector UI widget in `src/ui/mothership/mothership.gd` and `src/ui/mothership/Mothership.tscn` locking Zone 2 below Scale 2 and pre-selecting highest unlocked zone at Scale 2+ (depends on T023)
-- [ ] T025 [US2] Add Zone 2 rural 2.5D parallax profile, Scale 2 framing, Cow lift moo SFX, Bicycle overload sparks/bounce, and Farmer aim/cocking/burst visuals & audio in `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (depends on T021, T022, T023)
+- [ ] T025 [US2] Add Zone 2 rural 2.5D parallax profile, Scale 2 framing, Cow lift moo SFX, Bicycle overload sparks/bounce, and Farmer aim/cocking/burst visuals & audio in the shared 2.5D incursion scene `src/ui/incursion/incursion_zone_1.gd` and `src/ui/incursion/IncursionZone1.tscn` (reused for Zones 1 and 2) (depends on T021, T022, T023)
 
 **Checkpoint**: User Stories 1 and 2 both work independently; players can progress from Zone 1 (Scale 1) into Zone 2 (Scale 2).
 
@@ -102,8 +102,8 @@
 
 ### Implementation for User Story 3
 
-- [ ] T027 [US3] Add configurable `hit_loot_discount_fraction` (`0.25`), `cat_leap_damage_percent` (`25.0`), and `farmer_pellet_damage_percent` (`15.0`) to `src/core/simulation/incursion_abduction_params.gd`
-- [ ] T028 [US3] Implement `IncursionSession.apply_threat_hit()` (clamping `ufo_integrity_percent` to `[0.0, 100.0]`, resetting `manual_streak = 0`, discounting `pending_biomass` & `pending_scrap` in `BigNumber`, and guarding single-trigger `ABORTO_EMERGENCIA`) in `src/core/simulation/incursion_session.gd` (depends on T026, T027)
+- [ ] T027 [US3] Add configurable `IncursionAbductionParams.hit_loot_discount_fraction` (`0.25`, `[0.0, 1.0]`), `IncursionAbductionParams.cat_leap_damage_percent` (`25.0`), and `IncursionAbductionParams.farmer_pellet_damage_percent` (`15.0`) per `data-model.md` in `src/core/simulation/incursion_abduction_params.gd`
+- [ ] T028 [US3] Implement `IncursionSession.apply_threat_hit()` (clamping `ufo_integrity_percent` to `[0.0, 100.0]`, resetting `manual_streak = 0`, discounting `pending_biomass` & `pending_scrap` by `IncursionAbductionParams.hit_loot_discount_fraction` in `BigNumber` per `data-model.md`, and guarding single-trigger `ABORTO_EMERGENCIA`) in `src/core/simulation/incursion_session.gd` (depends on T026, T027)
 - [ ] T029 [US3] Wire UFO–Cat and UFO–pellet collision resolution to `apply_threat_hit()`, emit `ufo_threat_hit` in `src/services/game_session.gd`, and update Hull Integrity / hit feedback in `src/ui/incursion/incursion_hud.gd` and `src/ui/incursion/IncursionHud.tscn` (depends on T028)
 
 **Checkpoint**: All threat impacts, loot penalties, and Emergency Aborts enforce mathematical and persistence invariants.
