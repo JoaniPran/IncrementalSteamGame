@@ -16,6 +16,9 @@ var liftoff_vocal_threshold_px: float = 10.0
 var abduction_speed_multiplier: float = 0.40
 var drag_response: float = 20.0
 var lateral_speed_cap_factor: float = 1.25
+var hit_loot_discount_fraction: float = 0.25
+var cat_leap_damage_percent: float = 25.0
+var farmer_pellet_damage_percent: float = 15.0
 
 
 func sanitize() -> void:
@@ -30,6 +33,11 @@ func sanitize() -> void:
 	abduction_speed_multiplier = _sanitize_non_negative(abduction_speed_multiplier)
 	drag_response = _sanitize_non_negative(drag_response)
 	lateral_speed_cap_factor = _sanitize_non_negative(lateral_speed_cap_factor)
+	hit_loot_discount_fraction = clampf(
+		_sanitize_non_negative(hit_loot_discount_fraction), 0.0, 1.0
+	)
+	cat_leap_damage_percent = _sanitize_non_negative(cat_leap_damage_percent)
+	farmer_pellet_damage_percent = _sanitize_non_negative(farmer_pellet_damage_percent)
 
 
 static func _sanitize_non_negative(value: float) -> float:
