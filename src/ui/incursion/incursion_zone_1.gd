@@ -434,6 +434,9 @@ func _connect_session_signals() -> void:
 	if not GameSession.threat_attack_launched.is_connected(_on_threat_attack_launched):
 		var err_ta: Error = GameSession.threat_attack_launched.connect(_on_threat_attack_launched)
 		assert(err_ta == OK)
+	if not GameSession.incursion_ended.is_connected(_on_incursion_ended):
+		var err_ie: Error = GameSession.incursion_ended.connect(_on_incursion_ended)
+		assert(err_ie == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -461,6 +464,8 @@ func _disconnect_session_signals() -> void:
 		GameSession.threat_telegraph_started.disconnect(_on_threat_telegraph_started)
 	if GameSession.threat_attack_launched.is_connected(_on_threat_attack_launched):
 		GameSession.threat_attack_launched.disconnect(_on_threat_attack_launched)
+	if GameSession.incursion_ended.is_connected(_on_incursion_ended):
+		GameSession.incursion_ended.disconnect(_on_incursion_ended)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
@@ -841,7 +846,7 @@ func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
 		else Color(0.88, 0.56, 0.26, 1.0)
 	)
 	container.add_child(body)
-	if threat.threat_kind == EntitySpeciesConfig.ThreatKind.SHOOTER:
+	if threat.threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST:
 		var hat: Polygon2D = Polygon2D.new()
 		hat.polygon = PackedVector2Array(
 			[
@@ -901,7 +906,7 @@ func _on_threat_telegraph_started(
 		_cat_hiss_sfx.pitch_scale = 1.15
 		_cat_hiss_sfx.play()
 	elif (
-		threat_kind == EntitySpeciesConfig.ThreatKind.SHOOTER
+		threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST
 		and _farmer_cock_sfx != null
 		and _farmer_cock_sfx.stream != null
 	):
@@ -913,7 +918,7 @@ func _on_threat_attack_launched(
 	_threat_id: StringName, threat_kind: int, _position: Vector2
 ) -> void:
 	if (
-		threat_kind == EntitySpeciesConfig.ThreatKind.SHOOTER
+		threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST
 		and _farmer_shot_sfx != null
 		and _farmer_shot_sfx.stream != null
 	):
@@ -1269,7 +1274,35 @@ func _on_abduction_vocal_stopped(_entity_id: StringName, slot_index: int) -> voi
 		player.stop()
 
 
+func _on_incursion_ended(_was_aborted: bool) -> void:
+	_clear_threat_and_projectile_nodes()
+	for sfx: AudioStreamPlayer in [_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx]:
+		if sfx != null and sfx.playing:
+			sfx.stop()
+
+
+func _clear_threat_and_projectile_nodes() -> void:
+	for node_val: Variant in _threat_nodes.values():
+		if node_val is Node and is_instance_valid(node_val):
+			(node_val as Node).queue_free()
+	_threat_nodes.clear()
+	for node_val: Variant in _projectile_nodes.values():
+		if node_val is Node and is_instance_valid(node_val):
+			(node_val as Node).queue_free()
+	_projectile_nodes.clear()
+
+
 func _on_incursion_pause_changed(is_paused: bool) -> void:
+	var layer_mode: ProcessMode = (
+		Node.PROCESS_MODE_DISABLED if is_paused else Node.PROCESS_MODE_INHERIT
+	)
+	if _threat_layer != null:
+		_threat_layer.process_mode = layer_mode
+	if _projectile_layer != null:
+		_projectile_layer.process_mode = layer_mode
+	for sfx: AudioStreamPlayer in [_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx]:
+		if sfx != null:
+			sfx.stream_paused = is_paused
 	if not is_paused:
 		if _impulse_tween != null and _impulse_tween.is_valid():
 			_impulse_tween.play()
