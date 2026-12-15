@@ -25,6 +25,8 @@ var _scrap_pop_tween: Tween = null
 @onready var _fuel_critical_label: Label = %FuelCriticalLabel
 @onready var _integrity_label: Label = %IntegrityLabel
 @onready var _biomass_label: Label = %BiomassLabel
+var _scale_label: Label = null
+var _scale_progress_bar: ProgressBar = null
 @onready var _scrap_label: Label = %ScrapLabel
 @onready var _streak_label: Label = %StreakLabel
 
@@ -64,6 +66,7 @@ func _apply_scifi_theme() -> void:
 	BioUiPalette.apply_comic_label_style(_fuel_critical_label, BioUiPalette.DANGER_RED, 18, 6)
 	BioUiPalette.apply_comic_label_style(_integrity_label, BioUiPalette.TEXT_PRIMARY, 18, 5)
 	BioUiPalette.apply_comic_label_style(_biomass_label, BioUiPalette.BIOMASS_NEON, 19, 6)
+	_ensure_scrap_scale_widgets()
 	BioUiPalette.apply_comic_label_style(_scrap_label, BioUiPalette.SCRAP_AMBER, 19, 6)
 	BioUiPalette.apply_comic_label_style(_streak_label, BioUiPalette.COMIC_YELLOW, 18, 5)
 	BioUiPalette.apply_progress_bar_style(_antimatter_bar, BioUiPalette.CYAN_PRIMARY)
@@ -140,6 +143,11 @@ func _connect_session_signals() -> void:
 			_on_incursion_biomass_changed
 		)
 		assert(err_bio == OK)
+	if not GameSession.incursion_hud_scrap_updated.is_connected(_on_incursion_hud_scrap_updated):
+		var err_scrap: Error = GameSession.incursion_hud_scrap_updated.connect(
+			_on_incursion_hud_scrap_updated
+		)
+		assert(err_scrap == OK)
 	if not GameSession.incursion_streak_changed.is_connected(_on_incursion_streak_changed):
 		var err_streak: Error = GameSession.incursion_streak_changed.connect(
 			_on_incursion_streak_changed
@@ -174,6 +182,8 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_started.disconnect(_on_incursion_started)
 	if GameSession.incursion_biomass_changed.is_connected(_on_incursion_biomass_changed):
 		GameSession.incursion_biomass_changed.disconnect(_on_incursion_biomass_changed)
+	if GameSession.incursion_hud_scrap_updated.is_connected(_on_incursion_hud_scrap_updated):
+		GameSession.incursion_hud_scrap_updated.disconnect(_on_incursion_hud_scrap_updated)
 	if GameSession.incursion_streak_changed.is_connected(_on_incursion_streak_changed):
 		GameSession.incursion_streak_changed.disconnect(_on_incursion_streak_changed)
 	if GameSession.incursion_pause_changed.is_connected(_on_incursion_pause_changed):
@@ -249,6 +259,39 @@ func _update_scrap(formatted_display: String, animate_pop: bool) -> void:
 	if animate_pop and formatted_display != _last_scrap_display and formatted_display != "0":
 		_trigger_counter_pop(_scrap_label, false)
 	_last_scrap_display = formatted_display
+
+
+func _ensure_scrap_scale_widgets() -> void:
+	if _scale_label != null or _biomass_label == null:
+		return
+	var parent_node: Node = _biomass_label.get_parent()
+	if parent_node == null:
+		return
+	_scale_label = Label.new()
+	_scale_label.name = "ScaleLabel"
+	_scale_label.text = "Escala %d" % GameSession.get_current_scale_level()
+	parent_node.add_child(_scale_label)
+
+	_scale_progress_bar = ProgressBar.new()
+	_scale_progress_bar.name = "ScaleProgressBar"
+	_scale_progress_bar.min_value = 0.0
+	_scale_progress_bar.max_value = 1.0
+	_scale_progress_bar.value = 0.0
+	_scale_progress_bar.show_percentage = false
+	_scale_progress_bar.custom_minimum_size = Vector2(120.0, 10.0)
+	parent_node.add_child(_scale_progress_bar)
+
+
+func _on_incursion_hud_scrap_updated(
+	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
+) -> void:
+	if _scrap_label != null:
+		var formatted: String = pending_scrap.format_short() if pending_scrap != null else "0"
+		_update_scrap(formatted, true)
+	if _scale_label != null:
+		_scale_label.text = "Escala %d" % current_scale
+	if _scale_progress_bar != null:
+		_scale_progress_bar.value = clampf(progress_ratio, 0.0, 1.0)
 
 
 func _trigger_counter_pop(label: Label, is_biomass: bool) -> void:
