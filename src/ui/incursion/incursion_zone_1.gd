@@ -900,6 +900,32 @@ func _trigger_hatch_particles(gore_enabled: bool) -> void:
 	_hatch_particles.emitting = true
 
 
+func _trigger_incandescent_sparks() -> void:
+	# Orange/yellow incandescent sparks, independent of Satirical Gore Mode.
+	_hatch_particles.color = Color(1.0, 0.72, 0.18, 1.0)
+	_hatch_particles.restart()
+	_hatch_particles.emitting = true
+
+
+func _play_metallic_crusher_sfx(pitch_scale: float) -> void:
+	if _blender_players.is_empty():
+		return
+	var player: AudioStreamPlayer = _blender_players[_blender_cursor % _blender_players.size()]
+	_blender_cursor = (_blender_cursor + 1) % _blender_players.size()
+	player.pitch_scale = clampf(pitch_scale, 0.85, 1.15)
+	player.play()
+
+
+func _apply_damped_screen_shake(shake_amp: float) -> void:
+	if shake_amp <= 0.01:
+		position = Vector2.ZERO
+		return
+	position = Vector2(
+		randf_range(-shake_amp, shake_amp),
+		randf_range(-shake_amp, shake_amp)
+	)
+
+
 func _on_blender_sfx_triggered(pitch_scale: float, _size_multiplier: float) -> void:
 	if _blender_players.is_empty():
 		return
