@@ -125,7 +125,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 - [x] T206 [US4] Extend `src/core/simulation/game_state.gd` and `src/core/simulation/incursion_session.gd` with `FinishReason.ABORTO_EMERGENCIA`, real-time `effective_scrap` threshold evaluation, `ScaleEvolutionTransition` stepping, immediate threat reclassification (`contracts/threat_reclassification.md`), and monotonic `GameState.scale_level` / `GameState.irreversible_scrap_floor` / `GameState.scrap` updates per `data-model.md` §1.6
 - [x] T207 [US4] Extend `src/services/game_session.gd` with typed signals (`scrap_collected`, `scale_evolution_started`, `scale_evolution_progressed`, `scale_evolution_completed`, `incursion_hud_scrap_updated`), `abort_incursion_emergency()`, and immediate atomic `SaveStore` persistence on scale crossing per `contracts/game_session_scrap_scale.md`
 - [x] T208 [P] [US4] Extend `src/ui/incursion/incursion_hud.gd` to display pending round Scrap (M.I.), current Scale level, and compact progress bar/indicator toward the next enabled threshold using `effective_scrap`
-- [ ] T209 [US4] Extend `src/ui/incursion/incursion_zone_1.gd` to apply `0.6 s` interpolated UFO visual scale, tractor beam width, and proportional 2.5D camera/parallax zoom-out with energy flash and metallic expansion SFX
+- [x] T209 [US4] Extend `src/ui/incursion/incursion_zone_1.gd` to apply `0.6 s` interpolated UFO visual scale, tractor beam width, and proportional 2.5D camera/parallax zoom-out with energy flash and metallic expansion SFX
 
 **Checkpoint**: All 4 P1 User Stories are complete and independently testable.
 

@@ -296,6 +296,35 @@ func _update_camera_follow(delta: float) -> void:
 	_zone_camera.position.x = result.camera_x
 
 
+func _on_scale_evolution_started(_from_scale: int, _to_scale: int) -> void:
+	if _ufo_hull_sprite != null:
+		var tween: Tween = create_tween()
+		tween.tween_property(_ufo_hull_sprite, "modulate", Color(1.8, 2.0, 2.2, 1.0), 0.15)
+		tween.tween_property(_ufo_hull_sprite, "modulate", Color.WHITE, 0.45)
+	if _tractor_beam_sfx != null and _tractor_beam_sfx.stream != null:
+		_tractor_beam_sfx.pitch_scale = 0.72
+		_tractor_beam_sfx.play()
+
+
+func _on_scale_evolution_progressed(
+	_progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
+) -> void:
+	if _ufo_node != null:
+		_ufo_node.scale = Vector2.ONE * visual_scale
+	if _ufo_ground_shadow != null:
+		_ufo_ground_shadow.scale = Vector2.ONE * visual_scale
+	if _tractor_beam != null:
+		_tractor_beam.scale.x = beam_width_mult
+	var cam: Camera2D = get_viewport().get_camera_2d() if is_inside_tree() else null
+	if cam != null and framing_scale > 0.0:
+		cam.zoom = Vector2.ONE * (1.0 / framing_scale)
+
+
+func _on_scale_evolution_completed(_new_scale: int) -> void:
+	if _ufo_hull_sprite != null:
+		_ufo_hull_sprite.modulate = Color.WHITE
+
+
 func _connect_session_signals() -> void:
 	if not GameSession.entity_abducted_feedback.is_connected(_on_entity_abducted_feedback):
 		var err_fb: Error = GameSession.entity_abducted_feedback.connect(
@@ -326,6 +355,21 @@ func _connect_session_signals() -> void:
 			_on_incursion_retreat_started
 		)
 		assert(err_ret == OK)
+	if not GameSession.scale_evolution_started.is_connected(_on_scale_evolution_started):
+		var err_ss: Error = GameSession.scale_evolution_started.connect(
+			_on_scale_evolution_started
+		)
+		assert(err_ss == OK)
+	if not GameSession.scale_evolution_progressed.is_connected(_on_scale_evolution_progressed):
+		var err_sp: Error = GameSession.scale_evolution_progressed.connect(
+			_on_scale_evolution_progressed
+		)
+		assert(err_sp == OK)
+	if not GameSession.scale_evolution_completed.is_connected(_on_scale_evolution_completed):
+		var err_sc: Error = GameSession.scale_evolution_completed.connect(
+			_on_scale_evolution_completed
+		)
+		assert(err_sc == OK)
 	if not GameSession.incursion_invulnerability_changed.is_connected(
 		_on_incursion_invulnerability_changed
 	):
