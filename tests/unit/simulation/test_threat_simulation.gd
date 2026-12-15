@@ -282,3 +282,126 @@ func test_farmer_reclassifies_to_passive_prey_at_scale_3() -> void:
 	assert_almost_eq(farmer.phase_timer, 0.0, 0.0001)
 	assert_eq(events.reclassified_passive.size(), 1)
 	assert_eq(events.reclassified_passive[0]["threat_id"], &"farmer_reclass")
+
+
+func test_30fps_vs_144fps_cat_leap_and_farmer_pellet_trajectory_equivalence() -> void:
+	var ctrl_30: ThreatController = ThreatController.new()
+	var ctrl_144: ThreatController = ThreatController.new()
+
+	var cat_30: ThreatState = _make_cat_threat(&"cat_leap_30", 200.0)
+	cat_30.phase = ThreatState.Phase.ATTACKING
+	cat_30.position = Vector2(200.0, 500.0)
+	cat_30.velocity = Vector2(90.0, -320.0)
+	ctrl_30.add_threat(cat_30)
+
+	var cat_144: ThreatState = _make_cat_threat(&"cat_leap_144", 200.0)
+	cat_144.phase = ThreatState.Phase.ATTACKING
+	cat_144.position = Vector2(200.0, 500.0)
+	cat_144.velocity = Vector2(90.0, -320.0)
+	ctrl_144.add_threat(cat_144)
+
+	var pellet_30: ProjectileState = ProjectileState.new()
+	pellet_30.projectile_id = &"pellet_30"
+	pellet_30.position = Vector2(300.0, 480.0)
+	pellet_30.velocity = Vector2(-45.0, -340.0)
+	pellet_30.remaining_lifetime = 2.5
+	ctrl_30.add_projectile(pellet_30)
+
+	var pellet_144: ProjectileState = ProjectileState.new()
+	pellet_144.projectile_id = &"pellet_144"
+	pellet_144.position = Vector2(300.0, 480.0)
+	pellet_144.velocity = Vector2(-45.0, -340.0)
+	pellet_144.remaining_lifetime = 2.5
+	ctrl_144.add_projectile(pellet_144)
+
+	for _i: int in range(15):
+		ctrl_30.step(1.0 / 30.0, Vector2(900.0, 50.0), 20.0, 1, false)
+	for _i: int in range(72):
+		ctrl_144.step(1.0 / 144.0, Vector2(900.0, 50.0), 20.0, 1, false)
+
+	assert_almost_eq(cat_30.position.x, cat_144.position.x, 1.0)
+	assert_almost_eq(cat_30.position.y, cat_144.position.y, 1.0)
+	assert_almost_eq(pellet_30.position.x, pellet_144.position.x, 1.0)
+	assert_almost_eq(pellet_30.position.y, pellet_144.position.y, 1.0)
+
+
+func test_pause_mid_jump_and_mid_burst_freezes_with_zero_drift_on_resume() -> void:
+	var ctrl_paused: ThreatController = ThreatController.new()
+	var ctrl_continuous: ThreatController = ThreatController.new()
+
+	var cat_p: ThreatState = _make_cat_threat(&"cat_p", 200.0)
+	cat_p.phase = ThreatState.Phase.ATTACKING
+	cat_p.position = Vector2(200.0, 460.0)
+	cat_p.velocity = Vector2(60.0, -220.0)
+	ctrl_paused.add_threat(cat_p)
+
+	var cat_c: ThreatState = _make_cat_threat(&"cat_c", 200.0)
+	cat_c.phase = ThreatState.Phase.ATTACKING
+	cat_c.position = Vector2(200.0, 460.0)
+	cat_c.velocity = Vector2(60.0, -220.0)
+	ctrl_continuous.add_threat(cat_c)
+
+	var pellet_p: ProjectileState = ProjectileState.new()
+	pellet_p.projectile_id = &"p_p"
+	pellet_p.position = Vector2(250.0, 420.0)
+	pellet_p.velocity = Vector2(15.0, -280.0)
+	pellet_p.remaining_lifetime = 2.0
+	ctrl_paused.add_projectile(pellet_p)
+
+	var pellet_c: ProjectileState = ProjectileState.new()
+	pellet_c.projectile_id = &"p_c"
+	pellet_c.position = Vector2(250.0, 420.0)
+	pellet_c.velocity = Vector2(15.0, -280.0)
+	pellet_c.remaining_lifetime = 2.0
+	ctrl_continuous.add_projectile(pellet_c)
+
+	for _i: int in range(10):
+		ctrl_paused.step(1.0 / 60.0, Vector2(900.0, 50.0), 20.0, 1, false)
+		ctrl_continuous.step(1.0 / 60.0, Vector2(900.0, 50.0), 20.0, 1, false)
+
+	var frozen_cat_pos: Vector2 = cat_p.position
+	var frozen_pellet_pos: Vector2 = pellet_p.position
+	for _i: int in range(30):
+		var pause_events: ThreatFrameEvents = ctrl_paused.step(
+			1.0 / 60.0, Vector2(900.0, 50.0), 20.0, 1, true
+		)
+		assert_true(pause_events.is_empty())
+
+	assert_eq(cat_p.position, frozen_cat_pos)
+	assert_eq(pellet_p.position, frozen_pellet_pos)
+
+	for _i: int in range(10):
+		ctrl_paused.step(1.0 / 60.0, Vector2(900.0, 50.0), 20.0, 1, false)
+		ctrl_continuous.step(1.0 / 60.0, Vector2(900.0, 50.0), 20.0, 1, false)
+
+	assert_almost_eq(cat_p.position.x, cat_c.position.x, 0.001)
+	assert_almost_eq(cat_p.position.y, cat_c.position.y, 0.001)
+	assert_almost_eq(pellet_p.position.x, pellet_c.position.x, 0.001)
+	assert_almost_eq(pellet_p.position.y, pellet_c.position.y, 0.001)
+
+
+func test_incursion_session_finish_clears_all_threats_and_projectiles() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.threat_controller.add_threat(_make_cat_threat(&"cat_cleanup", 200.0))
+	var pellet: ProjectileState = ProjectileState.new()
+	pellet.projectile_id = &"pellet_cleanup"
+	pellet.position = Vector2(200.0, 350.0)
+	pellet.velocity = Vector2(0.0, -200.0)
+	pellet.remaining_lifetime = 2.0
+	session.threat_controller.add_projectile(pellet)
+
+	assert_eq(session.threat_controller.threats.size(), 1)
+	assert_eq(session.threat_controller.projectiles.size(), 1)
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+
+	assert_eq(
+		session.threat_controller.threats.size(),
+		0,
+		"IncursionSession.finish() must clear all active threats"
+	)
+	assert_eq(
+		session.threat_controller.projectiles.size(),
+		0,
+		"IncursionSession.finish() must clear all active projectiles"
+	)
