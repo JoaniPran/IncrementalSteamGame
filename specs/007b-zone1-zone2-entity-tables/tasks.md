@@ -74,7 +74,7 @@
 
 ### Tests for User Story 2 (Write FIRST — Red) ⚠️
 
-- [ ] T230 [P] [US2] Add failing GUT unit tests for Zone 2 organic/inorganic tables (Chicken, Sheep, Cow, passive Cat, Shovel, Metal Bucket, Bicycle overload bounce) and `BigNumber` formatting (`K`, `M`, `B`, `T`) in `tests/unit/simulation/test_zone_progression_gating.gd`
+- [x] T230 [P] [US2] Add failing GUT unit tests for Zone 2 organic/inorganic tables (Chicken, Sheep, Cow, passive Cat, Shovel, Metal Bucket, Bicycle overload bounce) and `BigNumber` formatting (`K`, `M`, `B`, `T`) in `tests/unit/simulation/test_zone_progression_gating.gd`
 - [ ] T231 [P] [US2] Add failing GUT unit tests for Farmer `PATROL` → `AIM_TELEGRAPH` → `FIRING` → `RELOAD_COOLDOWN`, upward pellet burst trajectories, hostile immunity below Scale 3, and Scale 3+ passive reclassification in `tests/unit/simulation/test_threat_simulation.gd`
 
 ### Implementation for User Story 2
