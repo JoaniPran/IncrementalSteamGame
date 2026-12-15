@@ -1,0 +1,188 @@
+class_name ThreatController
+extends RefCounted
+
+const MAX_SUBSTEP_DT: float = 1.0 / 120.0
+const DEFAULT_GRAVITY: float = 980.0
+const DEFAULT_PATROL_MIN_X: float = 0.0
+const DEFAULT_PATROL_MAX_X: float = 1280.0
+
+var threats: Array[ThreatState] = []
+var projectiles: Array[ProjectileState] = []
+var patrol_min_x: float = DEFAULT_PATROL_MIN_X
+var patrol_max_x: float = DEFAULT_PATROL_MAX_X
+var gravity: float = DEFAULT_GRAVITY
+
+
+func add_threat(threat: ThreatState) -> void:
+	if threat == null:
+		return
+	threat.sanitize()
+	threats.append(threat)
+
+
+func add_projectile(projectile: ProjectileState) -> void:
+	if projectile == null:
+		return
+	projectile.sanitize()
+	if projectile.is_active:
+		projectiles.append(projectile)
+
+
+func clear_all() -> void:
+	threats.clear()
+	projectiles.clear()
+
+
+func reclassify_for_scale(
+	current_scale: int, events: ThreatFrameEvents = null
+) -> Array[ThreatState]:
+	var reclassified: Array[ThreatState] = []
+	for threat: ThreatState in threats:
+		if threat == null or not threat.is_hostile:
+			continue
+		if threat.reclassify_at_scale > 0 and current_scale >= threat.reclassify_at_scale:
+			threat.reclassify_to_passive()
+			reclassified.append(threat)
+			if events != null:
+				var species_id: StringName = (
+					threat.species_config.species_id
+					if threat.species_config != null
+					else &""
+				)
+				events.reclassified_passive.append(
+					{
+						"threat_id": threat.threat_id,
+						"species_id": species_id,
+						"position": threat.position,
+					}
+				)
+	return reclassified
+
+
+func step(
+	dt: float,
+	ufo_pos: Vector2,
+	ufo_radius: float,
+	current_scale: int,
+	is_paused: bool
+) -> ThreatFrameEvents:
+	var events: ThreatFrameEvents = ThreatFrameEvents.new()
+	if is_paused:
+		return events
+	if is_nan(dt) or is_inf(dt) or dt <= 0.0:
+		return events
+
+	var _reclassified: Array[ThreatState] = reclassify_for_scale(current_scale, events)
+
+	var remaining: float = minf(dt, SimulationEngine.MAX_FRAME_DELTA)
+	var safe_radius: float = maxf(ufo_radius, 0.0)
+	while remaining > 0.0:
+		var sub_dt: float = minf(remaining, MAX_SUBSTEP_DT)
+		remaining -= sub_dt
+		_step_threats(sub_dt, ufo_pos, safe_radius, events)
+		_step_projectiles(sub_dt, ufo_pos, safe_radius, events)
+
+	_prune_inactive_projectiles()
+	return events
+
+
+func _step_threats(
+	sub_dt: float, ufo_pos: Vector2, ufo_radius: float, events: ThreatFrameEvents
+) -> void:
+	for threat: ThreatState in threats:
+		if threat == null:
+			continue
+		if threat.phase == ThreatState.Phase.PASSIVE_PREY:
+			_step_passive_fall(threat, sub_dt)
+			continue
+		match threat.phase:
+			ThreatState.Phase.PATROL:
+				_step_patrol(threat, sub_dt)
+			ThreatState.Phase.TELEGRAPH:
+				threat.phase_timer = maxf(threat.phase_timer - sub_dt, 0.0)
+			ThreatState.Phase.ATTACKING:
+				_step_attacking(threat, sub_dt, ufo_pos, ufo_radius, events)
+			ThreatState.Phase.COOLDOWN:
+				threat.phase_timer = maxf(threat.phase_timer - sub_dt, 0.0)
+				if threat.phase_timer <= 0.0:
+					threat.phase = ThreatState.Phase.PATROL
+
+
+func _step_patrol(threat: ThreatState, sub_dt: float) -> void:
+	var speed: float = (
+		threat.species_config.patrol_speed if threat.species_config != null else 48.0
+	)
+	threat.position.x += threat.patrol_direction * speed * sub_dt
+	if threat.position.x < patrol_min_x:
+		threat.position.x = patrol_min_x
+		threat.patrol_direction = 1.0
+	elif threat.position.x > patrol_max_x:
+		threat.position.x = patrol_max_x
+		threat.patrol_direction = -1.0
+	threat.position.y = threat.ground_y
+
+
+func _step_passive_fall(threat: ThreatState, sub_dt: float) -> void:
+	if threat.position.y < threat.ground_y:
+		threat.velocity.y += gravity * sub_dt
+		threat.position += threat.velocity * sub_dt
+		if threat.position.y >= threat.ground_y:
+			threat.position.y = threat.ground_y
+			threat.velocity = Vector2.ZERO
+
+
+func _step_attacking(
+	threat: ThreatState,
+	sub_dt: float,
+	ufo_pos: Vector2,
+	ufo_radius: float,
+	events: ThreatFrameEvents
+) -> void:
+	threat.velocity.y += gravity * sub_dt
+	threat.position += threat.velocity * sub_dt
+	if (
+		not threat.has_hit_ufo_this_attack
+		and threat.position.distance_to(ufo_pos) <= ufo_radius
+	):
+		threat.has_hit_ufo_this_attack = true
+		events.ufo_hits.append(
+			{
+				"source_id": threat.threat_id,
+				"damage_percent": threat.attack_damage_percent,
+				"position": threat.position,
+			}
+		)
+	if threat.position.y >= threat.ground_y:
+		threat.position.y = threat.ground_y
+		threat.velocity = Vector2.ZERO
+		threat.has_hit_ufo_this_attack = false
+		threat.phase = ThreatState.Phase.COOLDOWN
+
+
+func _step_projectiles(
+	sub_dt: float, ufo_pos: Vector2, ufo_radius: float, events: ThreatFrameEvents
+) -> void:
+	for proj: ProjectileState in projectiles:
+		if proj == null or not proj.is_active:
+			continue
+		proj.position += proj.velocity * sub_dt
+		proj.remaining_lifetime = maxf(proj.remaining_lifetime - sub_dt, 0.0)
+		if proj.position.distance_to(ufo_pos) <= ufo_radius:
+			proj.deactivate()
+			events.ufo_hits.append(
+				{
+					"source_id": proj.projectile_id,
+					"damage_percent": proj.damage_percent,
+					"position": proj.position,
+				}
+			)
+		elif proj.remaining_lifetime <= 0.0:
+			proj.deactivate()
+
+
+func _prune_inactive_projectiles() -> void:
+	var active: Array[ProjectileState] = []
+	for proj: ProjectileState in projectiles:
+		if proj != null and proj.is_active:
+			active.append(proj)
+	projectiles = active

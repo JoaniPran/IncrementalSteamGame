@@ -84,6 +84,12 @@ func test_hostile_flag_and_scale_reclassification() -> void:
 	assert_eq(events.reclassified_passive.size(), 1)
 	assert_eq(events.reclassified_passive[0]["threat_id"], &"cat_1")
 
+	var cat2: ThreatState = _make_cat_threat(&"cat_2", 300.0)
+	ctrl.add_threat(cat2)
+	var direct_reclassified: Array[ThreatState] = ctrl.reclassify_for_scale(2)
+	assert_eq(direct_reclassified.size(), 1)
+	assert_false(cat2.is_hostile)
+
 
 func test_clear_all_removes_threats_and_projectiles() -> void:
 	var ctrl: ThreatController = ThreatController.new()

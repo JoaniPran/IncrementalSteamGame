@@ -36,7 +36,7 @@
 - [x] T218 [P] Create pure `ThreatState` (`RefCounted`) in `src/core/simulation/threat_state.gd` (+ `.uid`) implementing `ThreatState.threat_kind`, `ThreatState.phase` (`PATROL`, `TELEGRAPH`, `ATTACKING`, `COOLDOWN`, `PASSIVE_PREY`), `ThreatState.reclassify_at_scale`, `ThreatState.is_hostile`, and `ThreatState.attack_damage_percent` per `data-model.md`
 - [x] T219 [P] Create pure `ProjectileState` (`RefCounted`) and `ThreatFrameEvents` (`RefCounted`) in `src/core/simulation/projectile_state.gd` (+ `.uid`) and `src/core/simulation/threat_frame_events.gd` (+ `.uid`) enforcing `ProjectileState.damage_percent`, `ProjectileState.remaining_lifetime`, and `ProjectileState.is_active` per `data-model.md`
 - [x] T220 Write failing GUT unit tests for `ThreatController` (sub-stepped motion, hostile abduction immunity flag, Scale reclassification, and Pause freeze) in `tests/unit/simulation/test_threat_simulation.gd` (+ `.uid`)
-- [ ] T221 Implement `ThreatController` (`RefCounted`) in `src/core/simulation/threat_controller.gd` (+ `.uid`) with `MAX_FRAME_DELTA` bounded sub-stepping (`1/120 s`) and `clear_all()`, `reclassify_for_scale()`, and `step()` per `contracts/zone-threat-interface.md` (depends on T218, T219, T220)
+- [x] T221 Implement `ThreatController` (`RefCounted`) in `src/core/simulation/threat_controller.gd` (+ `.uid`) with `MAX_FRAME_DELTA` bounded sub-stepping (`1/120 s`) and `clear_all()`, `reclassify_for_scale()`, and `step()` per `contracts/zone-threat-interface.md` (depends on T218, T219, T220)
 
 **Checkpoint**: Foundation ready — `ThreatController`, `ZoneConfig`, and `ZoneDefinition` pass unit tests; user stories can now proceed.
 
