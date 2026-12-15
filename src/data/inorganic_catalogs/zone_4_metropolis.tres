@@ -1,0 +1,71 @@
+[gd_resource type="Resource" script_class="InorganicZoneCatalog" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://src/data/inorganic_zone_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="2_species"]
+
+[sub_resource type="Resource" id="Resource_military_tank"]
+script = ExtResource("2_species")
+species_id = &"military_tank"
+species_category = 4
+is_organic = false
+kind = 1
+mass_category = 3
+scale_tier = 4
+base_biomass = 0.0
+scrap_base = 2400.0
+effective_mass = 95.0
+is_static_ground = true
+size_multiplier = 3.8
+weight_ratio = 95.0
+resistance_factor = 2.4
+patrol_speed = 0.0
+visual_size = Vector2(96, 48)
+display_color = Color(0.32, 0.38, 0.3, 1)
+
+[sub_resource type="Resource" id="Resource_armored_truck"]
+script = ExtResource("2_species")
+species_id = &"armored_truck"
+species_category = 4
+is_organic = false
+kind = 1
+mass_category = 3
+scale_tier = 4
+base_biomass = 0.0
+scrap_base = 1800.0
+effective_mass = 75.0
+is_static_ground = true
+size_multiplier = 3.4
+weight_ratio = 75.0
+resistance_factor = 2.1
+patrol_speed = 0.0
+visual_size = Vector2(88, 44)
+display_color = Color(0.4, 0.42, 0.46, 1)
+
+[sub_resource type="Resource" id="Resource_steel_structure"]
+script = ExtResource("2_species")
+species_id = &"steel_structure"
+species_category = 4
+is_organic = false
+kind = 1
+mass_category = 3
+scale_tier = 4
+base_biomass = 0.0
+scrap_base = 3000.0
+effective_mass = 110.0
+is_static_ground = true
+size_multiplier = 4.0
+weight_ratio = 110.0
+resistance_factor = 2.5
+patrol_speed = 0.0
+visual_size = Vector2(104, 60)
+display_color = Color(0.46, 0.5, 0.54, 1)
+
+[resource]
+script = ExtResource("1_catalog")
+zone_id = &"zone_4_metropolis"
+scale_tier = 4
+min_inorganic_ratio = 0.15
+max_inorganic_ratio = 0.25
+max_simultaneous_inorganics = 6
+respawn_interval_seconds = 8.0
+entries = Array[ExtResource("2_species")]([SubResource("Resource_military_tank"), SubResource("Resource_armored_truck"), SubResource("Resource_steel_structure")])

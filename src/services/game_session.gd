@@ -1,4 +1,4 @@
-# gdlint:disable=max-public-methods
+# gdlint:disable=max-public-methods,max-file-lines
 extends Node
 
 signal screen_requested(target_screen: Screen)
@@ -35,6 +35,28 @@ signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
 signal debug_panel_toggled(is_visible: bool)
 signal debug_action_executed(result: DebugActionResult)
+@warning_ignore("unused_signal")
+signal scrap_collected(amount: BigNumber, pending_scrap: BigNumber, effective_scrap: BigNumber)
+signal scale_evolution_started(from_scale: int, to_scale: int)
+signal scale_evolution_progressed(
+	progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
+)
+signal scale_evolution_completed(new_scale: int)
+@warning_ignore("unused_signal")
+signal incursion_hud_scrap_updated(
+	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
+)
+signal zone_selection_changed(zone_id: StringName, is_unlocked: bool)
+signal threat_telegraph_started(threat_id: StringName, threat_kind: int, position: Vector2)
+signal threat_attack_launched(threat_id: StringName, threat_kind: int, position: Vector2)
+signal threat_reclassified_passive(threat_id: StringName, species_id: StringName)
+signal projectile_spawned(projectile_id: StringName, position: Vector2, velocity: Vector2)
+signal ufo_threat_hit(
+	damage_percent: float,
+	new_integrity_percent: float,
+	lost_biomass: BigNumber,
+	lost_scrap: BigNumber
+)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -232,7 +254,13 @@ func start_incursion() -> bool:
 	_ensure_dependencies()
 	if _game_state == null:
 		return false
-	_active_incursion = IncursionSession.create_zone_1()
+	var target_zone: StringName = _game_state.active_zone
+	if not _game_state.is_zone_unlocked(target_zone):
+		return false
+	if target_zone == GameState.ZONE_2_FARM:
+		_active_incursion = IncursionSession.new(GameState.ZONE_2_FARM, 1.35)
+	else:
+		_active_incursion = IncursionSession.create_zone_1()
 	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
@@ -289,6 +317,24 @@ func _close_incursion(
 	state_changed.emit(_game_state.duplicate_state())
 	_current_screen = Screen.MOTHERSHIP
 	screen_requested.emit(Screen.MOTHERSHIP)
+	return true
+
+
+func get_highest_unlocked_zone() -> StringName:
+	_ensure_dependencies()
+	if _game_state == null:
+		return GameState.ZONE_1_MICRO_GARDEN
+	return _game_state.get_highest_unlocked_zone()
+
+
+func select_incursion_zone(zone_id: StringName) -> bool:
+	_ensure_dependencies()
+	if _game_state == null:
+		return false
+	if not _game_state.select_zone(zone_id):
+		return false
+	zone_selection_changed.emit(zone_id, true)
+	state_changed.emit(_game_state.duplicate_state())
 	return true
 
 
@@ -431,6 +477,7 @@ func step_incursion_controls(
 ) -> void:
 	if _active_incursion == null:
 		return
+	_step_scale_progression(delta)
 	if _current_screen != Screen.INCURSION_ZONE_1:
 		_force_active_beam_off()
 		return
@@ -449,6 +496,7 @@ func step_incursion_controls(
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
 	_emit_abduction_frame_events(prev_streak)
+	_emit_threat_frame_events()
 
 
 func _emit_abduction_frame_events(prev_streak: int) -> void:
@@ -476,6 +524,71 @@ func _emit_abduction_frame_events(prev_streak: int) -> void:
 	var current_streak: int = _active_incursion.abduction_controller.manual_streak
 	if current_streak != prev_streak:
 		incursion_streak_changed.emit(current_streak)
+
+
+func _emit_threat_frame_events() -> void:
+	if _active_incursion == null:
+		return
+	var t_events: ThreatFrameEvents = _active_incursion.get_last_threat_events()
+	if t_events == null or t_events.is_empty():
+		return
+	for entry: Dictionary in t_events.telegraph_started:
+		var t_id_var: Variant = entry.get("threat_id", &"")
+		var t_id: StringName = t_id_var if t_id_var is StringName else &""
+		var kind_var: Variant = entry.get("threat_kind", 0)
+		var kind: int = kind_var if kind_var is int else 0
+		var pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var pos: Vector2 = pos_var if pos_var is Vector2 else Vector2.ZERO
+		threat_telegraph_started.emit(t_id, kind, pos)
+	for entry: Dictionary in t_events.attack_launched:
+		var a_id_var: Variant = entry.get("threat_id", &"")
+		var a_id: StringName = a_id_var if a_id_var is StringName else &""
+		var a_kind_var: Variant = entry.get("threat_kind", 0)
+		var a_kind: int = a_kind_var if a_kind_var is int else 0
+		var a_pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var a_pos: Vector2 = a_pos_var if a_pos_var is Vector2 else Vector2.ZERO
+		threat_attack_launched.emit(a_id, a_kind, a_pos)
+	for entry: Dictionary in t_events.reclassified_passive:
+		var r_id_var: Variant = entry.get("threat_id", &"")
+		var r_id: StringName = r_id_var if r_id_var is StringName else &""
+		var sp_var: Variant = entry.get("species_id", &"")
+		var sp_id: StringName = sp_var if sp_var is StringName else &""
+		threat_reclassified_passive.emit(r_id, sp_id)
+	for entry: Dictionary in t_events.projectiles_spawned:
+		var p_id_var: Variant = entry.get("projectile_id", &"")
+		var p_id: StringName = p_id_var if p_id_var is StringName else &""
+		var p_pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var p_pos: Vector2 = p_pos_var if p_pos_var is Vector2 else Vector2.ZERO
+		var p_vel_var: Variant = entry.get("velocity", Vector2.ZERO)
+		var p_vel: Vector2 = p_vel_var if p_vel_var is Vector2 else Vector2.ZERO
+		projectile_spawned.emit(p_id, p_pos, p_vel)
+	for entry: Dictionary in t_events.ufo_hits:
+		if _active_incursion == null:
+			break
+		var dmg: float = _variant_to_float(entry.get("damage_percent", 0.0), 0.0)
+		var hit_result: Dictionary = _active_incursion.apply_threat_hit(dmg)
+		if hit_result.get("applied", false):
+			var new_integrity: float = _variant_to_float(
+				hit_result.get("new_integrity_percent", _active_incursion.ufo_integrity_percent),
+				_active_incursion.ufo_integrity_percent
+			)
+			var lost_bio_var: Variant = hit_result.get("lost_biomass", null)
+			var lost_bio: BigNumber = (
+				lost_bio_var if lost_bio_var is BigNumber else BigNumber.zero()
+			)
+			var lost_scrap_var: Variant = hit_result.get("lost_scrap", null)
+			var lost_scrap: BigNumber = (
+				lost_scrap_var if lost_scrap_var is BigNumber else BigNumber.zero()
+			)
+			ufo_threat_hit.emit(dmg, new_integrity, lost_bio, lost_scrap)
+			incursion_streak_changed.emit(0)
+			incursion_biomass_changed.emit(
+				_active_incursion.pending_biomass,
+				_active_incursion.pending_biomass.format_display()
+			)
+			if hit_result.get("triggered_abort", false):
+				abort_incursion_emergency()
+				break
 
 
 static func _variant_to_float(val: Variant, fallback: float) -> float:
@@ -750,6 +863,12 @@ func execute_debug_action(action: DebugHarnessController.Action) -> DebugActionR
 		_game_state = result.next_state
 		state_changed.emit(_game_state)
 
+		if action == DebugHarnessController.Action.ADVANCE_SCALE and _active_incursion != null:
+			_active_incursion.current_scale_level = _game_state.scale_level
+			@warning_ignore("return_value_discarded")
+			_active_incursion.on_scale_level_changed(_active_incursion.current_scale_level)
+			_emit_threat_frame_events()
+
 	if (
 		action == DebugHarnessController.Action.REFILL_ANTIMATTER
 		and _active_incursion != null
@@ -782,23 +901,23 @@ func _load_upgrade_catalog() -> void:
 
 
 func _persist_cycle_update(state: GameState) -> void:
-	var err: Error = _save_store.write_cycle_update(state)
-	if err == OK:
-		save_completed.emit(state.last_saved_utc)
-	else:
-		var msg: String = "No se pudo guardar el progreso en disco."
-		save_failed.emit(err, msg)
-		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, msg)
+	_emit_persist_result(
+		_save_store.write_cycle_update(state), state, "No se pudo guardar el progreso en disco."
+	)
 
 
 func _persist_reset(state: GameState) -> void:
-	var err: Error = _save_store.write_reset(state)
+	_emit_persist_result(
+		_save_store.write_reset(state), state, "No se pudo guardar el reinicio de partida en disco."
+	)
+
+
+func _emit_persist_result(err: Error, state: GameState, fail_msg: String) -> void:
 	if err == OK:
 		save_completed.emit(state.last_saved_utc)
 	else:
-		var msg: String = "No se pudo guardar el reinicio de partida en disco."
-		save_failed.emit(err, msg)
-		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, msg)
+		save_failed.emit(err, fail_msg)
+		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, fail_msg)
 
 
 func _apply_audio_settings(state: SettingsState) -> void:
@@ -815,3 +934,89 @@ func _apply_bus_volume(bus_name: StringName, percent: int) -> void:
 	AudioServer.set_bus_mute(idx, clamped == 0)
 	if clamped > 0:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(float(clamped) / 100.0))
+
+
+func get_current_scale_level() -> int:
+	if _active_incursion != null:
+		return _active_incursion.current_scale_level
+	if _game_state != null:
+		return _game_state.scale_level
+	return GameState.MIN_SCALE_LEVEL
+
+
+func get_irreversible_scrap_floor() -> BigNumber:
+	if _game_state != null and _game_state.irreversible_scrap_floor != null:
+		return _game_state.irreversible_scrap_floor
+	return BigNumber.zero()
+
+
+func get_effective_scrap() -> BigNumber:
+	var base: BigNumber = BigNumber.zero()
+	if _game_state != null:
+		var s: BigNumber = _game_state.scrap if _game_state.scrap != null else BigNumber.zero()
+		var f: BigNumber = get_irreversible_scrap_floor()
+		base = BigNumber.max_val(s, f)
+	if _active_incursion != null and _active_incursion.pending_scrap != null:
+		return base.add(_active_incursion.pending_scrap)
+	return base
+
+
+func abort_incursion_emergency() -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.finish(IncursionSession.FinishReason.ABORTO_EMERGENCIA)
+	if _game_state != null:
+		_game_state = _game_state.liquidate_incursion(
+			_active_incursion, IncursionSession.FinishReason.ABORTO_EMERGENCIA, _clock.now_utc()
+		)
+		_persist_cycle_update(_game_state)
+		state_changed.emit(_game_state)
+	_active_incursion = null
+	incursion_ended.emit(true)
+	request_screen(Screen.MOTHERSHIP)
+
+
+func _step_scale_progression(delta: float) -> void:
+	if _active_incursion == null:
+		return
+	var prev_scale: int = _active_incursion.current_scale_level
+	var effective_scrap: BigNumber = get_effective_scrap()
+	if _active_incursion.scale_progression_config != null:
+		var target_scale: int = _active_incursion.scale_progression_config.resolve_target_scale(
+			prev_scale, effective_scrap, ScaleProgressionConfig.MAX_SCALE
+		)
+		if target_scale > prev_scale:
+			_active_incursion.current_scale_level = target_scale
+			_active_incursion.scale_transition.start(prev_scale, target_scale)
+			if _game_state != null:
+				_game_state.scale_level = maxi(_game_state.scale_level, target_scale)
+				_game_state.irreversible_scrap_floor = BigNumber.max_val(
+					_game_state.irreversible_scrap_floor, effective_scrap
+				)
+				_persist_cycle_update(_game_state)
+			scale_evolution_started.emit(prev_scale, target_scale)
+			@warning_ignore("return_value_discarded")
+			_active_incursion.on_scale_level_changed(target_scale)
+			_emit_threat_frame_events()
+
+	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
+	if st != null and st.is_active:
+		var completed: bool = _active_incursion.step_scale_transition(delta)
+		var cfg: ScaleProgressionConfig = _active_incursion.scale_progression_config
+		var t: float = st.progress
+		var vis_scale: float = 1.0
+		var beam_mult: float = 1.0
+		var frame_scale: float = 1.0
+		if cfg != null:
+			vis_scale = lerpf(
+				cfg.get_ufo_visual_scale(st.from_scale), cfg.get_ufo_visual_scale(st.to_scale), t
+			)
+			beam_mult = lerpf(
+				cfg.get_beam_width_mult(st.from_scale), cfg.get_beam_width_mult(st.to_scale), t
+			)
+			frame_scale = lerpf(
+				cfg.get_framing_scale(st.from_scale), cfg.get_framing_scale(st.to_scale), t
+			)
+		scale_evolution_progressed.emit(t, vis_scale, beam_mult, frame_scale)
+		if completed:
+			scale_evolution_completed.emit(_active_incursion.current_scale_level)

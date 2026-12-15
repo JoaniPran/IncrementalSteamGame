@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="EntitySpeciesDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="1_species_def"]
+
+[resource]
+script = ExtResource("1_species_def")
+species_id = &"chicken_farm"
+species_category = 1
+is_organic = true
+kind = 0
+mass_category = 0
+scale_tier = 2
+base_biomass = 60.0
+size_multiplier = 1.1
+weight_ratio = 0.65
+resistance_factor = 1.0
+patrol_speed = 62.0
+visual_size = Vector2(22, 18)
+display_color = Color(0.95, 0.92, 0.85, 1)

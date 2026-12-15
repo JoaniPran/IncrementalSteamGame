@@ -136,3 +136,78 @@ func test_blender_layers_capped_at_three_and_expire_after_burst_duration() -> vo
 	)
 	assert_true(tracker.try_acquire_blender_layer())
 	assert_eq(tracker.get_active_blender_count(), 1)
+
+
+func test_magnetic_tension_channel_is_independent_and_capped_at_three_drop_new() -> void:
+	var tracker: AbductionPolyphonyTracker = AbductionPolyphonyTracker.new()
+
+	# Fill organic panic voices first to prove magnetic tension is independent
+	assert_false(tracker.try_acquire_voice(&"org_0", 0).is_empty())
+	assert_false(tracker.try_acquire_voice(&"org_1", 1).is_empty())
+	assert_false(tracker.try_acquire_voice(&"org_2", 2).is_empty())
+	assert_eq(tracker.get_active_voice_count(), 3)
+
+	var acquired_slots: Array[int] = []
+	for i: int in range(6):
+		var entity_id: StringName = StringName("mag_ent_%d" % i)
+		var res: Dictionary = tracker.try_acquire_magnetic_tension(entity_id)
+		if i < 3:
+			assert_false(res.is_empty(), "First 3 entities must acquire magnetic tension slot")
+			var slot_idx: int = _as_int(res.get("slot_index", -1))
+			assert_true(slot_idx >= 0 and slot_idx < 3)
+			assert_false(acquired_slots.has(slot_idx))
+			acquired_slots.append(slot_idx)
+		else:
+			assert_true(res.is_empty(), "4th+ magnetic tension must be dropped under drop-new")
+
+	assert_eq(tracker.get_active_magnetic_tension_count(), 3)
+	assert_true(tracker.try_acquire_magnetic_tension(&"mag_ent_0").is_empty())
+	assert_eq(tracker.get_active_magnetic_tension_count(), 3)
+
+
+func test_release_and_stop_all_magnetic_tension_frees_slots() -> void:
+	var tracker: AbductionPolyphonyTracker = AbductionPolyphonyTracker.new()
+
+	var r0: Dictionary = tracker.try_acquire_magnetic_tension(&"mag_a")
+	var r1: Dictionary = tracker.try_acquire_magnetic_tension(&"mag_b")
+	var r2: Dictionary = tracker.try_acquire_magnetic_tension(&"mag_c")
+	assert_false(r0.is_empty())
+	assert_false(r1.is_empty())
+	assert_false(r2.is_empty())
+
+	var expected_slot: int = _as_int(r1.get("slot_index", -1))
+	assert_eq(tracker.release_magnetic_tension(&"mag_b"), expected_slot)
+	assert_eq(tracker.get_active_magnetic_tension_count(), 2)
+	assert_eq(tracker.release_magnetic_tension(&"mag_unknown"), -1)
+
+	var r3: Dictionary = tracker.try_acquire_magnetic_tension(&"mag_d")
+	assert_eq(_as_int(r3.get("slot_index", -1)), expected_slot)
+
+	var stopped: Array[Dictionary] = tracker.stop_all_magnetic_tension()
+	assert_eq(stopped.size(), 3)
+	assert_eq(tracker.get_active_magnetic_tension_count(), 0)
+	assert_eq(tracker.stop_all_magnetic_tension().size(), 0)
+
+
+func test_metallic_impact_channel_is_independent_and_expires_after_duration() -> void:
+	var tracker: AbductionPolyphonyTracker = AbductionPolyphonyTracker.new()
+
+	# Fill blender layers to prove metallic impact is independent
+	assert_true(tracker.try_acquire_blender_layer())
+	assert_true(tracker.try_acquire_blender_layer())
+	assert_true(tracker.try_acquire_blender_layer())
+	assert_eq(tracker.get_active_blender_count(), 3)
+
+	assert_true(tracker.try_acquire_metallic_impact())
+	assert_true(tracker.try_acquire_metallic_impact())
+	assert_true(tracker.try_acquire_metallic_impact())
+	assert_false(tracker.try_acquire_metallic_impact(), "4th metallic impact must be dropped")
+	assert_eq(tracker.get_active_metallic_impact_count(), 3)
+
+	tracker.step_timers(0.10)
+	assert_eq(tracker.get_active_metallic_impact_count(), 3)
+
+	tracker.step_timers(0.10)
+	assert_eq(tracker.get_active_metallic_impact_count(), 0)
+	assert_true(tracker.try_acquire_metallic_impact())
+	assert_eq(tracker.get_active_metallic_impact_count(), 1)

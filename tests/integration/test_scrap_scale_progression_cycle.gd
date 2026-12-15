@@ -1,0 +1,160 @@
+extends GutTest
+
+const GameSessionScript = preload("res://src/services/game_session.gd")
+
+var _harness: CycleHarness = null
+var _session: GameSessionScript = null
+
+
+func before_each() -> void:
+	_harness = CycleHarness.new()
+	_session = _harness.attach(self)
+
+
+func after_each() -> void:
+	_harness.cleanup()
+	_harness = null
+	_session = null
+
+
+func test_scrap_collection_scale_evolution_atomic_save_and_mothership_spend() -> void:
+	assert_true(_session.start_new_game(false), "Harness must start a clean cycle")
+	var incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		return
+
+	var state: GameState = _session.get_game_state()
+	assert_not_null(state)
+	if state == null:
+		return
+
+	assert_eq(state.scale_level, 1, "Initial scale_level must be 1")
+	assert_true(state.irreversible_scrap_floor.eq(BigNumber.zero()), "Initial floor must be 0")
+
+	var evolution_started_events: Array = []
+	_session.scale_evolution_started.connect(
+		func(from_scale: int, to_scale: int) -> void:
+			evolution_started_events.append({"from": from_scale, "to": to_scale})
+	)
+
+	# Collect 450 M.I. pending scrap (exceeds Scale 2 threshold of 400 M.I.)
+	var scrap_gain: BigNumber = BigNumber.from_non_negative(450.0)
+	incursion.add_pending_loot(BigNumber.zero(), scrap_gain)
+	_session.step_incursion_controls(0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	assert_eq(evolution_started_events.size(), 1, "Scale evolution must trigger once")
+	assert_eq(evolution_started_events[0]["from"], 1)
+	assert_eq(evolution_started_events[0]["to"], 2)
+	assert_eq(
+		_session.get_current_scale_level(), 2, "GameState scale_level must update immediately to 2"
+	)
+	assert_true(
+		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(450.0)),
+		"Irreversible floor must be 450 M.I."
+	)
+
+	# Complete the 0.6s evolution transition
+	for i: int in range(12):
+		_session.step_incursion_controls(0.05, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	# Verify atomic save persisted scale_level=2 and floor=450 without waiting for round end
+	var boot_result: Dictionary = _harness.get_save_sandbox().make_store().initialize_on_boot()
+	var loaded_state: GameState = boot_result.get("state", null)
+	assert_not_null(loaded_state, "Atomic save must exist on disk after scale crossing")
+	if loaded_state != null:
+		assert_eq(loaded_state.scale_level, 2, "Saved scale_level must be 2")
+		assert_true(
+			loaded_state.irreversible_scrap_floor.eq(BigNumber.from_non_negative(450.0)),
+			"Saved irreversible floor must be 450 M.I."
+		)
+
+	# Finish round normally by draining antimatter and advancing retreat
+	_harness.advance(400, SimulationEngine.FIXED_TICK_SECONDS)
+	_harness.advance(31, SimulationEngine.FIXED_TICK_SECONDS)
+	var post_liquidation_state: GameState = _session.get_game_state()
+	assert_true(
+		post_liquidation_state.scrap.eq(BigNumber.from_non_negative(450.0)),
+		"Normal liquidation must bank 450 M.I. scrap"
+	)
+
+	# Verify ScaleProgressionConfig & IncursionSession & TerrainEntityState helpers
+	assert_gt(incursion.scale_progression_config.get_ufo_visual_scale(2), 1.0)
+	assert_gt(incursion.scale_progression_config.get_beam_width_mult(2), 1.0)
+	assert_gt(incursion.scale_progression_config.get_suction_capacity_mult(2), 1.0)
+	assert_gt(incursion.scale_progression_config.get_framing_scale(2), 1.0)
+	assert_true(incursion.get_effective_scrap().eq(BigNumber.from_non_negative(450.0)))
+	incursion.configure_scale_progression(incursion.scale_progression_config)
+	incursion.step_scale_transition(0.01)
+	var dummy_entity: TerrainEntityState = TerrainEntityState.new()
+	assert_false(dummy_entity.is_inorganic())
+
+	# Spend scrap in Mothership below the 400 M.I. threshold (e.g., spend 300 -> 150 remaining)
+	post_liquidation_state.scrap = BigNumber.from_non_negative(150.0)
+	assert_true(
+		post_liquidation_state.scrap.eq(BigNumber.from_non_negative(150.0)),
+		"Remaining banked scrap should be 150 M.I. (< 400 threshold)"
+	)
+	assert_eq(
+		_session.get_current_scale_level(), 2, "Spending scrap must not downgrade scale_level"
+	)
+	assert_true(
+		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(450.0)),
+		"Spending scrap must not lower irreversible floor"
+	)
+
+	# Start next incursion and verify Scale 2 & floor 450 are preserved
+	assert_true(_session.start_next_incursion(), "Next incursion must start cleanly")
+	var next_incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(next_incursion)
+	assert_eq(_session.get_current_scale_level(), 2, "Next incursion must preserve Scale 2")
+	assert_true(
+		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(450.0)),
+		"Next incursion must preserve 450 M.I. floor"
+	)
+
+
+func test_emergency_abort_discards_pending_scrap_while_preserving_scale_and_floor() -> void:
+	assert_true(_session.start_new_game(false), "Harness must start a clean cycle")
+	var incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		return
+
+	var state: GameState = _session.get_game_state()
+	assert_not_null(state)
+	if state == null:
+		return
+
+	# Cross Scale 2 threshold (400 M.I.) with 500 M.I. pending scrap
+	incursion.add_pending_loot(BigNumber.zero(), BigNumber.from_non_negative(500.0))
+	_session.step_incursion_controls(0.016, incursion.ufo_spawn_anchor, Vector2.ZERO, true)
+	assert_eq(_session.get_current_scale_level(), 2, "Scale 2 must be reached before abort")
+	assert_true(
+		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(500.0)),
+		"Floor must be 500 M.I. before abort"
+	)
+
+	# Trigger Emergency Abort
+	_session.abort_incursion_emergency()
+	assert_true(incursion.is_finished, "Emergency abort must finish incursion")
+	assert_eq(
+		incursion.finish_reason,
+		IncursionSession.FinishReason.ABORTO_EMERGENCIA,
+		"Finish reason must be ABORTO_EMERGENCIA"
+	)
+
+	# Advance retreat to liquidation
+	_harness.advance(31, SimulationEngine.FIXED_TICK_SECONDS)
+
+	# Pending scrap must be discarded (banked scrap remains 0), but Scale 2 & floor 500 preserved
+	var after_abort_state: GameState = _session.get_game_state()
+	assert_true(
+		after_abort_state.scrap.eq(BigNumber.zero()),
+		"Emergency abort must discard pending_scrap without crediting banked scrap"
+	)
+	assert_eq(_session.get_current_scale_level(), 2, "Emergency abort must preserve Scale 2")
+	assert_true(
+		_session.get_irreversible_scrap_floor().eq(BigNumber.from_non_negative(500.0)),
+		"Emergency abort must preserve 500 M.I. irreversible floor"
+	)

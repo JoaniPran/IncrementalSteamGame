@@ -166,6 +166,77 @@ func test_entity_species_definition_to_config_produces_valid_config() -> void:
 	assert_almost_eq(_get_float(config, &"weight_ratio"), def.weight_ratio, 1e-6)
 
 
+func test_entity_species_config_inorganic_defaults_and_enums() -> void:
+	var script: GDScript = _load_script(_SPECIES_CONFIG_PATH)
+	assert_not_null(script, "EntitySpeciesConfig script must exist")
+	if script == null:
+		return
+
+	var constants: Dictionary = script.get_script_constant_map()
+	assert_true(constants.has("EntityKind"), "EntitySpeciesConfig must define EntityKind enum")
+	if constants.has("EntityKind") and constants["EntityKind"] is Dictionary:
+		var kind_enum: Dictionary = constants["EntityKind"]
+		assert_eq(_dict_int(kind_enum, "ORGANIC"), 0)
+		assert_eq(_dict_int(kind_enum, "INORGANIC"), 1)
+
+	assert_true(constants.has("MassCategory"), "EntitySpeciesConfig must define MassCategory enum")
+	if constants.has("MassCategory") and constants["MassCategory"] is Dictionary:
+		var mass_enum: Dictionary = constants["MassCategory"]
+		assert_eq(_dict_int(mass_enum, "SMALL"), 0)
+		assert_eq(_dict_int(mass_enum, "MEDIUM"), 1)
+		assert_eq(_dict_int(mass_enum, "HEAVY"), 2)
+		assert_eq(_dict_int(mass_enum, "COLOSSAL"), 3)
+
+	var config: RefCounted = script.new()
+	assert_eq(_get_int(config, &"kind"), 0)
+	assert_eq(_get_int(config, &"mass_category"), 0)
+	assert_eq(_get_int(config, &"scale_tier"), 1)
+	var scrap_base: BigNumber = _get_big_number(config, &"scrap_base")
+	assert_not_null(scrap_base)
+	if scrap_base != null:
+		assert_true(scrap_base.is_zero())
+	var effective_mass: BigNumber = _get_big_number(config, &"effective_mass")
+	assert_not_null(effective_mass)
+	if effective_mass != null:
+		assert_true(effective_mass.is_zero() or effective_mass.gt(BigNumber.zero()))
+	assert_false(_get_bool(config, &"is_static_ground"))
+
+
+func test_entity_species_config_inorganic_sanitizes_invalid_values() -> void:
+	var script: GDScript = _load_script(_SPECIES_CONFIG_PATH)
+	assert_not_null(script, "EntitySpeciesConfig script must exist")
+	if script == null:
+		return
+
+	var config: RefCounted = script.new()
+	config.set(&"kind", 1)
+	config.set(&"scale_tier", 99)
+	config.set(&"scrap_base", null)
+	config.set(&"effective_mass", null)
+	config.set(&"is_static_ground", true)
+	config.call(&"sanitize")
+
+	assert_eq(_get_int(config, &"scale_tier"), 4, "scale_tier must clamp to 1..4")
+	var scrap_base: BigNumber = _get_big_number(config, &"scrap_base")
+	assert_not_null(scrap_base)
+	if scrap_base != null:
+		assert_true(scrap_base.gte(BigNumber.zero()))
+	var effective_mass: BigNumber = _get_big_number(config, &"effective_mass")
+	assert_not_null(effective_mass)
+	if effective_mass != null:
+		assert_true(effective_mass.gte(BigNumber.zero()))
+
+	config.set(&"scale_tier", 0)
+	config.set(&"kind", 0)
+	config.set(&"scrap_base", BigNumber.from_non_negative(50.0))
+	config.call(&"sanitize")
+	assert_eq(_get_int(config, &"scale_tier"), 1, "scale_tier must clamp to >= 1")
+	var organic_scrap: BigNumber = _get_big_number(config, &"scrap_base")
+	assert_not_null(organic_scrap)
+	if organic_scrap != null:
+		assert_true(organic_scrap.is_zero(), "ORGANIC kind must sanitize scrap_base to 0")
+
+
 func test_incursion_abduction_params_defaults_and_sanitization() -> void:
 	var script: GDScript = _load_script(_ABDUCTION_PARAMS_PATH)
 	assert_not_null(script, "IncursionAbductionParams script must exist")

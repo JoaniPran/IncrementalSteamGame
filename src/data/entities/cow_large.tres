@@ -14,3 +14,4 @@ resistance_factor = 1.25
 patrol_speed = 32.0
 visual_size = Vector2(36, 22)
 display_color = Color(0.88, 0.85, 0.8, 1)
+lift_vocal_id = &"cow_moo"

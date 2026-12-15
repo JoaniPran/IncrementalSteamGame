@@ -722,3 +722,278 @@ func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> v
 	assert_lte(ent.position.x, ent.patrol_max_x)
 	# Patrol bounds recentered around the landing point, preserving the original span.
 	assert_almost_eq(ent.patrol_max_x - ent.patrol_min_x, orig_span, 1e-3)
+
+
+func _make_us2_inorganic_config(
+	id_val: StringName, weight_val: float, scrap_val: float = 10.0, capture_radius_val: float = 16.0
+) -> EntitySpeciesConfig:
+	var cfg := EntitySpeciesConfig.new()
+	cfg.species_id = id_val
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.INORGANIC_SCRAP
+	cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	cfg.is_organic = false
+	cfg.is_static_ground = true
+	cfg.patrol_speed = 0.0
+	cfg.weight_ratio = weight_val
+	cfg.effective_mass = BigNumber.from_non_negative(weight_val)
+	cfg.scrap_base = BigNumber.from_non_negative(scrap_val)
+	cfg.base_biomass = BigNumber.zero()
+	cfg.visual_size = Vector2(capture_radius_val * 2.0, capture_radius_val * 2.0)
+	return cfg
+
+
+func test_us2_inorganic_weight_boundary_1_0_lifts_vs_1_0001_anchored() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 1.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"inorg_exact_1", 1.0)
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(
+		&"inorg_exact_1_01", light_cfg, Vector2(950.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
+
+	var heavy_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"inorg_over_1", 1.0001)
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(&"inorg_over_1_01", heavy_cfg, Vector2(970.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+
+	controller.register_entity(light_ent)
+	controller.register_entity(heavy_ent)
+
+	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(light_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(light_ent.position.y, 820.0, "Weight 1.0 must lift when suction_power is 1.0")
+	assert_false(light_ent.is_overloaded)
+
+	assert_eq(heavy_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_almost_eq(heavy_ent.position.y, 820.0, 1e-4, "Weight 1.0001 must stay anchored")
+	assert_true(heavy_ent.is_overloaded)
+
+
+func test_us2_mixed_beam_light_inorganic_lifts_while_heavy_overloads() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 1.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(
+		&"mix_light",
+		_make_us2_inorganic_config(&"mix_l", 0.5),
+		Vector2(955.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(
+		&"mix_heavy",
+		_make_us2_inorganic_config(&"mix_h", 2.0),
+		Vector2(965.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+
+	controller.register_entity(light_ent)
+	controller.register_entity(heavy_ent)
+
+	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(light_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(light_ent.position.y, 820.0)
+	assert_eq(heavy_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_true(heavy_ent.is_overloaded)
+
+
+func test_us2_inorganic_heavy_inertia_sway_keeps_visual_scale_one() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 2.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(
+		&"sway_inorg",
+		_make_us2_inorganic_config(&"sway_cfg", 1.0),
+		Vector2(945.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	controller.register_entity(ent)
+
+	for _i: int in range(30):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(ent.visual_scale, Vector2.ONE, "Inorganic objects must not have elastic stretch")
+
+
+func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 2.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(
+		&"drop_inorg",
+		_make_us2_inorganic_config(&"drop_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	controller.register_entity(ent)
+
+	for _i: int in range(30):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_lt(ent.position.y, 820.0)
+
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	var release_events: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.FREE_FALL)
+	var stopped_drop_inorg: bool = false
+	for entry: Dictionary in release_events.magnetic_tension_stopped:
+		if entry.get("entity_id", &"") == &"drop_inorg":
+			stopped_drop_inorg = true
+			break
+	assert_true(stopped_drop_inorg, "Early release must immediately cut magnetic tension audio")
+
+	var landed: bool = false
+	for _i: int in range(300):
+		var ev: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			landed = true
+			assert_eq(ev.captures.size(), 0, "Early release fall must grant 0 M.I. / 0 captures")
+			break
+	assert_true(landed)
+	assert_almost_eq(ent.position.y, 820.0, 1e-4)
+
+
+func test_us2_inorganic_pause_freezes_motion_and_30_vs_144_fps_equivalence() -> void:
+	var c30: AbductionLoopController = _create_controller()
+	var c144: AbductionLoopController = _create_controller()
+	c30.params.max_weight_capacity = 2.0
+	c144.params.max_weight_capacity = 2.0
+
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var b30: TractorBeamState = _make_active_beam(ufo_pos)
+	var b144: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var e30: TerrainEntityState = TerrainEntityState.new()
+	e30.reset(
+		&"fps_inorg",
+		_make_us2_inorganic_config(&"fps_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	var e144: TerrainEntityState = TerrainEntityState.new()
+	e144.reset(
+		&"fps_inorg",
+		_make_us2_inorganic_config(&"fps_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+
+	c30.register_entity(e30)
+	c144.register_entity(e144)
+
+	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
+		c30.step(1.0 / 30.0, ufo_pos, b30, false)
+	for _i: int in range(72):
+		@warning_ignore("return_value_discarded")
+		c144.step(1.0 / 144.0, ufo_pos, b144, false)
+
+	var lift_30: float = 820.0 - e30.position.y
+	var lift_144: float = 820.0 - e144.position.y
+	assert_gt(lift_30, 1.0)
+	var rel_diff: float = absf(lift_30 - lift_144) / maxf(lift_144, 1e-4)
+	assert_lt(rel_diff, 0.02, "30 FPS vs 144 FPS lift delta must be < 2%")
+
+	var frozen_pos: Vector2 = e30.position
+	@warning_ignore("return_value_discarded")
+	c30.step(0.5, ufo_pos, b30, true)
+	assert_eq(e30.position, frozen_pos, "Pause must freeze inorganic motion")
+
+
+func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.active_inorganic_bonuses = 1.0
+	controller.params.max_weight_capacity = 10.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	light_cfg.species_id = &"scrap_light"
+	light_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	light_cfg.is_organic = false
+	light_cfg.effective_mass = BigNumber.from_non_negative(1.0)
+	light_cfg.scrap_base = BigNumber.from_non_negative(10.0)
+	light_cfg.size_multiplier = 1.0
+
+	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	heavy_cfg.species_id = &"scrap_heavy"
+	heavy_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.is_organic = false
+	heavy_cfg.effective_mass = BigNumber.from_non_negative(5.0)
+	heavy_cfg.scrap_base = BigNumber.from_non_negative(50.0)
+	heavy_cfg.size_multiplier = 2.0
+
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(&"scrap_light_1", light_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	light_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(light_ent)
+
+	var ev_light: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(ev_light.captured_events.size(), 1)
+	assert_true(ev_light.captured_events[0].get("is_inorganic", false))
+	var shake_after_light: float = controller.get_shake_amplitude()
+	assert_gt(shake_after_light, 0.0)
+
+	# Pause must freeze shake decay
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, true)
+	assert_almost_eq(
+		controller.get_shake_amplitude(),
+		shake_after_light,
+		1e-6,
+		"Pause must freeze damped shake amplitude"
+	)
+
+	# Unpause decays shake
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, false)
+	assert_lt(controller.get_shake_amplitude(), shake_after_light)
+
+	# Heavy inorganic produces larger shake than light
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(&"scrap_heavy_1", heavy_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	heavy_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(heavy_ent)
+	for _i: int in range(10):
+		var ev_heavy: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+		if ev_heavy.captured_events.size() > 0:
+			break
+	assert_gt(controller.get_shake_amplitude(), shake_after_light)

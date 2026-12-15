@@ -817,3 +817,90 @@ func test_us2_abduction_vocal_signals_and_pause_silencing_contract() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func test_us4_scrap_scale_signals_and_commands_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	for sig_name: String in [
+		"scrap_collected",
+		"scale_evolution_started",
+		"scale_evolution_progressed",
+		"scale_evolution_completed",
+		"incursion_hud_scrap_updated",
+	]:
+		assert_true(
+			session.has_signal(sig_name),
+			"GameSession must declare signal %s for SPEC-007a US4" % sig_name
+		)
+
+	for method_name: String in [
+		"abort_incursion_emergency",
+		"get_effective_scrap",
+		"get_current_scale_level",
+		"get_irreversible_scrap_floor",
+	]:
+		assert_true(
+			session.has_method(method_name),
+			"GameSession must implement %s() for SPEC-007a US4" % method_name
+		)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	assert_eq(int(session.call("get_current_scale_level")), 1)
+	var floor_bn: Variant = session.call("get_irreversible_scrap_floor")
+	assert_true(floor_bn is BigNumber)
+	if floor_bn is BigNumber:
+		assert_true((floor_bn as BigNumber).eq(BigNumber.zero()))
+
+	var eff_bn: Variant = session.call("get_effective_scrap")
+	assert_true(eff_bn is BigNumber)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_abort_incursion_emergency_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	session.call("abort_incursion_emergency")
+	assert_eq(int(session.call("get_current_scale_level")), 1)
+	var floor_bn: Variant = session.call("get_irreversible_scrap_floor")
+	assert_true(floor_bn is BigNumber and (floor_bn as BigNumber).eq(BigNumber.zero()))
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_atomic_save_on_scale_crossing_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	watch_signals(session)
+
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	# Crossing 400 M.I. threshold should trigger scale_evolution_started and atomic save
+	if incursion != null:
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
+		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted(session, "scale_evolution_started")
+		assert_eq(int(session.call("get_current_scale_level")), 2)
+
+	remove_child(session)
+	session.free()

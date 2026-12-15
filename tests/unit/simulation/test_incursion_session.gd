@@ -592,3 +592,157 @@ func test_us2_duplicate_state_copies_finish_and_retreat_fields_independently() -
 		not is_equal_approx(copy.retreat_progress, session.retreat_progress),
 		"Duplicate retreat progress must be independent from the original"
 	)
+
+
+func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_not_null(session.inorganic_spawn_controller)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0)
+
+	# Step 5.0s (default respawn interval) -> 1 spawn
+	# Note: step_flight_and_beam clamps dt to MAX_FRAME_DELTA,
+	# so step in 0.5s increments or configure faster interval
+	var catalog: InorganicZoneCatalog = InorganicZoneCatalog.new()
+	catalog.respawn_interval_seconds = 0.2
+	catalog.max_simultaneous_inorganics = 2
+	session.configure_inorganic_spawner(catalog)
+
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 1)
+	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, 1)
+
+	# Paused freezes spawning
+	session.set_paused(true)
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0)
+	session.set_paused(false)
+
+	# Release capture slot
+	session.notify_inorganic_processed()
+	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, 0)
+
+	# Finish stops spawning
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0)
+
+
+func _make_us3_inorganic_config(
+	id_val: StringName,
+	base_scrap_val: float = 15.0,
+	weight_val: float = 1.0,
+	size_mult: float = 1.0
+) -> EntitySpeciesConfig:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = id_val
+	cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	cfg.is_organic = false
+	cfg.effective_mass = BigNumber.from_non_negative(weight_val)
+	cfg.scrap_base = BigNumber.from_non_negative(base_scrap_val)
+	cfg.size_multiplier = size_mult
+	return cfg
+
+
+func test_us3_inorganic_capture_credits_scrap_resets_streak_no_antimatter_regen() -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
+	var antimatter_before: String = session.antimatter.remaining_seconds.format_display()
+	session.abduction_controller.manual_streak = 4
+	session.abduction_controller.params.active_inorganic_bonuses = 2.0
+	# Deploy beam (release fresh press first)
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
+	session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
+
+	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_car_01", 15.0, 1.0, 1.0)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"scrap_car_01_1", cfg, session.flight_state.position, 820.0, 800.0, 1100.0, 1.0)
+	ent.position = session.flight_state.position
+	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	session.abduction_controller.register_entity(ent)
+
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var events: AbductionFrameEvents = session.get_last_abduction_events()
+
+	assert_eq(events.captured_events.size(), 1)
+	assert_true(events.streak_reset, "Inorganic capture must emit streak_reset")
+	assert_eq(
+		session.abduction_controller.manual_streak, 0, "Organic Pure Streak must reset to 1.0x (0)"
+	)
+	assert_eq(
+		session.antimatter.remaining_seconds.format_display(),
+		antimatter_before,
+		"Inorganic capture must NOT regenerate Antimatter"
+	)
+	assert_eq(
+		session.pending_biomass.format_display(), "0", "Inorganic capture must not credit biomass"
+	)
+	assert_eq(session.pending_scrap.format_display(), "30", "15.0 * 2.0 = 30 pending_scrap")
+
+
+func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_impact_voices(
+) -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
+	session.abduction_controller.params.active_inorganic_bonuses = 1.5
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
+	session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_drum", 10.0, 1.0, 1.0)
+
+	for i: int in range(5):
+		var ent: TerrainEntityState = TerrainEntityState.new()
+		ent.reset(
+			StringName("scrap_drum_%d" % i),
+			cfg,
+			session.flight_state.position,
+			820.0,
+			800.0,
+			1100.0,
+			1.0
+		)
+		ent.position = session.flight_state.position
+		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+		session.abduction_controller.register_entity(ent)
+
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var events: AbductionFrameEvents = session.get_last_abduction_events()
+
+	assert_eq(events.captured_events.size(), 5)
+	assert_eq(session.pending_scrap.format_display(), "75", "5 * (10 * 1.5) = 75 pending_scrap")
+	assert_true(
+		events.metallic_impacts.size() <= AbductionPolyphonyTracker.MAX_METALLIC_IMPACT_LAYERS,
+		"Metallic impact SFX must be capped at 3 voices"
+	)
+
+
+func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
+	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_nan", 12.0, 1.0, 1.0)
+
+	for bad_bonus: float in [NAN, INF, -5.0]:
+		session.abduction_controller.params.active_inorganic_bonuses = bad_bonus
+		var ent: TerrainEntityState = TerrainEntityState.new()
+		ent.reset(&"scrap_nan_1", cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+		session.abduction_controller.register_entity(ent)
+		session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+
+	assert_eq(session.pending_scrap.format_display(), "0", "Invalid bonuses must sanitize to 0")
+
+
+func test_us4_effective_scrap_crossing_triggers_scale_evolution() -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
+
+	# Credit 400 M.I. to cross Scale 2 threshold
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
+
+	assert_eq(session.current_scale_level, 2, "Crossing 400 M.I. must evolve to scale 2")
+	assert_true(
+		session.scale_transition.is_active, "Scale transition must activate on threshold crossing"
+	)

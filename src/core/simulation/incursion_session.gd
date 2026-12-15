@@ -1,7 +1,7 @@
 class_name IncursionSession
 extends RefCounted
 
-enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0 }
+enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0, ABORTO_EMERGENCIA = 1 }
 
 const ZONE_1_ID: StringName = &"zone_1_micro_garden"
 const ZONE_1_FRAMING_SCALE: float = 1.0
@@ -9,6 +9,7 @@ const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 20.0
 const ZONE_1_UFO_INTEGRITY_PERCENT: float = 100.0
 const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
 const RETREAT_DURATION_SECONDS: float = 1.5
+const DEFAULT_UFO_HIT_RADIUS: float = 52.0
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE
@@ -32,6 +33,14 @@ var flight_state: UfoFlightState = null
 var beam_state: TractorBeamState = null
 var abduction_controller: AbductionLoopController = null
 var last_abduction_events: AbductionFrameEvents = null
+var threat_controller: ThreatController = null
+var last_threat_events: ThreatFrameEvents = null
+var inorganic_spawn_controller: InorganicSpawnController = null
+var pending_inorganic_spawns: int = 0
+var scale_transition: ScaleEvolutionTransition = null
+var scale_progression_config: ScaleProgressionConfig = null
+var current_scale_level: int = GameState.MIN_SCALE_LEVEL
+var base_scrap_floor: BigNumber = null
 
 
 func _init(
@@ -65,6 +74,15 @@ func _init(
 	beam_state = TractorBeamState.new()
 	abduction_controller = AbductionLoopController.new()
 	last_abduction_events = AbductionFrameEvents.new()
+	threat_controller = ThreatController.new()
+	last_threat_events = ThreatFrameEvents.new()
+	inorganic_spawn_controller = InorganicSpawnController.new()
+	inorganic_spawn_controller.zone_id = zone_id
+	pending_inorganic_spawns = 0
+	scale_transition = ScaleEvolutionTransition.new()
+	scale_progression_config = ScaleProgressionConfig.new()
+	current_scale_level = GameState.MIN_SCALE_LEVEL
+	base_scrap_floor = BigNumber.zero()
 
 
 static func create_zone_1() -> IncursionSession:
@@ -90,6 +108,55 @@ func set_ufo_integrity(percent: float) -> void:
 		@warning_ignore("return_value_discarded")
 		beam_state.force_off()
 		tractor_beam_active = false
+
+
+func apply_threat_hit(damage_percent: float) -> Dictionary:
+	if is_finished or is_invulnerable:
+		return {
+			"applied": false,
+			"damage_percent": 0.0,
+			"new_integrity_percent": ufo_integrity_percent,
+			"lost_biomass": BigNumber.zero(),
+			"lost_scrap": BigNumber.zero(),
+			"triggered_abort": false,
+		}
+	var safe_damage: float = (
+		0.0
+		if (is_nan(damage_percent) or is_inf(damage_percent) or damage_percent < 0.0)
+		else damage_percent
+	)
+	ufo_integrity_percent = clampf(ufo_integrity_percent - safe_damage, 0.0, 100.0)
+	var discount_fraction: float = 0.25
+	if abduction_controller != null:
+		abduction_controller.manual_streak = 0
+		if abduction_controller.params != null:
+			discount_fraction = clampf(
+				abduction_controller.params.hit_loot_discount_fraction, 0.0, 1.0
+			)
+	var lost_biomass: BigNumber = (
+		pending_biomass.mul_scalar(discount_fraction)
+		if pending_biomass != null
+		else BigNumber.zero()
+	)
+	var lost_scrap: BigNumber = (
+		pending_scrap.mul_scalar(discount_fraction) if pending_scrap != null else BigNumber.zero()
+	)
+	if pending_biomass != null:
+		pending_biomass = pending_biomass.sub_clamped(lost_biomass)
+	if pending_scrap != null:
+		pending_scrap = pending_scrap.sub_clamped(lost_scrap)
+	var triggered_abort: bool = false
+	if ufo_integrity_percent <= 0.0:
+		triggered_abort = true
+		finish(FinishReason.ABORTO_EMERGENCIA)
+	return {
+		"applied": true,
+		"damage_percent": safe_damage,
+		"new_integrity_percent": ufo_integrity_percent,
+		"lost_biomass": lost_biomass,
+		"lost_scrap": lost_scrap,
+		"triggered_abort": triggered_abort,
+	}
 
 
 func set_paused(paused: bool) -> Array[StringName]:
@@ -161,6 +228,17 @@ func step_frame(
 	last_abduction_events = abduction_controller.step(
 		safe_dt, flight_state.position, beam_state, is_paused
 	)
+	if threat_controller != null and not is_finished:
+		last_threat_events = threat_controller.step(
+			safe_dt, flight_state.position, DEFAULT_UFO_HIT_RADIUS, current_scale_level, is_paused
+		)
+		_convert_reclassified_threats_to_prey()
+	else:
+		last_threat_events = ThreatFrameEvents.new()
+	if inorganic_spawn_controller != null:
+		var spawned: int = inorganic_spawn_controller.step(safe_dt, is_paused, not is_finished)
+		if spawned > 0:
+			pending_inorganic_spawns += spawned
 	if is_finished:
 		# After finish(), only the controller-driven ABDUCTING -> FREE_FALL release
 		# matters: the beam stays force_off and no loot may be credited.
@@ -170,7 +248,12 @@ func step_frame(
 		var raw_reward: Variant = captured.get("reward", null)
 		if raw_reward is BigNumber:
 			var reward: BigNumber = raw_reward
-			add_pending_loot(reward, null)
+			var is_inorganic_val: Variant = captured.get("is_inorganic", false)
+			if is_inorganic_val is bool and is_inorganic_val:
+				add_pending_loot(null, reward)
+				notify_inorganic_processed()
+			else:
+				add_pending_loot(reward, null)
 	_append_released_ids(released, last_abduction_events.released_entity_ids)
 	return released
 
@@ -183,6 +266,98 @@ func _append_released_ids(released: Array[StringName], entity_ids: Array[StringN
 
 func get_last_abduction_events() -> AbductionFrameEvents:
 	return last_abduction_events
+
+
+func get_last_threat_events() -> ThreatFrameEvents:
+	return last_threat_events
+
+
+func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
+	if threat_controller == null:
+		return []
+	var reclassified: Array[ThreatState] = threat_controller.reclassify_for_scale(
+		new_scale, last_threat_events
+	)
+	_convert_reclassified_threats_to_prey()
+	return reclassified
+
+
+func _convert_reclassified_threats_to_prey() -> void:
+	if threat_controller == null or abduction_controller == null:
+		return
+	var remaining: Array[ThreatState] = []
+	for threat: ThreatState in threat_controller.threats:
+		if threat == null:
+			continue
+		if threat.phase == ThreatState.Phase.PASSIVE_PREY and not threat.is_hostile:
+			_register_passive_threat_as_prey(threat)
+		else:
+			remaining.append(threat)
+	threat_controller.threats = remaining
+
+
+func _register_passive_threat_as_prey(threat: ThreatState) -> void:
+	var passive_cfg: EntitySpeciesConfig = _build_passive_species_config(threat.species_config)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	var min_x: float = threat_controller.patrol_min_x if threat_controller != null else 0.0
+	var max_x: float = threat_controller.patrol_max_x if threat_controller != null else 1280.0
+	entity.reset(
+		threat.threat_id,
+		passive_cfg,
+		threat.position,
+		threat.ground_y,
+		min_x,
+		max_x,
+		threat.patrol_direction
+	)
+	if entity.position.y < entity.ground_y:
+		entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
+	abduction_controller.register_entity(entity)
+
+
+static func _build_passive_species_config(src: EntitySpeciesConfig) -> EntitySpeciesConfig:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	if src != null:
+		cfg.species_id = src.species_id
+		cfg.species_category = src.species_category
+		cfg.kind = src.kind
+		cfg.mass_category = src.mass_category
+		cfg.scale_tier = src.scale_tier
+		cfg.is_organic = src.is_organic
+		cfg.base_biomass = src.base_biomass
+		cfg.scrap_base = src.scrap_base
+		cfg.effective_mass = src.effective_mass
+		cfg.is_static_ground = src.is_static_ground
+		cfg.size_multiplier = src.size_multiplier
+		cfg.weight_ratio = src.weight_ratio
+		cfg.resistance_factor = src.resistance_factor
+		cfg.patrol_speed = src.patrol_speed
+		cfg.visual_size = src.visual_size
+		cfg.display_color = src.display_color
+		cfg.emerges_from_terrain = src.emerges_from_terrain
+		cfg.lift_vocal_id = src.lift_vocal_id
+		cfg.reclassify_at_scale = src.reclassify_at_scale
+	cfg.is_hostile_threat = false
+	cfg.threat_kind = EntitySpeciesConfig.ThreatKind.NONE
+	cfg.attack_damage_percent = 0.0
+	cfg.sanitize()
+	return cfg
+
+
+func configure_inorganic_spawner(catalog: InorganicZoneCatalog) -> void:
+	inorganic_spawn_controller = InorganicSpawnController.from_catalog(catalog)
+	pending_inorganic_spawns = 0
+
+
+func notify_inorganic_processed() -> void:
+	if inorganic_spawn_controller != null:
+		inorganic_spawn_controller.on_inorganic_processed()
+
+
+func consume_pending_inorganic_spawns() -> int:
+	var count: int = pending_inorganic_spawns
+	pending_inorganic_spawns = 0
+	return count
 
 
 func set_tractor_beam_active(active: bool) -> void:
@@ -199,6 +374,54 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 		pending_biomass = pending_biomass.add(biomass_delta)
 	if scrap_delta != null:
 		pending_scrap = pending_scrap.add(scrap_delta)
+		@warning_ignore("return_value_discarded")
+		_evaluate_scale_progression()
+
+
+func configure_scale_progression(
+	p_scale_level: int, p_irreversible_floor: BigNumber, p_config: ScaleProgressionConfig = null
+) -> void:
+	current_scale_level = clampi(
+		p_scale_level, GameState.MIN_SCALE_LEVEL, GameState.MAX_SCALE_LEVEL
+	)
+	base_scrap_floor = (
+		p_irreversible_floor.add(BigNumber.zero())
+		if p_irreversible_floor != null
+		else BigNumber.zero()
+	)
+	if p_config != null:
+		scale_progression_config = p_config
+	scale_transition.from_scale = current_scale_level
+	scale_transition.to_scale = current_scale_level
+	scale_transition.is_active = false
+
+
+func get_effective_scrap() -> BigNumber:
+	var floor_val: BigNumber = base_scrap_floor if base_scrap_floor != null else BigNumber.zero()
+	var pending: BigNumber = pending_scrap if pending_scrap != null else BigNumber.zero()
+	return floor_val.add(pending)
+
+
+func step_scale_transition(delta: float) -> bool:
+	if scale_transition != null:
+		return scale_transition.step(delta, is_paused)
+	return false
+
+
+func _evaluate_scale_progression() -> int:
+	if scale_progression_config == null:
+		return current_scale_level
+	var target: int = scale_progression_config.resolve_target_scale(
+		current_scale_level, get_effective_scrap(), ScaleProgressionConfig.MAX_SCALE
+	)
+	if target > current_scale_level:
+		var prev: int = current_scale_level
+		current_scale_level = target
+		if scale_transition != null:
+			scale_transition.start(prev, target)
+		@warning_ignore("return_value_discarded")
+		on_scale_level_changed(target)
+	return current_scale_level
 
 
 func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void:
@@ -211,6 +434,9 @@ func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void
 	beam_state.force_off()
 	tractor_beam_active = false
 	last_abduction_events = abduction_controller.stop_all_vocals()
+	if threat_controller != null:
+		threat_controller.clear_all()
+	last_threat_events = ThreatFrameEvents.new()
 
 
 func step_retreat(delta: float) -> void:

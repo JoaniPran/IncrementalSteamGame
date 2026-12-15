@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EntitySpeciesDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="1_species_def"]
+
+[resource]
+script = ExtResource("1_species_def")
+species_id = &"farmer_shotgun"
+species_category = 3
+is_organic = true
+kind = 0
+mass_category = 1
+scale_tier = 2
+base_biomass = 260.0
+size_multiplier = 1.6
+weight_ratio = 0.95
+resistance_factor = 1.6
+patrol_speed = 48.0
+visual_size = Vector2(24, 38)
+display_color = Color(0.32, 0.45, 0.68, 1)
+is_hostile_threat = true
+threat_kind = 1
+reclassify_at_scale = 3
+attack_damage_percent = 15.0
