@@ -373,6 +373,9 @@ func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void
 	beam_state.force_off()
 	tractor_beam_active = false
 	last_abduction_events = abduction_controller.stop_all_vocals()
+	if threat_controller != null:
+		threat_controller.clear_all()
+	last_threat_events = ThreatFrameEvents.new()
 
 
 func step_retreat(delta: float) -> void:

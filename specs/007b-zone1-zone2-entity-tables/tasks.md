@@ -123,7 +123,7 @@
 
 ### Implementation for User Story 4
 
-- [ ] T244 [US4] Enforce `GameState.is_zone_unlocked()` gating in `GameSession.start_incursion()` (`src/services/game_session.gd`) and `ThreatController.clear_all()` cleanup on `IncursionSession.finish()` (`src/core/simulation/incursion_session.gd`) (depends on T242, T243)
+- [x] T244 [US4] Enforce `GameState.is_zone_unlocked()` gating in `GameSession.start_incursion()` (`src/services/game_session.gd`) and `ThreatController.clear_all()` cleanup on `IncursionSession.finish()` (`src/core/simulation/incursion_session.gd`) (depends on T242, T243)
 - [ ] T245 [US4] Ensure `IncursionZone1` (`src/ui/incursion/incursion_zone_1.gd`) freezes/resumes all threat animations, timers, projectile visuals, and warning/combat audio on `incursion_pause_changed` and clears all spawned threat/projectile nodes on `incursion_ended` (depends on T244)
 
 **Checkpoint**: All 4 user stories are complete, gated, deterministic, and independently verified.

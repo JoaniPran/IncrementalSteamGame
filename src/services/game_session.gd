@@ -254,7 +254,13 @@ func start_incursion() -> bool:
 	_ensure_dependencies()
 	if _game_state == null:
 		return false
-	_active_incursion = IncursionSession.create_zone_1()
+	var target_zone: StringName = _game_state.active_zone
+	if not _game_state.is_zone_unlocked(target_zone):
+		return false
+	if target_zone == GameState.ZONE_2_FARM:
+		_active_incursion = IncursionSession.new(GameState.ZONE_2_FARM, 1.35)
+	else:
+		_active_incursion = IncursionSession.create_zone_1()
 	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
