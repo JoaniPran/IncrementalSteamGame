@@ -181,3 +181,14 @@ func test_mid_incursion_scale2_interrupts_mid_leap_cat_harmlessly() -> void:
 		assert_true(fall_events.ufo_hits.is_empty())
 
 	assert_almost_eq(cat.position.y, cat.ground_y, 0.01)
+
+
+func test_incursion_session_threat_events_and_scale_reclassification_hook() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var cat: ThreatState = _make_cat_threat(&"cat_session", 200.0)
+	session.threat_controller.add_threat(cat)
+	var events: ThreatFrameEvents = session.get_last_threat_events()
+	assert_not_null(events)
+	var reclassified: Array[ThreatState] = session.on_scale_level_changed(2)
+	assert_eq(reclassified.size(), 1)
+	assert_false(cat.is_hostile)
