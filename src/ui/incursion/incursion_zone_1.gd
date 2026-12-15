@@ -635,6 +635,10 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 		holder.add_child(sprite)
 	_ground_entities.add_child(holder)
 	_entity_nodes[entity.entity_id] = holder
+	if entity.config != null and entity.config.is_inorganic():
+		holder.modulate.a = 0.0
+		var fade_tween: Tween = holder.create_tween()
+		fade_tween.tween_property(holder, "modulate:a", 1.0, 0.25)
 	return holder
 
 
