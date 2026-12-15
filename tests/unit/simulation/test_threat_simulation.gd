@@ -183,6 +183,17 @@ func test_mid_incursion_scale2_interrupts_mid_leap_cat_harmlessly() -> void:
 	assert_almost_eq(cat.position.y, cat.ground_y, 0.01)
 
 
+func _make_farmer_threat(id: StringName = &"farmer_1", x_pos: float = 200.0) -> ThreatState:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = &"farmer_shotgun"
+	cfg.is_hostile_threat = true
+	cfg.threat_kind = EntitySpeciesConfig.ThreatKind.RANGED_BURST
+	cfg.reclassify_at_scale = 3
+	cfg.attack_damage_percent = 15.0
+	cfg.patrol_speed = 48.0
+	return ThreatState.from_species_config(id, cfg, Vector2(x_pos, 500.0), 500.0)
+
+
 func test_incursion_session_threat_events_and_scale_reclassification_hook() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var cat: ThreatState = _make_cat_threat(&"cat_session", 200.0)
@@ -192,3 +203,82 @@ func test_incursion_session_threat_events_and_scale_reclassification_hook() -> v
 	var reclassified: Array[ThreatState] = session.on_scale_level_changed(2)
 	assert_eq(reclassified.size(), 1)
 	assert_false(cat.is_hostile)
+
+
+func test_farmer_patrol_telegraph_firing_cooldown_and_upward_pellet_burst() -> void:
+	var ctrl: ThreatController = ThreatController.new()
+	var farmer: ThreatState = _make_farmer_threat(&"farmer_cycle", 200.0)
+	ctrl.add_threat(farmer)
+
+	var saw_telegraph: bool = false
+	var saw_burst: bool = false
+	var saw_cooldown: bool = false
+	var ufo_pos: Vector2 = Vector2(200.0, 260.0)
+
+	for _i: int in range(180):
+		var events: ThreatFrameEvents = ctrl.step(1.0 / 60.0, ufo_pos, 20.0, 2, false)
+		if farmer.phase == ThreatState.Phase.TELEGRAPH or not events.telegraph_started.is_empty():
+			saw_telegraph = true
+		if not events.projectiles_spawned.is_empty() or ctrl.projectiles.size() >= 3:
+			saw_burst = true
+			for proj: ProjectileState in ctrl.projectiles:
+				assert_lt(proj.velocity.y, 0.0, "Shotgun pellets must travel upward")
+				assert_almost_eq(proj.damage_percent, 15.0, 0.001)
+		if saw_burst and farmer.phase == ThreatState.Phase.COOLDOWN:
+			saw_cooldown = true
+			break
+
+	assert_true(saw_telegraph, "Farmer must enter AIM_TELEGRAPH before firing")
+	assert_true(saw_burst, "Farmer must fire an upward multi-pellet burst")
+	assert_true(saw_cooldown, "Farmer must enter RELOAD_COOLDOWN after firing")
+
+
+func test_hostile_farmer_is_immune_to_abduction_below_scale_3() -> void:
+	var ctrl: AbductionLoopController = AbductionLoopController.new()
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.phase = TractorBeamState.BeamPhase.ACTIVE
+	beam.phase_progress = 1.0
+	beam.hatch_world_origin = Vector2(200.0, 100.0)
+	beam.ground_contact_point = Vector2(200.0, 500.0)
+	beam.beam_axis_ground_intersect = Vector2(200.0, 500.0)
+
+	var farmer_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	farmer_cfg.species_id = &"farmer_shotgun"
+	farmer_cfg.is_organic = true
+	farmer_cfg.is_hostile_threat = true
+	farmer_cfg.threat_kind = EntitySpeciesConfig.ThreatKind.RANGED_BURST
+	farmer_cfg.reclassify_at_scale = 3
+	farmer_cfg.weight_ratio = 0.8
+
+	var farmer_entity: TerrainEntityState = TerrainEntityState.new()
+	farmer_entity.reset(&"farmer_hostile_1", farmer_cfg, Vector2(200.0, 500.0), 500.0)
+	ctrl.register_entity(farmer_entity)
+
+	for _i: int in range(30):
+		ctrl.step(1.0 / 60.0, beam.hatch_world_origin, beam, false)
+
+	assert_eq(
+		farmer_entity.cycle_state,
+		TerrainEntityState.CycleState.GROUND_PATROL,
+		"Hostile Farmer must be immune to tractor beam abduction below Scale 3"
+	)
+	assert_almost_eq(farmer_entity.position.y, 500.0, 0.01)
+
+
+func test_farmer_reclassifies_to_passive_prey_at_scale_3() -> void:
+	var ctrl: ThreatController = ThreatController.new()
+	var farmer: ThreatState = _make_farmer_threat(&"farmer_reclass", 200.0)
+	farmer.phase = ThreatState.Phase.TELEGRAPH
+	farmer.phase_timer = 0.5
+	ctrl.add_threat(farmer)
+
+	ctrl.step(0.05, Vector2(900.0, 100.0), 24.0, 2, false)
+	assert_true(farmer.is_hostile)
+	assert_ne(farmer.phase, ThreatState.Phase.PASSIVE_PREY)
+
+	var events: ThreatFrameEvents = ctrl.step(0.05, Vector2(900.0, 100.0), 24.0, 3, false)
+	assert_false(farmer.is_hostile)
+	assert_eq(farmer.phase, ThreatState.Phase.PASSIVE_PREY)
+	assert_almost_eq(farmer.phase_timer, 0.0, 0.0001)
+	assert_eq(events.reclassified_passive.size(), 1)
+	assert_eq(events.reclassified_passive[0]["threat_id"], &"farmer_reclass")
