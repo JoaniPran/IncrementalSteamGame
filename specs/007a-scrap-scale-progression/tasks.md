@@ -116,7 +116,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 - [x] T200 [P] [US4] Write GUT unit tests in `tests/unit/simulation/test_scale_progression_config.gd` covering default thresholds (`400`, `4.000`, `40.000` M.I.), Chassis scale gating, and multi-scale target resolution
 - [x] T201 [P] [US4] Write GUT unit tests in `tests/unit/simulation/test_scale_evolution_transition.gd` covering `0.6 s` interpolation, multi-scale jumps, Pause freeze/resume, and 30 FPS vs 144 FPS equivalence (`< 2%`)
 - [x] T202 [P] [US4] Extend `tests/unit/simulation/test_game_state.gd` and `tests/unit/simulation/test_incursion_session.gd` with GUT tests for `FinishReason.ABORTO_EMERGENCIA` vs normal liquidation, monotonic `scale_level`/`irreversible_scrap_floor`, immediate threat reclassification (`contracts/threat_reclassification.md`), and New Game / Prestige reset
-- [ ] T203 [P] [US4] Extend `tests/unit/services/test_game_session_contract.gd` with contract tests for `contracts/game_session_scrap_scale.md` signals, `abort_incursion_emergency()`, and immediate atomic save on scale crossing
+- [x] T203 [P] [US4] Extend `tests/unit/services/test_game_session_contract.gd` with contract tests for `contracts/game_session_scrap_scale.md` signals, `abort_incursion_emergency()`, and immediate atomic save on scale crossing
 
 ### Implementation for User Story 4
 
