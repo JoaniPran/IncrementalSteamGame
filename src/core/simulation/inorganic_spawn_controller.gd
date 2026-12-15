@@ -34,9 +34,9 @@ func compute_target_inorganic_count(organic_count: int) -> int:
 		return 0
 	var mid_ratio: float = clampf((min_ratio + max_ratio) * 0.5, 0.0, 0.99)
 	# ratio = target / (organics + target) => target = organics * ratio / (1 - ratio)
-	var ideal: int = int(round(float(safe_organics) * mid_ratio / (1.0 - mid_ratio)))
-	var min_needed: int = int(ceil(float(safe_organics) * min_ratio / (1.0 - min_ratio)))
-	var max_allowed: int = int(floor(float(safe_organics) * max_ratio / (1.0 - max_ratio)))
+	var ideal: int = int(roundf(float(safe_organics) * mid_ratio / (1.0 - mid_ratio)))
+	var min_needed: int = int(ceilf(float(safe_organics) * min_ratio / (1.0 - min_ratio)))
+	var max_allowed: int = int(floorf(float(safe_organics) * max_ratio / (1.0 - max_ratio)))
 	var clamped_ratio_count: int = clampi(ideal, min_needed, max_allowed)
 	return mini(clamped_ratio_count, maxi(max_simultaneous, 1))
 

@@ -32,6 +32,8 @@ var flight_state: UfoFlightState = null
 var beam_state: TractorBeamState = null
 var abduction_controller: AbductionLoopController = null
 var last_abduction_events: AbductionFrameEvents = null
+var inorganic_spawn_controller: InorganicSpawnController = null
+var pending_inorganic_spawns: int = 0
 
 
 func _init(
@@ -65,6 +67,9 @@ func _init(
 	beam_state = TractorBeamState.new()
 	abduction_controller = AbductionLoopController.new()
 	last_abduction_events = AbductionFrameEvents.new()
+	inorganic_spawn_controller = InorganicSpawnController.new()
+	inorganic_spawn_controller.zone_id = zone_id
+	pending_inorganic_spawns = 0
 
 
 static func create_zone_1() -> IncursionSession:
@@ -161,6 +166,10 @@ func step_frame(
 	last_abduction_events = abduction_controller.step(
 		safe_dt, flight_state.position, beam_state, is_paused
 	)
+	if inorganic_spawn_controller != null:
+		var spawned: int = inorganic_spawn_controller.step(safe_dt, is_paused, not is_finished)
+		if spawned > 0:
+			pending_inorganic_spawns += spawned
 	if is_finished:
 		# After finish(), only the controller-driven ABDUCTING -> FREE_FALL release
 		# matters: the beam stays force_off and no loot may be credited.
@@ -183,6 +192,22 @@ func _append_released_ids(released: Array[StringName], entity_ids: Array[StringN
 
 func get_last_abduction_events() -> AbductionFrameEvents:
 	return last_abduction_events
+
+
+func configure_inorganic_spawner(catalog: InorganicZoneCatalog) -> void:
+	inorganic_spawn_controller = InorganicSpawnController.from_catalog(catalog)
+	pending_inorganic_spawns = 0
+
+
+func notify_inorganic_processed() -> void:
+	if inorganic_spawn_controller != null:
+		inorganic_spawn_controller.on_inorganic_processed()
+
+
+func consume_pending_inorganic_spawns() -> int:
+	var count: int = pending_inorganic_spawns
+	pending_inorganic_spawns = 0
+	return count
 
 
 func set_tractor_beam_active(active: bool) -> void:

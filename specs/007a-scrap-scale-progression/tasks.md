@@ -57,7 +57,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 ### Implementation for User Story 1
 
 - [x] T188 [US1] Implement pure `InorganicSpawnController` (`RefCounted`) in `src/core/simulation/inorganic_spawn_controller.gd` (with paired `.uid`) enforcing `InorganicSpawnController.zone_id`, `InorganicSpawnController.min_ratio`, `InorganicSpawnController.max_ratio`, `InorganicSpawnController.max_simultaneous`, `InorganicSpawnController.respawn_interval_seconds`, `InorganicSpawnController.respawn_timer`, and `InorganicSpawnController.active_inorganic_count` per `data-model.md`
-- [ ] T189 [US1] Integrate `InorganicSpawnController` lifecycle (init, tick, Pause/modal freeze, capture slot release, stop on finish) into `src/core/simulation/incursion_session.gd`
+- [x] T189 [US1] Integrate `InorganicSpawnController` lifecycle (init, tick, Pause/modal freeze, capture slot release, stop on finish) into `src/core/simulation/incursion_session.gd`
 - [ ] T190 [US1] Render Zone 1 static inorganic objects on the playable Z-layer (outside visible edge or smooth fade-in) in `src/ui/incursion/incursion_zone_1.gd`
 
 **Checkpoint**: User Story 1 is independently functional and testable (MVP).

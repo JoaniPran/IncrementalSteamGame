@@ -592,3 +592,35 @@ func test_us2_duplicate_state_copies_finish_and_retreat_fields_independently() -
 		not is_equal_approx(copy.retreat_progress, session.retreat_progress),
 		"Duplicate retreat progress must be independent from the original"
 	)
+
+
+func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_not_null(session.inorganic_spawn_controller)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0)
+
+	# Step 5.0s (default respawn interval) -> 1 spawn
+	# Note: step_flight_and_beam clamps dt to MAX_FRAME_DELTA, so step in 0.5s increments or configure faster interval
+	var catalog: InorganicZoneCatalog = InorganicZoneCatalog.new()
+	catalog.respawn_interval_seconds = 0.2
+	catalog.max_simultaneous_inorganics = 2
+	session.configure_inorganic_spawner(catalog)
+
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 1)
+	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, 1)
+
+	# Paused freezes spawning
+	session.set_paused(true)
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0)
+	session.set_paused(false)
+
+	# Release capture slot
+	session.notify_inorganic_processed()
+	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, 0)
+
+	# Finish stops spawning
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0)
