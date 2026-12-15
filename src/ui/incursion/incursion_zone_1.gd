@@ -141,8 +141,13 @@ var _ant_rigs: Dictionary[StringName, CowRig] = {}
 var _cow_walk_phase: float = 0.0
 var _blender_players: Array[AudioStreamPlayer] = []
 var _panic_voice_players: Array[AudioStreamPlayer] = []
+var _tension_players: Array[AudioStreamPlayer] = []
+var _landing_players: Array[AudioStreamPlayer] = []
 var _vocal_streams: Dictionary = {}
+var _tension_stream: AudioStreamWAV = null
+var _landing_stream: AudioStreamWAV = null
 var _blender_cursor: int = 0
+var _landing_cursor: int = 0
 var _impulse_tween: Tween = null
 var _beam_overloaded: bool = false
 var _overload_pulse_phase: float = 0.0
@@ -395,6 +400,10 @@ func _update_invulnerability_visual(delta: float) -> void:
 func _setup_audio_pool() -> void:
 	_blender_players.clear()
 	_panic_voice_players.clear()
+	_tension_players.clear()
+	_landing_players.clear()
+	_tension_stream = _create_vocal_stream(110.0)
+	_landing_stream = _create_blender_burst_stream()
 	_vocal_streams = {
 		int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT):
 		_create_vocal_stream(VOCAL_FREQ_INSECT_HZ),
@@ -414,6 +423,21 @@ func _setup_audio_pool() -> void:
 				_blender_players.append(player)
 			elif player.name.begins_with("PanicVoice"):
 				_panic_voice_players.append(player)
+	for i: int in range(3):
+		var tension_player := AudioStreamPlayer.new()
+		tension_player.name = "MagneticTension%d" % i
+		tension_player.bus = GameSession.BUS_SFX
+		tension_player.volume_db = -8.0
+		_audio_pool.add_child(tension_player)
+		_tension_players.append(tension_player)
+
+		var landing_player := AudioStreamPlayer.new()
+		landing_player.name = "MetallicLanding%d" % i
+		landing_player.bus = GameSession.BUS_SFX
+		landing_player.volume_db = -6.0
+		landing_player.pitch_scale = 0.72
+		_audio_pool.add_child(landing_player)
+		_landing_players.append(landing_player)
 
 
 func _sync_from_session() -> void:
