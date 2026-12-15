@@ -35,6 +35,17 @@ signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
 signal debug_panel_toggled(is_visible: bool)
 signal debug_action_executed(result: DebugActionResult)
+@warning_ignore("unused_signal")
+signal scrap_collected(amount: BigNumber, pending_scrap: BigNumber, effective_scrap: BigNumber)
+signal scale_evolution_started(from_scale: int, to_scale: int)
+signal scale_evolution_progressed(
+	progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
+)
+signal scale_evolution_completed(new_scale: int)
+@warning_ignore("unused_signal")
+signal incursion_hud_scrap_updated(
+	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
+)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -431,6 +442,7 @@ func step_incursion_controls(
 ) -> void:
 	if _active_incursion == null:
 		return
+	_step_scale_progression(delta)
 	if _current_screen != Screen.INCURSION_ZONE_1:
 		_force_active_beam_off()
 		return
@@ -815,3 +827,109 @@ func _apply_bus_volume(bus_name: StringName, percent: int) -> void:
 	AudioServer.set_bus_mute(idx, clamped == 0)
 	if clamped > 0:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(float(clamped) / 100.0))
+
+
+func get_current_scale_level() -> int:
+	if _active_incursion != null:
+		return _active_incursion.current_scale_level
+	if _game_state != null:
+		return _game_state.scale_level
+	return GameState.MIN_SCALE_LEVEL
+
+
+func get_irreversible_scrap_floor() -> BigNumber:
+	if _game_state != null and _game_state.irreversible_scrap_floor != null:
+		return _game_state.irreversible_scrap_floor
+	return BigNumber.zero()
+
+
+func get_effective_scrap() -> BigNumber:
+	var base: BigNumber = BigNumber.zero()
+	if _game_state != null:
+		var scrap_val: BigNumber = (
+			_game_state.scrap if _game_state.scrap != null else BigNumber.zero()
+		)
+		var floor_val: BigNumber = (
+			_game_state.irreversible_scrap_floor
+			if _game_state.irreversible_scrap_floor != null
+			else BigNumber.zero()
+		)
+		base = BigNumber.max_val(scrap_val, floor_val)
+	if _active_incursion != null and _active_incursion.pending_scrap != null:
+		return base.add(_active_incursion.pending_scrap)
+	return base
+
+
+func abort_incursion_emergency() -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.finish(IncursionSession.FinishReason.ABORTO_EMERGENCIA)
+	if _game_state != null:
+		_game_state = _game_state.liquidate_incursion(
+			_active_incursion,
+			IncursionSession.FinishReason.ABORTO_EMERGENCIA,
+			_clock.now_utc()
+		)
+		_persist_cycle_update(_game_state)
+		state_changed.emit(_game_state)
+	_active_incursion = null
+	incursion_ended.emit(true)
+	request_screen(Screen.MOTHERSHIP)
+
+
+func _step_scale_progression(delta: float) -> void:
+	if _active_incursion == null:
+		return
+	var prev_scale: int = _active_incursion.current_scale_level
+	var effective_scrap: BigNumber = get_effective_scrap()
+	if _active_incursion.scale_progression_config != null:
+		var target_scale: int = _active_incursion.scale_progression_config.resolve_target_scale(
+			prev_scale,
+			effective_scrap,
+			ScaleProgressionConfig.MAX_SCALE
+		)
+		if target_scale > prev_scale:
+			_active_incursion.current_scale_level = target_scale
+			_active_incursion.scale_transition.start(prev_scale, target_scale)
+			if _game_state != null:
+				_game_state.scale_level = maxi(_game_state.scale_level, target_scale)
+				_game_state.irreversible_scrap_floor = BigNumber.max_val(
+					_game_state.irreversible_scrap_floor, effective_scrap
+				)
+				_persist_cycle_update(_game_state)
+			scale_evolution_started.emit(prev_scale, target_scale)
+
+	if _active_incursion.scale_transition != null and _active_incursion.scale_transition.is_active:
+		var completed: bool = _active_incursion.step_scale_transition(delta)
+		var cfg: ScaleProgressionConfig = _active_incursion.scale_progression_config
+		var t: float = _active_incursion.scale_transition.progress
+		var vis_scale: float = (
+			lerpf(
+				cfg.get_ufo_visual_scale(_active_incursion.scale_transition.from_scale),
+				cfg.get_ufo_visual_scale(_active_incursion.scale_transition.to_scale),
+				t
+			)
+			if cfg != null
+			else 1.0
+		)
+		var beam_mult: float = (
+			lerpf(
+				cfg.get_beam_width_mult(_active_incursion.scale_transition.from_scale),
+				cfg.get_beam_width_mult(_active_incursion.scale_transition.to_scale),
+				t
+			)
+			if cfg != null
+			else 1.0
+		)
+		var frame_scale: float = (
+			lerpf(
+				cfg.get_framing_scale(_active_incursion.scale_transition.from_scale),
+				cfg.get_framing_scale(_active_incursion.scale_transition.to_scale),
+				t
+			)
+			if cfg != null
+			else 1.0
+		)
+		scale_evolution_progressed.emit(t, vis_scale, beam_mult, frame_scale)
+		if completed:
+			scale_evolution_completed.emit(_active_incursion.current_scale_level)

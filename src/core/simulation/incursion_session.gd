@@ -237,8 +237,6 @@ func add_pending_loot(biomass_delta: BigNumber, scrap_delta: BigNumber) -> void:
 		pending_biomass = pending_biomass.add(biomass_delta)
 	if scrap_delta != null:
 		pending_scrap = pending_scrap.add(scrap_delta)
-		@warning_ignore("return_value_discarded")
-		_evaluate_scale_progression()
 
 
 func configure_scale_progression(
@@ -275,7 +273,7 @@ func _evaluate_scale_progression() -> int:
 	if scale_progression_config == null:
 		return current_scale_level
 	var target: int = scale_progression_config.resolve_target_scale(
-		current_scale_level, get_effective_scrap(), scale_transition.is_active
+		current_scale_level, get_effective_scrap(), ScaleProgressionConfig.MAX_SCALE
 	)
 	if target > current_scale_level:
 		var prev: int = current_scale_level
