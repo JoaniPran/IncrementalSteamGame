@@ -18,6 +18,12 @@ const WORLD_MAX_X: float = 3840.0
 const CAMERA_VIEWPORT_HALF_WIDTH: float = 960.0
 const CAMERA_FOLLOW_SMOOTHNESS: float = 8.0
 
+const ZONE_1_DEFINITION: ZoneDefinition = preload("res://src/data/zones/zone_1_micro_garden.tres")
+const ZONE_2_DEFINITION: ZoneDefinition = preload("res://src/data/zones/zone_2_farm.tres")
+const INITIAL_THREAT_X: Array[float] = [920.0, 2180.0, 3260.0]
+const ORGANIC_SPAWN_COUNT_PER_SPECIES: int = 4
+const INORGANIC_SPAWN_COUNT_PER_SPECIES: int = 2
+
 const ANT_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/ant_standard.tres")
 const BEETLE_SPECIES: EntitySpeciesDefinition = preload(
 	"res://src/data/entities/beetle_garden.tres"
@@ -1132,30 +1138,75 @@ func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
 
 
 func _spawn_initial_ground_entities() -> void:
-	if _is_zone_2_active():
-		_spawn_species_group(&"chicken", CHICKEN_SPECIES, INITIAL_CHICKEN_X)
-		_spawn_species_group(&"sheep", SHEEP_SPECIES, INITIAL_SHEEP_X)
-		_spawn_species_group(&"cow", COW_SPECIES, INITIAL_COW_X)
-		_spawn_species_group(&"cat_passive", CAT_PASSIVE_SPECIES, INITIAL_PASSIVE_CAT_X)
-		_spawn_species_group(&"scrap", SCRAP_SPECIES, INITIAL_SCRAP_X)
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null or incursion.is_finished:
 		return
-	_spawn_species_group(&"ant", ANT_SPECIES, INITIAL_ANT_X)
-	_spawn_species_group(&"cow", COW_SPECIES, INITIAL_COW_X)
-	_spawn_species_group(&"boulder", BOULDER_SPECIES, INITIAL_BOULDER_X)
-	_spawn_species_group(&"scrap", SCRAP_SPECIES, INITIAL_SCRAP_X)
+	var zone_def: ZoneDefinition = ZONE_2_DEFINITION if _is_zone_2_active() else ZONE_1_DEFINITION
+	var zone_config: ZoneConfig = zone_def.to_config()
+	var slot_offset: int = 0
+	for species_cfg: EntitySpeciesConfig in zone_config.organic_configs:
+		_spawn_species_config_group(
+			incursion, species_cfg, ORGANIC_SPAWN_COUNT_PER_SPECIES, slot_offset
+		)
+		slot_offset += 1
+	if zone_config.inorganic_catalog is InorganicZoneCatalog:
+		var catalog: InorganicZoneCatalog = zone_config.inorganic_catalog
+		for entry_def: EntitySpeciesDefinition in catalog.entries:
+			if entry_def == null:
+				continue
+			var entry_cfg_raw: RefCounted = entry_def.to_config()
+			if entry_cfg_raw is EntitySpeciesConfig:
+				var entry_cfg: EntitySpeciesConfig = entry_cfg_raw
+				_spawn_species_config_group(
+					incursion, entry_cfg, INORGANIC_SPAWN_COUNT_PER_SPECIES, slot_offset
+				)
+				slot_offset += 1
+	if incursion.threat_controller != null:
+		incursion.threat_controller.clear_all()
+		for threat_cfg: EntitySpeciesConfig in zone_config.threat_configs:
+			_spawn_threat_config_group(incursion, threat_cfg, INITIAL_THREAT_X)
 
 
-func _spawn_species_group(
-	prefix: StringName, species: EntitySpeciesDefinition, positions_x: Array[float]
+func _spawn_species_config_group(
+	incursion: IncursionSession, cfg: EntitySpeciesConfig, count: int, slot_offset: int
 ) -> void:
-	for idx: int in range(positions_x.size()):
-		var x_pos: float = positions_x[idx]
-		var z_pos: float = DEPTH_LANES_Z[idx % DEPTH_LANES_Z.size()]
-		var entity_id: StringName = StringName("%s_%d" % [String(prefix), idx])
+	if cfg == null or count <= 0:
+		return
+	var span: float = PLAYFIELD_MAX_X - PLAYFIELD_MIN_X
+	var step_x: float = span / float(count + 1)
+	var stagger: float = fmod(float(slot_offset) * 173.0, maxf(step_x * 0.8, 1.0))
+	for idx: int in range(count):
+		var raw_x: float = PLAYFIELD_MIN_X + step_x * float(idx + 1) + stagger
+		var x_pos: float = clampf(raw_x, PLAYFIELD_MIN_X, PLAYFIELD_MAX_X)
+		var z_pos: float = DEPTH_LANES_Z[(idx + slot_offset) % DEPTH_LANES_Z.size()]
+		var entity_id: StringName = StringName("%s_%d" % [String(cfg.species_id), idx])
 		var min_x: float = maxf(PLAYFIELD_MIN_X, x_pos - PATROL_HALF_SPAN)
 		var max_x: float = minf(PLAYFIELD_MAX_X, x_pos + PATROL_HALF_SPAN)
-		@warning_ignore("return_value_discarded")
-		GameSession.spawn_incursion_entity(entity_id, species, Vector2(x_pos, z_pos), min_x, max_x)
+		var entity: TerrainEntityState = TerrainEntityState.new()
+		var entity_ground_y: float = (
+			clampf(z_pos, incursion.ground_z_min, incursion.ground_z_max)
+			if incursion.belt_scroller_hover_altitude > 0.0
+			else incursion.airspace_bounds.ground_y
+		)
+		entity.reset(entity_id, cfg, Vector2(x_pos, z_pos), entity_ground_y, min_x, max_x, 1.0)
+		incursion.abduction_controller.register_entity(entity)
+
+
+func _spawn_threat_config_group(
+	incursion: IncursionSession, threat_cfg: EntitySpeciesConfig, positions_x: Array[float]
+) -> void:
+	if threat_cfg == null or incursion.threat_controller == null:
+		return
+	for idx: int in range(positions_x.size()):
+		var x_pos: float = clampf(positions_x[idx], PLAYFIELD_MIN_X, PLAYFIELD_MAX_X)
+		var z_pos: float = DEPTH_LANES_Z[(idx + 1) % DEPTH_LANES_Z.size()]
+		var threat_id: StringName = StringName(
+			"threat_%s_%d" % [String(threat_cfg.species_id), idx]
+		)
+		var threat: ThreatState = ThreatState.from_species_config(
+			threat_id, threat_cfg, Vector2(x_pos, z_pos), z_pos
+		)
+		incursion.threat_controller.add_threat(threat)
 
 
 func _on_entity_abducted_feedback(
