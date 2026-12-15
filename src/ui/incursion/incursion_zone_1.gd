@@ -299,8 +299,8 @@ func _update_camera_follow(delta: float) -> void:
 func _on_scale_evolution_started(_from_scale: int, _to_scale: int) -> void:
 	if _ufo_hull_sprite != null:
 		var tween: Tween = create_tween()
-		tween.tween_property(_ufo_hull_sprite, "modulate", Color(1.8, 2.0, 2.2, 1.0), 0.15)
-		tween.tween_property(_ufo_hull_sprite, "modulate", Color.WHITE, 0.45)
+		var _t1: PropertyTweener = tween.tween_property(_ufo_hull_sprite, "modulate", Color(1.8, 2.0, 2.2, 1.0), 0.15)
+		var _t2: PropertyTweener = tween.tween_property(_ufo_hull_sprite, "modulate", Color.WHITE, 0.45)
 	if _tractor_beam_sfx != null and _tractor_beam_sfx.stream != null:
 		_tractor_beam_sfx.pitch_scale = 0.72
 		_tractor_beam_sfx.play()
@@ -468,14 +468,14 @@ func _setup_audio_pool() -> void:
 			elif player.name.begins_with("PanicVoice"):
 				_panic_voice_players.append(player)
 	for i: int in range(3):
-		var tension_player := AudioStreamPlayer.new()
+		var tension_player: AudioStreamPlayer = AudioStreamPlayer.new()
 		tension_player.name = "MagneticTension%d" % i
 		tension_player.bus = GameSession.BUS_SFX
 		tension_player.volume_db = -8.0
 		_audio_pool.add_child(tension_player)
 		_tension_players.append(tension_player)
 
-		var landing_player := AudioStreamPlayer.new()
+		var landing_player: AudioStreamPlayer = AudioStreamPlayer.new()
 		landing_player.name = "MetallicLanding%d" % i
 		landing_player.bus = GameSession.BUS_SFX
 		landing_player.volume_db = -6.0
@@ -703,10 +703,10 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 		holder.add_child(sprite)
 	_ground_entities.add_child(holder)
 	_entity_nodes[entity.entity_id] = holder
-	if entity.config != null and entity.config.is_inorganic():
+	if entity.is_inorganic():
 		holder.modulate.a = 0.0
 		var fade_tween: Tween = holder.create_tween()
-		fade_tween.tween_property(holder, "modulate:a", 1.0, 0.25)
+		var _t_fade: PropertyTweener = fade_tween.tween_property(holder, "modulate:a", 1.0, 0.25)
 	return holder
 
 

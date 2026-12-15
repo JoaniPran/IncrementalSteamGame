@@ -286,7 +286,7 @@ func _on_incursion_hud_scrap_updated(
 	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
 ) -> void:
 	if _scrap_label != null:
-		var formatted: String = pending_scrap.format_short() if pending_scrap != null else "0"
+		var formatted: String = pending_scrap.format_display() if pending_scrap != null else "0"
 		_update_scrap(formatted, true)
 	if _scale_label != null:
 		_scale_label.text = "Escala %d" % current_scale
