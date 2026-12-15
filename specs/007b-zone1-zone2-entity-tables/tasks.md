@@ -55,7 +55,7 @@
 
 ### Implementation for User Story 1
 
-- [ ] T224 [P] [US1] Create Zone 1 species `.tres` assets (`beetle_garden.tres`, `worm_garden.tres`, `cat_garden.tres` + `.uid` files) in `src/data/entities/`
+- [x] T224 [P] [US1] Create Zone 1 species `.tres` assets (`beetle_garden.tres`, `worm_garden.tres`, `cat_garden.tres` + `.uid` files) in `src/data/entities/`
 - [ ] T225 [P] [US1] Add `scrap_pebble.tres` entry to `src/data/inorganic_catalogs/zone_1_micro_garden.tres` alongside existing 007a items (`rusty_nut`, `crushed_can`, `screw_bolt`)
 - [ ] T226 [US1] Create `src/data/zones/zone_1_micro_garden.tres` (+ `.uid`) referencing Zone 1 organic prey, `zone_1_micro_garden.tres` scrap catalog, and `cat_garden.tres` (`ZoneDefinition.required_scale = 1`, `ZoneDefinition.framing_scale = 1.0`) (depends on T216, T224, T225)
 - [ ] T227 [US1] Enforce hostile abduction immunity (`not entity.is_hostile`) in `src/core/simulation/abduction_loop_controller.gd` and implement Cat parabolic leap + Scale 2 harmless interruption/reclassification in `src/core/simulation/threat_controller.gd` (depends on T221, T222, T223)

@@ -1,0 +1,23 @@
+[gd_resource type="Resource" script_class="EntitySpeciesDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="1_species_def"]
+
+[resource]
+script = ExtResource("1_species_def")
+species_id = &"cat_garden"
+species_category = 0
+is_organic = true
+kind = 0
+mass_category = 1
+scale_tier = 1
+base_biomass = 45.0
+size_multiplier = 1.8
+weight_ratio = 0.85
+resistance_factor = 1.5
+patrol_speed = 72.0
+visual_size = Vector2(44, 28)
+display_color = Color(0.82, 0.52, 0.24, 1)
+is_hostile_threat = true
+threat_kind = 0
+reclassify_at_scale = 2
+attack_damage_percent = 25.0
