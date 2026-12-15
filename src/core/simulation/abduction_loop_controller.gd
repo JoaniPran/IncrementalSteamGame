@@ -10,6 +10,10 @@ const OVERLOAD_SHAKE_SPEED_RAD: float = 45.0
 const MAX_PANIC_ROTATION_RAD: float = deg_to_rad(15.0)
 const PANIC_STRETCH_X: float = 0.88
 const PANIC_STRETCH_Y: float = 1.15
+const INORGANIC_SWAY_SPEED_RAD: float = 4.5
+const MAX_INORGANIC_SWAY_RAD: float = 0.10
+const INORGANIC_LIFT_SPEED_MULT: float = 0.65
+const INORGANIC_GRAVITY_MULT: float = 1.45
 
 var entities: Array[TerrainEntityState] = []
 var params: IncursionAbductionParams = IncursionAbductionParams.new()
@@ -47,9 +51,13 @@ func stop_all_vocals() -> AbductionFrameEvents:
 	var stopped: Array[Dictionary] = polyphony.stop_all_vocals()
 	for entry: Dictionary in stopped:
 		events.vocal_stopped.append(entry)
+	var stopped_tension: Array[Dictionary] = polyphony.stop_all_magnetic_tension()
+	for entry: Dictionary in stopped_tension:
+		events.magnetic_tension_stopped.append(entry)
 	for entity: TerrainEntityState in entities:
 		if entity != null:
 			entity.active_voice_slot = -1
+			entity.active_tension_slot = -1
 	return events
 
 
@@ -90,12 +98,15 @@ func _step_substep(
 	var capture_radius: float = _sanitize_non_negative(params.hatch_capture_radius)
 	var vocal_threshold: float = _sanitize_non_negative(params.liftoff_vocal_threshold_px)
 	var any_overloaded: bool = false
+	beam_state.has_overloaded_inorganic = false
+	var max_suction_bn: BigNumber = BigNumber.from_non_negative(params.max_weight_capacity)
 
 	for entity: TerrainEntityState in entities:
 		if entity == null or not entity.is_active or entity.config == null:
 			continue
 
-		if not entity.config.is_organic:
+		var is_inorganic: bool = entity.is_inorganic()
+		if not entity.config.is_organic and not is_inorganic:
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL
@@ -115,16 +126,23 @@ func _step_substep(
 			absf(entity.ground_y - beam_state.ground_contact_point.y) <= depth_radius
 		)
 		var in_beam: bool = suction_eff > 0.0 and in_depth
-		var is_heavy: bool = entity.config.weight_ratio > params.max_weight_capacity
+		var is_heavy: bool = (
+			not entity.config.effective_mass.lte(max_suction_bn)
+			if is_inorganic
+			else entity.config.weight_ratio > params.max_weight_capacity
+		)
 
 		if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
 			_release_entity_voice(entity, events)
+			_release_entity_tension(entity, events)
 			if in_beam and is_heavy:
 				entity.is_overloaded = true
 				entity.overload_shake_phase += sub_dt * OVERLOAD_SHAKE_SPEED_RAD
 				entity.velocity = Vector2.ZERO
 				entity.position.y = entity.ground_y
 				any_overloaded = true
+				if is_inorganic:
+					beam_state.has_overloaded_inorganic = true
 				continue
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
@@ -136,6 +154,7 @@ func _step_substep(
 
 		if entity.cycle_state == TerrainEntityState.CycleState.FREE_FALL:
 			_release_entity_voice(entity, events)
+			_release_entity_tension(entity, events)
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			var near_hatch: bool = (
@@ -144,7 +163,7 @@ func _step_substep(
 			if (in_beam or near_hatch) and not is_heavy:
 				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 			else:
-				_step_free_fall(entity, sub_dt)
+				_step_free_fall(entity, sub_dt, events)
 				continue
 
 		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
@@ -155,7 +174,7 @@ func _step_substep(
 					continue
 			if not beam_enabled or not in_beam or is_heavy:
 				_release_entity_to_free_fall(entity, events)
-				_step_free_fall(entity, sub_dt)
+				_step_free_fall(entity, sub_dt, events)
 				continue
 
 			entity.is_overloaded = false
@@ -166,6 +185,8 @@ func _step_substep(
 			var lateral_offset: Vector2 = axis_point - entity.position
 			var resistance: float = maxf(entity.config.resistance_factor, 0.1)
 			var lift_speed: float = (params.suction_power * (0.5 + suction_eff)) / resistance
+			if is_inorganic:
+				lift_speed *= INORGANIC_LIFT_SPEED_MULT
 			var target_vel: Vector2 = (
 				(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
 			)
@@ -193,25 +214,46 @@ func _step_substep(
 				continue
 
 			entity.position = next_pos
-			entity.panic_phase_rad += sub_dt * PANIC_OSCILLATION_SPEED_RAD
-			entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
-			entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
+			if is_inorganic:
+				entity.panic_phase_rad += sub_dt * INORGANIC_SWAY_SPEED_RAD
+				entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_INORGANIC_SWAY_RAD
+				entity.visual_scale = Vector2.ONE
+			else:
+				entity.panic_phase_rad += sub_dt * PANIC_OSCILLATION_SPEED_RAD
+				entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
+				entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
 
 			var height_above_ground: float = entity.ground_y - entity.position.y
-			if height_above_ground >= vocal_threshold and entity.active_voice_slot == -1:
-				var acquired: Dictionary = polyphony.try_acquire_voice(
-					entity.entity_id, int(entity.config.species_category)
-				)
-				if not acquired.is_empty():
-					var slot_var: Variant = acquired.get("slot_index", -1)
-					if slot_var is int:
-						entity.active_voice_slot = slot_var
-					events.vocal_started.append(acquired)
+			if height_above_ground >= vocal_threshold:
+				if is_inorganic and entity.active_tension_slot == -1:
+					var acquired_tension: Dictionary = polyphony.try_acquire_magnetic_tension(
+						entity.entity_id
+					)
+					if not acquired_tension.is_empty():
+						var slot_var: Variant = acquired_tension.get("slot_index", -1)
+						if slot_var is int:
+							entity.active_tension_slot = slot_var
+						events.magnetic_tension_started.append(acquired_tension)
+				elif not is_inorganic and entity.active_voice_slot == -1:
+					var acquired: Dictionary = polyphony.try_acquire_voice(
+						entity.entity_id, int(entity.config.species_category)
+					)
+					if not acquired.is_empty():
+						var slot_var: Variant = acquired.get("slot_index", -1)
+						if slot_var is int:
+							entity.active_voice_slot = slot_var
+						events.vocal_started.append(acquired)
 
 	return any_overloaded
 
 
 func _step_ground_patrol(entity: TerrainEntityState, sub_dt: float) -> void:
+	if entity.is_inorganic() or entity.config.is_static_ground:
+		entity.velocity = Vector2.ZERO
+		entity.position.y = entity.ground_y
+		entity.visual_rotation_rad = 0.0
+		entity.visual_scale = Vector2.ONE
+		return
 	var speed: float = _sanitize_non_negative(entity.config.patrol_speed)
 	if speed > 0.0 and entity.patrol_max_x > entity.patrol_min_x:
 		var next_x: float = entity.position.x + (entity.patrol_dir * speed * sub_dt)
@@ -230,8 +272,11 @@ func _step_ground_patrol(entity: TerrainEntityState, sub_dt: float) -> void:
 	entity.visual_scale = Vector2.ONE
 
 
-func _step_free_fall(entity: TerrainEntityState, sub_dt: float) -> void:
-	entity.velocity.y += params.gravity_accel * sub_dt
+func _step_free_fall(
+	entity: TerrainEntityState, sub_dt: float, events: AbductionFrameEvents = null
+) -> void:
+	var grav_mult: float = INORGANIC_GRAVITY_MULT if entity.is_inorganic() else 1.0
+	entity.velocity.y += params.gravity_accel * grav_mult * sub_dt
 	entity.position += entity.velocity * sub_dt
 	if entity.position.y >= entity.ground_y:
 		entity.position.y = entity.ground_y
@@ -240,11 +285,22 @@ func _step_free_fall(entity: TerrainEntityState, sub_dt: float) -> void:
 		entity.visual_rotation_rad = 0.0
 		entity.visual_scale = Vector2.ONE
 		entity.panic_phase_rad = 0.0
-		_recenter_patrol_bounds_at(entity)
+		if entity.is_inorganic():
+			if events != null:
+				events.metallic_landings.append(
+					{
+						"entity_id": entity.entity_id,
+						"position": entity.position,
+						"mass_category": int(entity.config.mass_category),
+					}
+				)
+		else:
+			_recenter_patrol_bounds_at(entity)
 
 
 func _release_entity_to_free_fall(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
 	_release_entity_voice(entity, events)
+	_release_entity_tension(entity, events)
 	entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
 	entity.is_overloaded = false
 	entity.overload_shake_phase = 0.0
@@ -287,7 +343,18 @@ func _release_entity_voice(entity: TerrainEntityState, events: AbductionFrameEve
 			events.vocal_stopped.append({"entity_id": entity.entity_id, "slot_index": freed_slot})
 
 
+func _release_entity_tension(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	if entity.active_tension_slot != -1:
+		var freed_slot: int = polyphony.release_magnetic_tension(entity.entity_id)
+		entity.active_tension_slot = -1
+		if freed_slot >= 0:
+			events.magnetic_tension_stopped.append(
+				{"entity_id": entity.entity_id, "slot_index": freed_slot}
+			)
+
+
 func _capture_entity(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
+	_release_entity_tension(entity, events)
 	var freed_slot: int = polyphony.release_voice(entity.entity_id)
 	if freed_slot >= 0:
 		events.vocal_stopped.append({"entity_id": entity.entity_id, "slot_index": freed_slot})
