@@ -26,7 +26,7 @@
 - **Inorganic Scrap (`zone_1_micro_garden.tres`)**:
   - `screw_bolt` (Screw), `scrap_pebble` (Pebble — added to Zone 1 catalog), `rusty_nut`, `crushed_can`: light mass (`weight_ratio <= 1.0` or abducible at baseline Scale 1 Suction Power).
 - **Active Threat**:
-  - `cat_garden.tres`: `threat_kind = LEAPER`, `reclassify_at_scale = 2`, `attack_damage_percent = 25.0`, telegraph duration, parabolic leap velocity/gravity, cooldown.
+  - `cat_garden.tres`: `is_hostile_threat = true`, `threat_kind = 0` (`LEAPER`), `reclassify_at_scale = 2`, `attack_damage_percent = 25.0`, `base_biomass = 45.0` (awarded once reclassified to passive prey at Scale 2+), telegraph duration, parabolic leap velocity/gravity, cooldown.
 
 ### Zone 2 (`zone_2_farm`) Entity Table
 - **Organic Prey**:
@@ -38,7 +38,7 @@
 - **Inorganic Scrap (`zone_2_farm.tres`)**:
   - `field_shovel` (Shovel, `weight_ratio` abducible with moderate effort), `metal_bucket` (Metal Bucket), `old_bicycle` (Bicycle, heavier mass triggering overload/magnetic bounce when `weight_ratio > 1.0`).
 - **Active Threat**:
-  - `farmer_shotgun.tres`: `threat_kind = RANGED_BURST`, `reclassify_at_scale = 3`, `attack_damage_percent = 15.0` per pellet, `pellet_count`, spread angle, upward pellet speed, aim/cocking telegraph duration, reload cooldown.
+  - `farmer_shotgun.tres`: `is_hostile_threat = true`, `threat_kind = 1` (`RANGED_BURST`), `reclassify_at_scale = 3`, `attack_damage_percent = 15.0` per pellet, `base_biomass = 260.0` (awarded once reclassified to passive prey at Scale 3+), `pellet_count`, spread angle, upward pellet speed, aim/cocking telegraph duration, reload cooldown.
 
 ---
 
@@ -75,9 +75,10 @@
 - `farmer_pellet_damage_percent: float = 15.0` — default Hull Integrity damage per Farmer pellet impact.
 
 ### `IncursionSession` Extensions (`src/core/simulation/incursion_session.gd`)
+- `DEFAULT_UFO_HIT_RADIUS: float = 52.0` — UFO collision radius matching the 200px saucer visual width for threat and pellet hit detection.
 - `threat_controller: ThreatController` — owns active `ThreatState` and `ProjectileState` arrays; stepped with `safe_dt` only when not paused/finished; cleared completely on `finish()`.
-- `apply_threat_hit(damage_percent: float) -> ThreatHitResult` — clamps `ufo_integrity_percent` to `[0.0, 100.0]`, resets `abduction_controller.manual_streak = 0`, discounts `pending_biomass` and `pending_scrap` by `abduction_controller.params.hit_loot_discount_fraction` in `BigNumber` (`sub_clamped` / `mul` with `1.0 - fraction`), and triggers `finish(FinishReason.ABORTO_EMERGENCIA)` at most once if `ufo_integrity_percent <= 0.0`.
-- `on_scale_level_changed(new_scale: int)` — immediately notifies `threat_controller.reclassify_for_scale(new_scale)` so active Cats in Zone 1 cancel any telegraph/leap and convert to passive abducible prey.
+- `apply_threat_hit(damage_percent: float) -> Dictionary` — clamps `ufo_integrity_percent` to `[0.0, 100.0]`, resets `abduction_controller.manual_streak = 0`, discounts `pending_biomass` and `pending_scrap` by `abduction_controller.params.hit_loot_discount_fraction` in `BigNumber` (`sub_clamped` / `mul` with `1.0 - fraction`), and triggers `finish(FinishReason.ABORTO_EMERGENCIA)` at most once if `ufo_integrity_percent <= 0.0`.
+- `on_scale_level_changed(new_scale: int) -> Array[ThreatState]` & `_convert_reclassified_threats_to_prey()` — executed in both `step_frame()` and `on_scale_level_changed()`: when a threat transitions to `PASSIVE_PREY` (`is_hostile = false`) —Cats at `reclassify_at_scale = 2` and Farmers at `reclassify_at_scale = 3`—, it is removed from `threat_controller.threats` and immediately registered as a passive `TerrainEntityState` (`is_hostile_threat = false`, `threat_kind = NONE`) in `abduction_controller`, enabling immediate tractor-beam abduction and Biomass credit.
 
 ### `GameState` Extensions (`src/core/simulation/game_state.gd`)
 - `ZONE_2_FARM: StringName = &"zone_2_farm"`

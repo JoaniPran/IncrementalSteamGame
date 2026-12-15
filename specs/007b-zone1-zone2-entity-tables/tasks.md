@@ -137,6 +137,8 @@
 - [x] T246 [P] Verify every new `.gd`, `.tscn`, and `.tres` file has a paired `.uid` file tracked in git on branch `007b-zone1-zone2-entity-tables`
 - [x] T247 Run `gdlint src/ tests/` and `gdformat --check src/ tests/` and resolve any warnings or formatting diffs
 - [x] T248 Run full headless GUT suite (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit`) and validate all scenarios in `specs/007b-zone1-zone2-entity-tables/quickstart.md`
+- [x] T249 Wire `_spawn_initial_ground_entities()` in `src/ui/incursion/incursion_zone_1.gd` directly to `ZoneConfig` (`zone_1_micro_garden.tres` / `zone_2_farm.tres`) to populate organic prey, inorganic scrap catalogs, and active threats (`cat_garden.tres` in Zone 1, `farmer_shotgun.tres` in Zone 2), configure full-playfield threat patrol bounds, `DEFAULT_UFO_HIT_RADIUS = 52.0`, and projectile `z_index` above terrain
+- [x] T250 Implement `_convert_reclassified_threats_to_prey()` handoff in `src/core/simulation/incursion_session.gd` (`step_frame()` + `on_scale_level_changed()`) and add GUT regression tests (`test_zone2_farmer_fires_pellets_and_damages_hovering_ufo_with_loot_discount`, `test_scale2_reclassified_cat_becomes_abducible_prey_for_biomass`, `test_zone2_farmer_hostile_at_scale2_and_abducible_at_scale3`) in `tests/unit/simulation/test_threat_simulation.gd`
 
 ---
 

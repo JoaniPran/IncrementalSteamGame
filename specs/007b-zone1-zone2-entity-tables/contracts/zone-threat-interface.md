@@ -32,9 +32,11 @@
   - When `is_paused == true`: returns empty `ThreatFrameEvents`; zero mutation to threat/projectile positions, velocities, or timers.
   - Bounds `dt` by `SimulationEngine.MAX_FRAME_DELTA` and integrates in substeps `<= MAX_SUBSTEP_DT` (`1/120 s`).
   - `Cat` (`reclassify_at_scale = 2`):
-    - If `current_scale >= 2`, immediately cancels `TELEGRAPH` / `LEAPING`, sets `is_hostile = false`, `phase = PASSIVE_PREY`, and hands off to `AbductionLoopController` as passive prey (falling harmlessly under gravity if airborne).
+    - If `current_scale >= 2`, immediately cancels `TELEGRAPH` / `LEAPING`, sets `is_hostile = false`, `phase = PASSIVE_PREY`, and falls harmlessly under gravity if airborne.
   - `Farmer` (`reclassify_at_scale = 3`):
-    - At `current_scale < 3`, remains `is_hostile = true` (immune to tractor beam), aims at `ufo_pos`, emits telegraph event + reload/cocking cue, then spawns upward `ProjectileState` pellets.
+    - At `current_scale < 3`, remains `is_hostile = true` (immune to tractor beam), aims at `ufo_pos`, emits telegraph event + reload/cocking cue, then spawns upward `ProjectileState` pellets (`attack_damage_percent = 15.0`). Reclassifies to `PASSIVE_PREY` only at `current_scale >= 3`.
+- `IncursionSession._convert_reclassified_threats_to_prey()` (invoked in both `step_frame()` and `on_scale_level_changed(new_scale)`):
+  - Removes any threat in `PASSIVE_PREY` (`is_hostile == false`) from `threat_controller.threats` and immediately registers a passive `TerrainEntityState` (`is_hostile_threat = false`, `threat_kind = EntitySpeciesConfig.ThreatKind.NONE`) in `abduction_controller`, so reclassified Cats (Scale 2+, `cat_garden.tres` with `base_biomass = 45.0`) and Farmers (Scale 3+, `farmer_shotgun.tres` with `base_biomass = 260.0`) are immediately abducible by the tractor beam and award Biomass upon blending.
 
 ### Hit Penalty & Emergency Abort Invariants
 - `IncursionSession.apply_threat_hit(damage_percent: float) -> void`

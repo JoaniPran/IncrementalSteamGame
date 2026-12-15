@@ -60,7 +60,7 @@ src/
 │       ├── threat_controller.gd            # NEW: Pure fixed-substep threat & projectile simulator
 │       ├── abduction_loop_controller.gd    # EXTEND: Hostile abduction immunity + Scale reclassification handoff
 │       ├── incursion_abduction_params.gd   # EXTEND: Configurable hit loot discount & threat damage defaults
-│       ├── incursion_session.gd            # EXTEND: ThreatController integration, apply_threat_hit, abort guard, cleanup
+│       ├── incursion_session.gd            # EXTEND: ThreatController integration, _convert_reclassified_threats_to_prey() handoff (step_frame + on_scale_level_changed), DEFAULT_UFO_HIT_RADIUS = 52.0, apply_threat_hit, abort guard, cleanup
 │       └── game_state.gd                   # EXTEND: Zone 2 unlock gating & highest-unlocked-zone helper
 ├── data/
 │   ├── zone_definition.gd                  # NEW: Immutable Resource -> ZoneConfig
@@ -76,7 +76,7 @@ src/
     ├── mothership/
     │   ├── mothership.gd / Mothership.tscn # EXTEND: Zone selector widget (locks Z2 < Scale 2, pre-selects highest)
     └── incursion/
-        ├── incursion_zone_1.gd / .tscn     # EXTEND: Zone 1/2 parallax profiles, framing, threat/pellet visuals & audio
+        ├── incursion_zone_1.gd / .tscn     # EXTEND: ZoneConfig-driven spawner (organic/inorganic/threats: cat_garden.tres in Z1, farmer_shotgun.tres in Z2), full playfield threat patrol bounds, Zone 1/2 parallax profiles, threat/pellet visuals (z_index above terrain) & audio
         └── incursion_hud.gd / .tscn        # EXTEND: Hull integrity / threat warning & scrap/biomass feedback
 
 tests/
