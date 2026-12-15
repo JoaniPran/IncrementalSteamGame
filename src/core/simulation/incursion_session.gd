@@ -9,6 +9,7 @@ const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 20.0
 const ZONE_1_UFO_INTEGRITY_PERCENT: float = 100.0
 const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
 const RETREAT_DURATION_SECONDS: float = 1.5
+const DEFAULT_UFO_HIT_RADIUS: float = 28.0
 
 var zone_id: StringName = ZONE_1_ID
 var framing_scale: float = ZONE_1_FRAMING_SCALE
@@ -32,6 +33,8 @@ var flight_state: UfoFlightState = null
 var beam_state: TractorBeamState = null
 var abduction_controller: AbductionLoopController = null
 var last_abduction_events: AbductionFrameEvents = null
+var threat_controller: ThreatController = null
+var last_threat_events: ThreatFrameEvents = null
 var inorganic_spawn_controller: InorganicSpawnController = null
 var pending_inorganic_spawns: int = 0
 var scale_transition: ScaleEvolutionTransition = null
@@ -71,6 +74,8 @@ func _init(
 	beam_state = TractorBeamState.new()
 	abduction_controller = AbductionLoopController.new()
 	last_abduction_events = AbductionFrameEvents.new()
+	threat_controller = ThreatController.new()
+	last_threat_events = ThreatFrameEvents.new()
 	inorganic_spawn_controller = InorganicSpawnController.new()
 	inorganic_spawn_controller.zone_id = zone_id
 	pending_inorganic_spawns = 0
@@ -174,6 +179,16 @@ func step_frame(
 	last_abduction_events = abduction_controller.step(
 		safe_dt, flight_state.position, beam_state, is_paused
 	)
+	if threat_controller != null and not is_finished:
+		last_threat_events = threat_controller.step(
+			safe_dt,
+			flight_state.position,
+			DEFAULT_UFO_HIT_RADIUS,
+			current_scale_level,
+			is_paused
+		)
+	else:
+		last_threat_events = ThreatFrameEvents.new()
 	if inorganic_spawn_controller != null:
 		var spawned: int = inorganic_spawn_controller.step(safe_dt, is_paused, not is_finished)
 		if spawned > 0:
@@ -205,6 +220,16 @@ func _append_released_ids(released: Array[StringName], entity_ids: Array[StringN
 
 func get_last_abduction_events() -> AbductionFrameEvents:
 	return last_abduction_events
+
+
+func get_last_threat_events() -> ThreatFrameEvents:
+	return last_threat_events
+
+
+func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
+	if threat_controller == null:
+		return []
+	return threat_controller.reclassify_for_scale(new_scale, last_threat_events)
 
 
 func configure_inorganic_spawner(catalog: InorganicZoneCatalog) -> void:
@@ -282,6 +307,8 @@ func _evaluate_scale_progression() -> int:
 		current_scale_level = target
 		if scale_transition != null:
 			scale_transition.start(prev, target)
+		@warning_ignore("return_value_discarded")
+		on_scale_level_changed(target)
 	return current_scale_level
 
 

@@ -46,6 +46,10 @@ signal scale_evolution_completed(new_scale: int)
 signal incursion_hud_scrap_updated(
 	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
 )
+signal threat_telegraph_started(threat_id: StringName, threat_kind: int, position: Vector2)
+signal threat_attack_launched(threat_id: StringName, threat_kind: int, position: Vector2)
+signal threat_reclassified_passive(threat_id: StringName, species_id: StringName)
+signal projectile_spawned(projectile_id: StringName, position: Vector2, velocity: Vector2)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -461,6 +465,7 @@ func step_incursion_controls(
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
 	_emit_abduction_frame_events(prev_streak)
+	_emit_threat_frame_events()
 
 
 func _emit_abduction_frame_events(prev_streak: int) -> void:
@@ -488,6 +493,44 @@ func _emit_abduction_frame_events(prev_streak: int) -> void:
 	var current_streak: int = _active_incursion.abduction_controller.manual_streak
 	if current_streak != prev_streak:
 		incursion_streak_changed.emit(current_streak)
+
+
+func _emit_threat_frame_events() -> void:
+	if _active_incursion == null:
+		return
+	var t_events: ThreatFrameEvents = _active_incursion.get_last_threat_events()
+	if t_events == null or t_events.is_empty():
+		return
+	for entry: Dictionary in t_events.telegraph_started:
+		var t_id_var: Variant = entry.get("threat_id", &"")
+		var t_id: StringName = t_id_var if t_id_var is StringName else &""
+		var kind_var: Variant = entry.get("threat_kind", 0)
+		var kind: int = kind_var if kind_var is int else 0
+		var pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var pos: Vector2 = pos_var if pos_var is Vector2 else Vector2.ZERO
+		threat_telegraph_started.emit(t_id, kind, pos)
+	for entry: Dictionary in t_events.attack_launched:
+		var a_id_var: Variant = entry.get("threat_id", &"")
+		var a_id: StringName = a_id_var if a_id_var is StringName else &""
+		var a_kind_var: Variant = entry.get("threat_kind", 0)
+		var a_kind: int = a_kind_var if a_kind_var is int else 0
+		var a_pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var a_pos: Vector2 = a_pos_var if a_pos_var is Vector2 else Vector2.ZERO
+		threat_attack_launched.emit(a_id, a_kind, a_pos)
+	for entry: Dictionary in t_events.reclassified_passive:
+		var r_id_var: Variant = entry.get("threat_id", &"")
+		var r_id: StringName = r_id_var if r_id_var is StringName else &""
+		var sp_var: Variant = entry.get("species_id", &"")
+		var sp_id: StringName = sp_var if sp_var is StringName else &""
+		threat_reclassified_passive.emit(r_id, sp_id)
+	for entry: Dictionary in t_events.projectiles_spawned:
+		var p_id_var: Variant = entry.get("projectile_id", &"")
+		var p_id: StringName = p_id_var if p_id_var is StringName else &""
+		var p_pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var p_pos: Vector2 = p_pos_var if p_pos_var is Vector2 else Vector2.ZERO
+		var p_vel_var: Variant = entry.get("velocity", Vector2.ZERO)
+		var p_vel: Vector2 = p_vel_var if p_vel_var is Vector2 else Vector2.ZERO
+		projectile_spawned.emit(p_id, p_pos, p_vel)
 
 
 static func _variant_to_float(val: Variant, fallback: float) -> float:
