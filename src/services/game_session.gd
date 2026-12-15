@@ -987,7 +987,7 @@ func _step_scale_progression(delta: float) -> void:
 				_persist_cycle_update(_game_state)
 			scale_evolution_started.emit(prev_scale, target_scale)
 
-	var st: ScaleTransitionState = _active_incursion.scale_transition
+	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
 	if st != null and st.is_active:
 		var completed: bool = _active_incursion.step_scale_transition(delta)
 		var cfg: ScaleProgressionConfig = _active_incursion.scale_progression_config

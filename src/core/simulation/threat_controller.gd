@@ -83,6 +83,7 @@ func step(
 	if is_nan(dt) or is_inf(dt) or dt <= 0.0:
 		return events
 
+	@warning_ignore("return_value_discarded")
 	reclassify_for_scale(current_scale, events)
 
 	var remaining: float = minf(dt, SimulationEngine.MAX_FRAME_DELTA)

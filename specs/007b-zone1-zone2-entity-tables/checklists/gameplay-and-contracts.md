@@ -10,31 +10,31 @@
 
 ## Zone & Entity Table Requirements
 
-- [ ] CHK001 Are all Zone 1 organic prey tiers (Ant, Beetle, Worm) and their distinct tractor-beam resistances, terrain behaviors, and biomass tiers explicitly defined? [Completeness, Spec §FR-001]
-- [ ] CHK002 Is the coexistence between 007b inorganic items (Screw, Pebble; Shovel, Bicycle) and existing 007a catalog entries (Rusty Nut, Crushed Can; Metal Bucket) unambiguously specified without conflicting spawn expectations? [Consistency, Spec §FR-001, FR-006]
-- [ ] CHK003 Are the lifting capacity boundary and overload/magnetic bounce feedback for the Zone 2 Bicycle defined with objective, testable criteria? [Clarity, Spec §FR-007]
-- [ ] CHK004 Are Zone 2 agricultural prey behaviors (Chicken, Sheep, Cow lift moo vocalization) and inherited passive Cat rules (zero attack or damage capability) consistently specified across user stories and requirements? [Consistency, Spec §US2, FR-006]
-- [ ] CHK005 Are BigNumber computation and display formatting rules (`K`, `M`, `B`, `T`) specified for every organic and inorganic reward in both Zone 1 and Zone 2? [Completeness, Spec §FR-013]
+- [x] CHK001 Are all Zone 1 organic prey tiers (Ant, Beetle, Worm) and their distinct tractor-beam resistances, terrain behaviors, and biomass tiers explicitly defined? [Completeness, Spec §FR-001]
+- [x] CHK002 Is the coexistence between 007b inorganic items (Screw, Pebble; Shovel, Bicycle) and existing 007a catalog entries (Rusty Nut, Crushed Can; Metal Bucket) unambiguously specified without conflicting spawn expectations? [Consistency, Spec §FR-001, FR-006]
+- [x] CHK003 Are the lifting capacity boundary and overload/magnetic bounce feedback for the Zone 2 Bicycle defined with objective, testable criteria? [Clarity, Spec §FR-007]
+- [x] CHK004 Are Zone 2 agricultural prey behaviors (Chicken, Sheep, Cow lift moo vocalization) and inherited passive Cat rules (zero attack or damage capability) consistently specified across user stories and requirements? [Consistency, Spec §US2, FR-006]
+- [x] CHK005 Are BigNumber computation and display formatting rules (`K`, `M`, `B`, `T`) specified for every organic and inorganic reward in both Zone 1 and Zone 2? [Completeness, Spec §FR-013]
 
 ## Threat, Trajectory & Pause Requirements
 
-- [ ] CHK006 Are visual and audio telegraph requirements quantified or clearly specified for both Zone 1 Cats (crouch/alert + hiss/meow) and Zone 2 Farmers (aim/alert + reload/cocking)? [Clarity, Spec §FR-003, FR-008]
-- [ ] CHK007 Is hostile abduction immunity unambiguously specified for both Cats at Scale 1 and Farmers below Scale 3, along with exact Scale thresholds for passive reclassification? [Completeness, Spec §FR-003, FR-008]
-- [ ] CHK008 Are mid-incursion Scale 2 reclassification requirements complete for edge states, including interrupting an active Cat telegraph or mid-air leap so it falls harmlessly without dealing damage? [Coverage, Spec §FR-004]
-- [ ] CHK009 Are frame-rate independence requirements for parabolic Cat leaps and upward Farmer pellet trajectories specified with bounded time-step expectations? [Measurability, Spec §FR-009, SC-003]
-- [ ] CHK010 Does the specification define Pause freeze requirements across all active threat states (positions, velocities, telegraph/cooldown timers, animations, and warning/combat audio) with zero-drift resumption? [Completeness, Spec §FR-009, Edge Cases]
+- [x] CHK006 Are visual and audio telegraph requirements quantified or clearly specified for both Zone 1 Cats (crouch/alert + hiss/meow) and Zone 2 Farmers (aim/alert + reload/cocking)? [Clarity, Spec §FR-003, FR-008]
+- [x] CHK007 Is hostile abduction immunity unambiguously specified for both Cats at Scale 1 and Farmers below Scale 3, along with exact Scale thresholds for passive reclassification? [Completeness, Spec §FR-003, FR-008]
+- [x] CHK008 Are mid-incursion Scale 2 reclassification requirements complete for edge states, including interrupting an active Cat telegraph or mid-air leap so it falls harmlessly without dealing damage? [Coverage, Spec §FR-004]
+- [x] CHK009 Are frame-rate independence requirements for parabolic Cat leaps and upward Farmer pellet trajectories specified with bounded time-step expectations? [Measurability, Spec §FR-009, SC-003]
+- [x] CHK010 Does the specification define Pause freeze requirements across all active threat states (positions, velocities, telegraph/cooldown timers, animations, and warning/combat audio) with zero-drift resumption? [Completeness, Spec §FR-009, Edge Cases]
 
 ## Hit Penalty, Abort & Persistence Requirements
 
-- [ ] CHK011 Are default values and configurability explicitly documented for threat Hull Integrity damage (`25%` Cat, `15%` pellet) and unconsolidated loot discount (`25%` biomass and scrap)? [Clarity, Spec §FR-010, A-001]
-- [ ] CHK012 Are intra-burst multi-pellet hit rules unambiguous regarding lack of intra-burst invulnerability, Hull Integrity clamping at `0`, and single-trigger Emergency Abort? [Consistency, Spec §FR-010, FR-011]
-- [ ] CHK013 Are protection invariants explicitly specified so hit-penalty discounts never reduce banked Mothership scrap or breach the irreversible scrap floor? [Completeness, Spec §FR-010, SC-004]
-- [ ] CHK014 Are round-exit cleanup and atomic persistence requirements complete for both Antimatter depletion and Emergency Abort, including preservation of global audio and Satirical Gore Mode settings? [Coverage, Spec §FR-012]
+- [x] CHK011 Are default values and configurability explicitly documented for threat Hull Integrity damage (`25%` Cat, `15%` pellet) and unconsolidated loot discount (`25%` biomass and scrap)? [Clarity, Spec §FR-010, A-001]
+- [x] CHK012 Are intra-burst multi-pellet hit rules unambiguous regarding lack of intra-burst invulnerability, Hull Integrity clamping at `0`, and single-trigger Emergency Abort? [Consistency, Spec §FR-010, FR-011]
+- [x] CHK013 Are protection invariants explicitly specified so hit-penalty discounts never reduce banked Mothership scrap or breach the irreversible scrap floor? [Completeness, Spec §FR-010, SC-004]
+- [x] CHK014 Are round-exit cleanup and atomic persistence requirements complete for both Antimatter depletion and Emergency Abort, including preservation of global audio and Satirical Gore Mode settings? [Coverage, Spec §FR-012]
 
 ## Gating & Interface Contract Requirements
 
-- [ ] CHK015 Are Zone 2 deployment gating requirements (`Scale < 2` blocked) and Mothership zone selector defaults (highest unlocked zone pre-selected at `Scale >= 2`) consistent between `spec.md`, `data-model.md`, and `contracts/`? [Consistency, Spec §FR-005, Contract §1]
-- [ ] CHK016 Are all out-of-scope boundaries (no Zone 2 Tractors, no Zone 3+ entities, no Higher Tier/Ratio/Filter/Shield/Drone upgrades, no mutations, no Total Harvest prestige) explicitly bounded with zero conflicting requirements? [Completeness, Spec §A-004]
+- [x] CHK015 Are Zone 2 deployment gating requirements (`Scale < 2` blocked) and Mothership zone selector defaults (highest unlocked zone pre-selected at `Scale >= 2`) consistent between `spec.md`, `data-model.md`, and `contracts/`? [Consistency, Spec §FR-005, Contract §1]
+- [x] CHK016 Are all out-of-scope boundaries (no Zone 2 Tractors, no Zone 3+ entities, no Higher Tier/Ratio/Filter/Shield/Drone upgrades, no mutations, no Total Harvest prestige) explicitly bounded with zero conflicting requirements? [Completeness, Spec §A-004]
 
 ## Notes
 
