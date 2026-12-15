@@ -209,3 +209,41 @@ func test_duplicate_state_clamps_scale_level_to_min_and_max_bounds() -> void:
 		GameState.MAX_SCALE_LEVEL,
 		"duplicate_state() must clamp scale_level above MAX_SCALE_LEVEL"
 	)
+
+
+func test_us4_emergency_abort_discards_pending_scrap_but_preserves_scale_and_floor() -> void:
+	var state: GameState = GameState.create_new_game(1000)
+	state.scrap = BigNumber.try_parse(4.5, 2)
+	state.scale_level = 2
+	state.irreversible_scrap_floor = BigNumber.try_parse(4.0, 2)
+
+	var incursion := IncursionSession.new(&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0))
+	incursion.add_pending_loot(BigNumber.try_parse(1.0, 2), BigNumber.try_parse(2.5, 2))
+
+	var aborted: GameState = state.liquidate_incursion(
+		incursion,
+		IncursionSession.FinishReason.ABORTO_EMERGENCIA
+	)
+	assert_true(
+		aborted.scrap.eq(BigNumber.try_parse(4.5, 2)),
+		"ABORTO_EMERGENCIA must discard pending_scrap"
+	)
+	assert_eq(aborted.scale_level, 2, "ABORTO_EMERGENCIA must preserve scale_level")
+	assert_true(
+		aborted.irreversible_scrap_floor.eq(BigNumber.try_parse(4.0, 2)),
+		"ABORTO_EMERGENCIA must preserve irreversible_scrap_floor"
+	)
+
+
+func test_us4_new_game_and_prestige_reset_scale_level_and_floor() -> void:
+	var state: GameState = GameState.create_new_game(1000)
+	state.scale_level = 3
+	state.irreversible_scrap_floor = BigNumber.try_parse(4.0, 3)
+
+	var fresh: GameState = GameState.create_new_game(2000)
+	assert_eq(fresh.scale_level, 1)
+	assert_true(fresh.irreversible_scrap_floor.is_zero())
+
+	var prestiged: GameState = state.apply_prestige_reset(3000)
+	assert_eq(prestiged.scale_level, 1)
+	assert_true(prestiged.irreversible_scrap_floor.is_zero())
