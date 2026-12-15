@@ -222,3 +222,28 @@ func test_game_state_zone_unlock_and_selection_helpers() -> void:
 	assert_eq(state.active_zone, GameState.ZONE_2_FARM)
 	assert_true(state.select_zone(GameState.ZONE_1_MICRO_GARDEN))
 	assert_eq(state.active_zone, GameState.ZONE_1_MICRO_GARDEN)
+
+
+func test_premature_zone2_deployment_rejected_below_scale_2() -> void:
+	var game_session_script: GDScript = load("res://src/services/game_session.gd") as GDScript
+	var game_session: Node = game_session_script.new()
+	game_session._game_state = GameState.create_new_game()
+	game_session._game_state.scale_level = 1
+	game_session._game_state.active_zone = GameState.ZONE_2_FARM
+
+	assert_false(
+		game_session.start_incursion(),
+		"start_incursion() must reject Zone 2 deployment when scale_level < 2"
+	)
+	assert_null(game_session.get_active_incursion())
+
+	game_session._game_state.scale_level = 2
+	assert_true(game_session.select_incursion_zone(GameState.ZONE_2_FARM))
+	assert_true(
+		game_session.start_incursion(),
+		"start_incursion() must allow Zone 2 deployment when scale_level >= 2"
+	)
+	assert_not_null(game_session.get_active_incursion())
+	if game_session.get_active_incursion() != null:
+		assert_eq(game_session.get_active_incursion().zone_id, GameState.ZONE_2_FARM)
+	game_session.free()

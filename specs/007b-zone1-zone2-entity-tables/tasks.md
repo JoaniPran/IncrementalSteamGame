@@ -118,7 +118,7 @@
 
 ### Tests for User Story 4 (Write FIRST — Red) ⚠️
 
-- [ ] T242 [P] [US4] Add failing GUT unit tests for premature Zone 2 deployment rejection (`scale_level < 2`) in `tests/unit/simulation/test_zone_progression_gating.gd`
+- [x] T242 [P] [US4] Add failing GUT unit tests for premature Zone 2 deployment rejection (`scale_level < 2`) in `tests/unit/simulation/test_zone_progression_gating.gd`
 - [ ] T243 [P] [US4] Add failing GUT unit tests for 30 FPS vs. 144 FPS Cat leap & Farmer pellet trajectory equivalence, Pause mid-jump/mid-burst freeze with zero drift on resume, and full threat/projectile cleanup on `finish()` in `tests/unit/simulation/test_threat_simulation.gd`
 
 ### Implementation for User Story 4
