@@ -25,7 +25,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 
 - [x] T180 Verify clean headless GUT suite and `verify_core_coverage.gd` baseline on branch `007a-scrap-scale-progression` via `tests/tools/verify_core_coverage.gd`
 - [x] T181 [P] Extend `src/data/entity_species_definition.gd` with immutable inorganic fields (`kind`, `mass_category`, `scale_tier`, `scrap_base`, `effective_mass`, `is_static_ground`) per `data-model.md` (`EntitySpeciesConfig.kind`, `EntitySpeciesConfig.mass_category`, `EntitySpeciesConfig.scale_tier`, `EntitySpeciesConfig.scrap_base`, `EntitySpeciesConfig.effective_mass`, `EntitySpeciesConfig.is_static_ground`)
-- [ ] T182 [P] Create immutable `InorganicZoneCatalog` resource script in `src/data/inorganic_zone_catalog.gd` (with paired `.uid`) and static `.tres` catalogs for Zones 1–4 per `contracts/inorganic_catalog_schema.md`
+- [x] T182 [P] Create immutable `InorganicZoneCatalog` resource script in `src/data/inorganic_zone_catalog.gd` (with paired `.uid`) and static `.tres` catalogs for Zones 1–4 per `contracts/inorganic_catalog_schema.md`
 
 ---
 
