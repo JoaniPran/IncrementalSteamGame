@@ -925,16 +925,18 @@ func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause(
 
 	var light_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
 	light_cfg.species_id = &"scrap_light"
-	light_cfg.entity_kind = EntitySpeciesConfig.EntityKind.INORGANIC
-	light_cfg.base_weight = BigNumber.from_non_negative(1.0)
-	light_cfg.base_scrap = BigNumber.from_non_negative(10.0)
+	light_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	light_cfg.is_organic = false
+	light_cfg.effective_mass = BigNumber.from_non_negative(1.0)
+	light_cfg.scrap_base = BigNumber.from_non_negative(10.0)
 	light_cfg.size_multiplier = 1.0
 
 	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
 	heavy_cfg.species_id = &"scrap_heavy"
-	heavy_cfg.entity_kind = EntitySpeciesConfig.EntityKind.INORGANIC
-	heavy_cfg.base_weight = BigNumber.from_non_negative(5.0)
-	heavy_cfg.base_scrap = BigNumber.from_non_negative(50.0)
+	heavy_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.is_organic = false
+	heavy_cfg.effective_mass = BigNumber.from_non_negative(5.0)
+	heavy_cfg.scrap_base = BigNumber.from_non_negative(50.0)
 	heavy_cfg.size_multiplier = 2.0
 
 	var light_ent: TerrainEntityState = TerrainEntityState.new()
