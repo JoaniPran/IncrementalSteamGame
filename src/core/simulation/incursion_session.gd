@@ -110,6 +110,57 @@ func set_ufo_integrity(percent: float) -> void:
 		tractor_beam_active = false
 
 
+func apply_threat_hit(damage_percent: float) -> Dictionary:
+	if is_finished or is_invulnerable:
+		return {
+			"applied": false,
+			"damage_percent": 0.0,
+			"new_integrity_percent": ufo_integrity_percent,
+			"lost_biomass": BigNumber.zero(),
+			"lost_scrap": BigNumber.zero(),
+			"triggered_abort": false,
+		}
+	var safe_damage: float = (
+		0.0
+		if (is_nan(damage_percent) or is_inf(damage_percent) or damage_percent < 0.0)
+		else damage_percent
+	)
+	ufo_integrity_percent = clampf(ufo_integrity_percent - safe_damage, 0.0, 100.0)
+	var discount_fraction: float = 0.25
+	if abduction_controller != null:
+		abduction_controller.manual_streak = 0
+		if abduction_controller.params != null:
+			discount_fraction = clampf(
+				abduction_controller.params.hit_loot_discount_fraction, 0.0, 1.0
+			)
+	var lost_biomass: BigNumber = (
+		pending_biomass.mul_scalar(discount_fraction)
+		if pending_biomass != null
+		else BigNumber.zero()
+	)
+	var lost_scrap: BigNumber = (
+		pending_scrap.mul_scalar(discount_fraction)
+		if pending_scrap != null
+		else BigNumber.zero()
+	)
+	if pending_biomass != null:
+		pending_biomass = pending_biomass.sub_clamped(lost_biomass)
+	if pending_scrap != null:
+		pending_scrap = pending_scrap.sub_clamped(lost_scrap)
+	var triggered_abort: bool = false
+	if ufo_integrity_percent <= 0.0:
+		triggered_abort = true
+		finish(FinishReason.ABORTO_EMERGENCIA)
+	return {
+		"applied": true,
+		"damage_percent": safe_damage,
+		"new_integrity_percent": ufo_integrity_percent,
+		"lost_biomass": lost_biomass,
+		"lost_scrap": lost_scrap,
+		"triggered_abort": triggered_abort,
+	}
+
+
 func set_paused(paused: bool) -> Array[StringName]:
 	is_paused = paused
 	antimatter.set_paused(paused)
