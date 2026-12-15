@@ -5,10 +5,10 @@ const ScaleProgressionConfig := preload("res://src/core/simulation/scale_progres
 
 func test_default_thresholds_match_spec() -> void:
 	var config := ScaleProgressionConfig.new()
-	assert_eq(config.get_threshold(1).to_float(), 0.0, "Scale 1 threshold should be 0")
-	assert_eq(config.get_threshold(2).to_float(), 400.0, "Scale 2 threshold should be 400 M.I.")
-	assert_eq(config.get_threshold(3).to_float(), 4000.0, "Scale 3 threshold should be 4000 M.I.")
-	assert_eq(config.get_threshold(4).to_float(), 40000.0, "Scale 4 threshold should be 40000 M.I.")
+	assert_true(config.get_threshold(1).eq(BigNumber.zero()), "Scale 1 threshold should be 0")
+	assert_true(config.get_threshold(2).eq(BigNumber.try_parse(4.0, 2)), "Scale 2 threshold should be 400 M.I.")
+	assert_true(config.get_threshold(3).eq(BigNumber.try_parse(4.0, 3)), "Scale 3 threshold should be 4000 M.I.")
+	assert_true(config.get_threshold(4).eq(BigNumber.try_parse(4.0, 4)), "Scale 4 threshold should be 40000 M.I.")
 
 
 func test_chassis_scale_gating_respects_max_unlocked_scale() -> void:
