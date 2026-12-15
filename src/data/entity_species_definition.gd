@@ -9,12 +9,30 @@ enum SpeciesCategory {
 	INORGANIC_SCRAP = 4,
 }
 
+enum EntityKind {
+	ORGANIC = 0,
+	INORGANIC = 1,
+}
+
+enum MassCategory {
+	SMALL = 0,
+	MEDIUM = 1,
+	HEAVY = 2,
+	COLOSSAL = 3,
+}
+
 const _ENTITY_SPECIES_CONFIG_PATH: String = "res://src/core/simulation/entity_species_config.gd"
 
 @export var species_id: StringName = &"ant"
 @export var species_category: SpeciesCategory = SpeciesCategory.INSECT_RODENT
 @export var is_organic: bool = true
+@export var kind: EntityKind = EntityKind.ORGANIC
+@export var mass_category: MassCategory = MassCategory.SMALL
+@export_range(1, 4, 1) var scale_tier: int = 1
 @export_range(0.0, 1000000.0, 1.0) var base_biomass: float = 5.0
+@export_range(0.0, 1000000000.0, 1.0) var scrap_base: float = 0.0
+@export_range(0.0, 1000000000.0, 0.1) var effective_mass: float = 0.5
+@export var is_static_ground: bool = false
 @export_range(0.0, 100.0, 0.1) var size_multiplier: float = 1.0
 @export_range(0.0, 100.0, 0.05) var weight_ratio: float = 0.5
 @export_range(0.05, 100.0, 0.05) var resistance_factor: float = 1.0
@@ -33,7 +51,13 @@ func to_config() -> RefCounted:
 	config.set(&"species_id", species_id)
 	config.set(&"species_category", int(species_category))
 	config.set(&"is_organic", is_organic)
+	config.set(&"kind", int(kind))
+	config.set(&"mass_category", int(mass_category))
+	config.set(&"scale_tier", scale_tier)
 	config.set(&"base_biomass", BigNumber.from_non_negative(base_biomass))
+	config.set(&"scrap_base", BigNumber.from_non_negative(scrap_base))
+	config.set(&"effective_mass", BigNumber.from_non_negative(effective_mass))
+	config.set(&"is_static_ground", is_static_ground)
 	config.set(&"size_multiplier", size_multiplier)
 	config.set(&"weight_ratio", weight_ratio)
 	config.set(&"resistance_factor", resistance_factor)
