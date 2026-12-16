@@ -43,3 +43,22 @@ func test_multi_scale_target_resolution() -> void:
 	assert_eq(config.resolve_target_scale(1, BigNumber.try_parse(4.0, 4), 4), 4)
 	# Never regresses below current_scale
 	assert_eq(config.resolve_target_scale(3, BigNumber.try_parse(1.0, 2), 4), 3)
+
+
+func test_visual_and_gameplay_multipliers_follow_scale() -> void:
+	var config := ScaleProgressionConfig.new()
+	assert_almost_eq(config.get_ufo_visual_scale(1), 1.0, 1e-6)
+	assert_almost_eq(config.get_ufo_visual_scale(2), 1.35, 1e-6)
+	assert_almost_eq(config.get_ufo_visual_scale(4), 2.5, 1e-6)
+	assert_almost_eq(config.get_beam_width_mult(1), 1.0, 1e-6)
+	assert_almost_eq(config.get_beam_width_mult(3), 1.75, 1e-6)
+	assert_almost_eq(config.get_beam_width_mult(4), 2.35, 1e-6)
+	assert_almost_eq(config.get_suction_capacity_mult(1), 1.0, 1e-6)
+	assert_almost_eq(config.get_suction_capacity_mult(2), 2.0, 1e-6)
+	assert_almost_eq(config.get_suction_capacity_mult(4), 10.0, 1e-6)
+	assert_almost_eq(config.get_framing_scale(1), 1.0, 1e-6)
+	assert_almost_eq(config.get_framing_scale(3), 1.6, 1e-6)
+	assert_almost_eq(config.get_framing_scale(4), 2.1, 1e-6)
+	# Out-of-range scale levels clamp to the nearest valid tier
+	assert_almost_eq(config.get_ufo_visual_scale(0), 1.0, 1e-6)
+	assert_almost_eq(config.get_framing_scale(99), 2.1, 1e-6)

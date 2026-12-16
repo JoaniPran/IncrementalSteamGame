@@ -385,3 +385,18 @@ func test_terrain_entity_state_defaults_cycle_enum_ground_clamp_and_reset() -> v
 	assert_eq(entity.visual_scale, Vector2.ONE)
 	assert_eq(entity.active_voice_slot, -1)
 	_assert_no_abduction_tint(entity)
+
+
+func test_is_inorganic_matches_entity_kind() -> void:
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	assert_false(entity.is_inorganic(), "Default organic entity must not be inorganic")
+
+	var inorganic: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	inorganic.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	entity.reset(&"scrap_01", inorganic, Vector2(500.0, 820.0))
+	assert_true(entity.is_inorganic(), "INORGANIC kind must report as inorganic")
+
+	var organic: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	organic.kind = EntitySpeciesConfig.EntityKind.ORGANIC
+	entity.reset(&"cow_01", organic, Vector2(500.0, 820.0))
+	assert_false(entity.is_inorganic(), "ORGANIC kind must not report as inorganic")

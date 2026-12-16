@@ -871,3 +871,36 @@ func test_us4_effective_scrap_crossing_triggers_scale_evolution() -> void:
 	assert_true(
 		session.scale_transition.is_active, "Scale transition must activate on threshold crossing"
 	)
+
+
+func test_us4_effective_scrap_and_scale_transition_contract() -> void:
+	var session: IncursionSession = IncursionSession.new(
+		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
+	)
+
+	assert_true(session.get_effective_scrap().is_zero(), "Fresh session effective scrap must be 0")
+
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(1.5, 2))
+	assert_true(
+		session.get_effective_scrap().eq(BigNumber.try_parse(1.5, 2)),
+		"get_effective_scrap must sum the pending scrap"
+	)
+
+	# Inactive transition: step returns false without advancing
+	assert_false(
+		session.step_scale_transition(0.016), "Inactive scale transition must return false"
+	)
+
+	# Cross the Scale 2 threshold to activate a transition
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	assert_true(
+		session.scale_transition.is_active, "Threshold crossing must activate the transition"
+	)
+
+	var completed: bool = false
+	for _i: int in range(40):
+		completed = session.step_scale_transition(0.016)
+		if completed:
+			break
+	assert_true(completed, "step_scale_transition must complete the 0.6s transition")
+	assert_false(session.scale_transition.is_active, "Transition must deactivate after completion")
