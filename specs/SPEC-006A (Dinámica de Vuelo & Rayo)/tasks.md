@@ -66,7 +66,7 @@ description: "Task list for feature implementation — Dinámica de Vuelo & Rayo
 
 **Propósito**: Validar que el dominio modificado se integra sin romper la escena/fachada existentes (sin cambios de `.tscn`), generar/emparejar los `.uid`, y correr la suite completa como gate final.
 
-- [ ] T011 Ejecutar `godot --headless --import` y luego `godot --headless --quit` para compilar estrictamente (warnings de tipado en ERROR), validar el grafo de escenas y generar los `.uid` de los archivos nuevos (`beam_pendulum_state.gd.uid`, `test_beam_pendulum_state.gd.uid`). — Issue: #279
+- [x] T011 Ejecutar `godot --headless --import` y luego `godot --headless --quit` para compilar estrictamente (warnings de tipado en ERROR), validar el grafo de escenas y generar los `.uid` de los archivos nuevos (`beam_pendulum_state.gd.uid`, `test_beam_pendulum_state.gd.uid`). — Issue: #279
 - [ ] T012 Ejecutar la suite GUT completa headless: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit` y confirmar 0 fallos. — Issue: #280
 - [ ] T013 Commit atómico (Conventional Commits) sobre `SPEC-006A-dinamica-vuelo-rayo`: emparejar cada `.gd` nuevo/modificado con su `.uid` (`beam_pendulum_state.gd`, `ufo_flight_state.gd`, `tractor_beam_state.gd`, `incursion_session.gd`, y sus tests); si Godot reescribiera algún `.tscn`, commitarlo junto a su `.uid` (Principio VII). — Issue: #281
 
