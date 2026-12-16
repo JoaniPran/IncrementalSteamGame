@@ -1,0 +1,124 @@
+# Feature Specification: Dinámica de Vuelo & Rayo — Desplazamiento, Inclinación e Inercia del OVNI
+
+**Feature Branch**: `[SPEC-006A]`
+
+**Created**: 2026-12-15
+
+**Status**: Draft
+
+**Input**: User description: "Generar la especificación funcional de producto para el desplazamiento libre del OVNI en el cielo 2.5D mediante control suave del cursor y entradas alternativas de teclado (Historia 2.1.1) y para la inclinación física 'tilt/inercia' del casco según dirección y velocidad de movimiento, con desvío proporcional del rayo tractor (Historia 2.1.2)."
+
+## Clarifications
+
+### Session 2026-12-15
+
+- Q: ¿Qué modelo de control de vuelo debe codificar `006A` (seguimiento exponencial hacia el cursor del backlog 2.1.1 vs. tubería física unificada de la enmienda 2026-12-13 de `002`)? → A: **Física unificada**: ratón y teclado alimentan la misma intención de movimiento y la misma tubería física (aceleración, velocidad máxima, fricción e inclinación), sin seguimiento exponencial directo ni teletransporte, coherente con la enmienda 2026-12-13 de `002`.
+- Q: ¿Qué valores de inclinación adopta `006A` (±18° del backlog vs. ±0.35 rad del casco de `002` FR-016)? → A: **±0.35 rad (~±20°) para el casco** y **±0.18 rad (~±10°) para el haz** (acople 0.5), conservando los valores ya parametrizados en `002` para coherencia entre specs.
+- Q: ¿Cómo responde el haz a la inclinación en `006A` (suavizado exponencial puro de `002` vs. inercia pendular del backlog 2.1.2)? → A: **Resorte/péndulo amortiguado**: el haz sigue la inclinación del casco como péndulo amortiguado, permitiendo ligero retardo y leve sobreimpulso en inversiones bruscas para barrer presas por delante/detrás de la vertical.
+- Q: ¿Qué umbrales numéricos concretos debe fijar `006A` para la zona muerta suave, el acotamiento de picos de tiempo entre cuadros y el sobreimpulso pendular del haz? → A: **Defaults coherentes con el código**: delta máximo por cuadro `0.25 s`; rampa de zona muerta suave del mouse de `2 px` a `64 px`; sobreimpulso pendular del haz `≤ 20%` del ángulo objetivo acoplado (≈`0.036 rad` en el tope) y siempre dentro de `±0.18 rad`.
+- Q: ¿Cómo deben comportarse exactamente Pausa, Retirada orbital y Nave Nodriza respecto a posición, velocidad, inclinación y estado residual? → A: **Congelar todo y resetear al reiniciar**: Pausa (incluso en plena retirada) congela posición, velocidad y ángulo exacto y detiene el ascenso; al reanudar continúa. En Retirada orbital: entradas ignoradas, velocidad `0`, posición congelada y ascenso automático fuera de cuadro hacia la órbita, con el casco nivelando suavemente a `0°`. Nueva incursión: ancla, velocidad `0` e inclinación `0` (sin estado residual).
+- Q: ¿Debe `006A` declarar explícitamente las invariancias de los Principios III y IV (saneo determinista de entradas inválidas y dependencia solo del delta inyectado)? → A: **Sí, declarar ambas**: entradas `NaN`/`INF` o escala `≤ 0` se rechazan/sanean de forma determinista (cursor inválido → sin intención de movimiento/tilt `0`; escala inválida → se conserva la vigente), todo ángulo/velocidad permanece finito y acotado, y vuelo/tilt/haz dependen solo del delta inyectado con tick fijo (sin reloj del sistema).
+
+## User Scenarios & Testing *(mandatory)*
+
+### User Story 1 - Desplazar el OVNI libremente por el cielo 2.5D mediante control físico unificado (mouse + WASD/Flechas) (Priority: P2)
+
+Como jugador de bio-harvest en Steam, quiero controlar la posición de mi OVNI en el cielo 2.5D mediante una intención de movimiento que responde con suavidad e inercia orgánica tanto al cursor del mouse como a las teclas WASD/Flechas, para maniobrar con precisión sobre los objetivos del suelo, esquivar amenazas y sentir una respuesta de vuelo fluida e independiente de la tasa de fotogramas.
+
+**Why this priority**: Es la base cinemática sobre la que se apoyan la inclinación del casco (2.1.2) y toda interacción con el terreno (rayo tractor 2.2.1 y abducción 3.x). Sin un desplazamiento fiable, preciso y sin vibraciones no existe la dinámica de vuelo completa. Prioridad Media según backlog.
+
+**Independent Test**: Puede probarse de forma independiente iniciando una incursión activa y (a) moviendo el cursor por distintos puntos de la ventana y fuera de sus bordes, (b) dejándolo quieto para comprobar ausencia de micro-vibraciones por debajo de 2 píxeles, (c) alternando teclado y mouse para verificar la conmutación sin saltos y la desaceleración suave, y (d) comprobando la consistencia del tiempo de cruce bajo zoom y el bloqueo de entradas en Pausa / Nave Nodriza / retirada.
+
+**Acceptance Scenarios**:
+
+1. **Given** una incursión activa con el OVNI dentro de la franja aérea segura, **When** el jugador mueve el cursor o presiona teclas de dirección cambiando la intención de movimiento, **Then** el OVNI acelera y desacelera suavemente según la misma tubería física, sin saltos bruscos ni teletransportaciones, de forma independiente de la tasa de fotogramas y acotando los picos de tiempo entre cuadros.
+2. **Given** el cursor permanece quieto en una posición fija, **When** la distancia entre la posición del OVNI y su objetivo acotado es menor a 2 píxeles, **Then** la intención de movimiento se anula y la velocidad se estabiliza en exactamente 0 sin micro-vibraciones (*jitter*).
+3. **Given** el jugador presiona teclas de dirección (W/A/S/D o flechas), **When** existe entrada activa de teclado, **Then** el sistema conmuta sin saltos al mismo vector de intención, con aceleración hasta la velocidad máxima y desaceleración hasta detenerse en su posición al soltar (sin regresar al cursor quieto); retoma el modo mouse únicamente cuando el cursor se desplaza más de 4.5 píxeles, sin que el movimiento de cámara reactive falsamente el modo mouse.
+4. **Given** el OVNI cambia de escala y la cámara ejecuta un alejamiento de encuadre (Zoom Out), **When** el jugador mueve el cursor o usa el teclado, **Then** el sistema proyecta el puntero al espacio del mundo según el encuadre activo y escala proporcionalmente la velocidad de desplazamiento para mantener constante el tiempo que tarda el OVNI en cruzar de punta a punta el área visible.
+5. **Given** la partida entra en estado de Pausa, se muestra la pantalla de la Nave Nodriza o inicia la secuencia de Retirada orbital de fin de ronda, **When** el jugador mueve el cursor o presiona teclas de dirección, **Then** el sistema ignora las entradas de vuelo, congela posición, velocidad y ángulo de inclinación en Pausa (incluso en plena retirada, deteniendo el ascenso) y no acumula desplazamientos pendientes al reanudar; en Retirada orbital la velocidad es `0`, la posición queda congelada con ascenso automático fuera de cuadro, y al iniciar una nueva incursión el OVNI parte en su ancla con velocidad `0` e inclinación `0` (sin estado residual).
+
+---
+
+### User Story 2 - Aplicar inclinación física "tilt/inercia" al casco y desviar el rayo tractor según dirección y velocidad (Priority: P2)
+
+Como jugador de BIO-HARVEST 2D en Steam, quiero que el casco del OVNI se incline dinámicamente según la dirección y velocidad de su desplazamiento lateral, desviando proporcionalmente el ángulo del rayo tractor con una ligera inercia pendular amortiguada, para percibir peso, aerodinámica e inercia en el manejo y poder barrer objetivos sobre el terreno al frenar o cambiar de dirección.
+
+**Why this priority**: Aporta la sensación física (peso, aerodinámica e inercia) que hace creíble el vuelo 2.5D y habilita el barrido del haz sobre el terreno. Depende del desplazamiento (2.1.1) y complementa al rayo tractor (2.2.1). Prioridad Media según backlog.
+
+**Independent Test**: Puede probarse de forma independiente desplazando el OVNI a izquierda/derecha con velocidad creciente para verificar la rotación acotada del casco (±0.35 rad) y su nivelación al detenerse, encendiendo el rayo para comprobar el desvío proporcional del haz (±0.18 rad) con anclaje a la compuerta, ejecutando inversiones bruscas para observar la inercia pendular del haz, y comprobando la congelación/nivelación de la inclinación en Pausa y retirada.
+
+**Acceptance Scenarios**:
+
+1. **Given** el OVNI se desplaza lateralmente hacia la derecha con velocidad horizontal creciente, **When** incrementa su velocidad, **Then** el casco rota suavemente en sentido horario hasta un máximo de ±0.35 rad (~±20°), recuperando gradualmente la nivelación (0°) al desacelerar, detenerse o recibir entradas horizontales opuestas simultáneas, sin vibraciones visuales.
+2. **Given** el OVNI se desplaza lateralmente hacia la izquierda, **When** incrementa su velocidad horizontal, **Then** el casco rota suavemente en sentido antihorario hasta el límite negativo simétrico (−0.35 rad) mediante interpolación angular amortiguada e independiente de la tasa de fotogramas.
+3. **Given** el casco mantiene una inclinación activa (distinta de 0°) con el rayo tractor encendido, **When** se proyecta el haz hacia el suelo del escenario 2.5D, **Then** el ángulo del cono visual y su área efectiva de detección se desvían en la misma dirección de la inclinación multiplicada por un factor de acople 0.5 (acotado a ±0.18 rad, ~±10°), desplazando el punto de barrido en superficie sin perder el anclaje central con la compuerta inferior del OVNI.
+4. **Given** el jugador ejecuta un giro brusco o frenado repentino en sentido opuesto, **When** la nave invierte su inclinación, **Then** el haz acompaña el balanceo con una ligera inercia pendular amortiguada, permitiendo enganchar presas ubicadas ligeramente por delante o detrás de la vertical pura.
+5. **Given** el OVNI alcanza su velocidad máxima escalada en zonas de mayor tamaño (alejamiento de vista 2.5D) o tras mejorar los propulsores, **When** el sistema calcula la inclinación, **Then** el ángulo del casco permanece estrictamente acotado dentro de ±0.35 rad para evitar que la nave se invierta o que el rayo apunte hacia el cielo.
+6. **Given** la partida entra en Pausa o se dispara la secuencia de Retirada orbital hacia la Nave Nodriza, **When** cambia el estado de la sesión, **Then** en Pausa (incluso durante una retirada en curso) la inclinación se congela en su ángulo exacto y el ascenso de retirada se detiene hasta reanudar, y en Retirada orbital el casco recupera suavemente la nivelación horizontal (0°); al iniciar una nueva incursión la inclinación parte de 0°.
+
+---
+
+### Edge Cases
+
+- **Picos de tiempo entre cuadros (*frame spikes*) o cambio de ventana (*alt-tab*)**: el paso temporal utilizado por la física de desplazamiento y por la interpolación angular se acota a un máximo de `0.25 s` por cuadro, evitando que el OVNI se teletransporte fuera de la franja aérea o que el casco salte de golpe a su límite de inclinación.
+- **Tasas de fotogramas heterogéneas (30 FPS vs. 144 FPS)**: las trayectorias de desplazamiento y las curvas de inclinación producen tiempos de llegada, distancias recorridas y ángulos resultantes equivalentes con independencia de la frecuencia de actualización visual.
+- **Cursor fuera de la ventana o sobre la zona terrestre**: la posición objetivo del OVNI se acota determinísticamente al punto más cercano dentro de la franja aérea segura (sin tocar ni atravesar el suelo, sin superar el techo; eje horizontal ilimitado en Zona 1).
+- **Pulsación simultánea de teclas opuestas (A + D o W + S) o movimiento diagonal**: las componentes opuestas se anulan de forma limpia (0 en ese eje) y las combinaciones diagonales se normalizan para que la rapidez resultante nunca supere la rapidez cardinal máxima.
+- **Micro-movimientos involuntarios del mouse mientras se juega con teclado**: desplazamientos inferiores al umbral de 4.5 píxeles no arrebatan el control al modo teclado ni hacen que el OVNI se desplace inesperadamente hacia el puntero.
+- **Inclinación en el tope (±0.35 rad) con rayo activo**: el acople 0.5 y el tope ±0.18 rad garantizan que el haz nunca apunte fuera de la sombra ni hacia el cielo; la sombra permanece vertical bajo la posición horizontal del OVNI.
+- **Inversión brusca a velocidad máxima**: la inercia pendular del haz produce un sobreimpulso acotado (`≤ 20%` del ángulo objetivo acoplado, ≈`0.036 rad` en el tope, y siempre dentro de `±0.18 rad`) y amortiguado (sin oscilación sostenida) y no desancla la compuerta inferior del OVNI.
+- **Pausa o Retirada orbital en plena inclinación**: la inclinación se congela exactamente (Pausa, también si ocurre durante una Retirada orbital en curso, deteniendo además el ascenso) o se nivela suavemente hacia 0° (Retirada orbital no pausada), sin saltos al reanudar la incursión.
+- **Entradas inválidas o no finitas (`NaN`/`INF`) o factor de escala `≤ 0`**: el cursor inválido se trata como intención nula (sin desplazamiento y con inclinación objetivo 0), y un factor de escala inválido conserva el vigente; ninguna posición, velocidad o ángulo propaga valores no finitos.
+- **Nueva incursión tras Pausa, Retirada orbital o pantalla de la Nave Nodriza**: el OVNI arranca en su ancla con velocidad exactamente 0 e inclinación 0, sin heredar velocidad, inclinación ni estado pendular del haz de la sesión anterior.
+
+## Requirements *(mandatory)*
+
+### Functional Requirements
+
+- **FR-001**: Durante una incursión activa, el sistema DEBE desplazar el OVNI mediante una única tubería física alimentada por una intención de movimiento unificada, producida indistintamente por el mouse o el teclado, independiente de la tasa de fotogramas y acotando los picos de tiempo entre cuadros a un máximo de `0.25 s` por cuadro, sin seguimiento exponencial directo al cursor ni teletransportaciones.
+- **FR-002**: El movimiento del OVNI DEBE permanecer acotado a una franja aérea segura (altitud mínima estrictamente superior a la línea del suelo y techo en el borde superior visible); en Zona 1 el eje horizontal es ilimitado, acotando cualquier coordenada objetivo externa al punto válido más cercano dentro de dicha franja.
+- **FR-003**: En modo de control por mouse, el sistema DEBE proyectar la posición del puntero desde pantalla al espacio del mundo según el encuadre/zoom activo y calcular una intención de dirección normalizada desde la posición terrestre del OVNI hacia el objetivo acotado, con una zona muerta suave cerca del centro que rampa la intensidad de la intención de `0` (a `2 px`) a `1` (a `64 px`) para evitar vibraciones.
+- **FR-004**: Cuando el cursor permanezca fijo y la distancia entre la posición actual del OVNI y su objetivo acotado sea menor a 2 píxeles, el sistema DEBE anular la intención de movimiento y desacelerar limpiamente hasta velocidad exactamente 0, sin micro-vibraciones (*jitter*).
+- **FR-005**: El sistema DEBE permitir el control por teclado (W/A/S/D o flechas) alimentando la misma intención de movimiento y la misma tubería física que el mouse: conmutación instantánea sin saltos bruscos; al soltar las teclas, el OVNI DEBE desacelerar suavemente hasta detenerse en su posición actual sin regresar al cursor quieto, y DEBE retomar el modo mouse únicamente cuando el cursor físico se desplace por encima de 4.5 píxeles, sin que el movimiento de cámara reactive falsamente el modo mouse.
+- **FR-006**: Al cambiar la escala del OVNI o el factor de alejamiento de cámara (Zoom Out), el sistema DEBE escalar proporcionalmente la velocidad de desplazamiento en ambos modos de control para mantener constante el tiempo que tarda el OVNI en cruzar de punta a punta el área visible.
+- **FR-007**: Cuando la partida entre en Pausa, se muestre la pantalla de la Nave Nodriza o inicie la Retirada orbital de fin de ronda, el sistema DEBE ignorar toda entrada de vuelo. En Pausa (incluso si ocurre durante una Retirada orbital en curso) DEBE congelar posición, velocidad y ángulo de inclinación exactos y detener el ascenso de retirada hasta reanudar, sin acumular desplazamientos pendientes. En Retirada orbital DEBE fijar la velocidad en `0`, mantener la posición congelada y ejecutar el ascenso automático fuera de cuadro hacia la órbita. Al iniciar una nueva incursión, el OVNI DEBE partir en su ancla con velocidad `0` e inclinación `0` (sin estado residual).
+- **FR-008**: El sistema DEBE derivar la inclinación del casco a partir de la velocidad horizontal del OVNI, creciendo linealmente hasta saturar en ±0.35 rad (~±20°), con signo positivo (sentido horario) hacia la derecha y negativo (sentido antihorario) hacia la izquierda, y converger mediante interpolación angular amortiguada e independiente de la tasa de fotogramas; al desacelerar, detenerse o recibir entradas opuestas simultáneas, DEBE recuperar la nivelación (0°) sin vibraciones.
+- **FR-009**: Con el rayo tractor encendido, el sistema DEBE desviar el ángulo del cono visual y su área efectiva de detección en la misma dirección de la inclinación multiplicada por un factor de acople 0.5, acotado a ±0.18 rad (~±10°), desplazando el punto de barrido en superficie sin perder el anclaje central con la compuerta inferior del OVNI.
+- **FR-010**: Ante una inversión brusca o frenado en sentido opuesto, el haz DEBE acompañar el balanceo del casco con una inercia pendular amortiguada, permitiendo un ligero retardo y un leve sobreimpulso acotado a `≤ 20%` del ángulo objetivo acoplado (≈`0.036 rad` en el tope) y siempre dentro de `±0.18 rad`, que permita barrer presas ubicadas ligeramente por delante o detrás de la vertical pura, sin oscilación sostenida.
+- **FR-011**: En todo momento (incluida la velocidad máxima escalada por alejamiento de vista o propulsores mejorados), el ángulo del casco DEBE permanecer estrictamente acotado dentro de ±0.35 rad y el ángulo del haz dentro de ±0.18 rad, evitando que la nave se invierta o que el rayo apunte hacia el cielo.
+- **FR-012**: La sombra proyectada DEBE permanecer siempre alineada verticalmente bajo la posición horizontal del OVNI (desviación 0), mientras el anillo de contacto del haz sigue el eje inclinado y se centra en la intersección de dicho eje con la superficie del suelo 2.5D.
+- **FR-013**: En estado de Pausa (incluso durante una Retirada orbital en curso), la inclinación del casco DEBE congelarse en su ángulo exacto hasta reanudar la incursión; en la secuencia de Retirada orbital no pausada, el casco DEBE recuperar suavemente la nivelación horizontal (0°); al iniciar una nueva incursión, la inclinación DEBE partir de 0°.
+- **FR-014 (Saneo determinista de entradas inválidas)**: Toda entrada de vuelo no finita (`NaN`/`INF`) o fuera de dominio (factor de escala `≤ 0`) DEBE rechazarse o sanearse de forma explícita y determinista sin propagación silenciosa: un cursor inválido se trata como intención de movimiento nula (sin desplazamiento y con inclinación objetivo 0), y un factor de escala inválido conserva el vigente; toda posición, velocidad y ángulo resultantes DEBEN permanecer finitos y acotados dentro de sus rangos declarados.
+- **FR-015 (Determinismo temporal)**: El cálculo del desplazamiento, la inclinación del casco y el ángulo pendular del haz DEBE derivarse exclusivamente del paso de tiempo inyectado por el bucle de simulación (tick fijo, sin consultar el reloj del sistema), acotado a `0.25 s` por cuadro, produciendo resultados equivalentes entre tasas de fotogramas (por ejemplo, `30 FPS` y `144 FPS`).
+
+### Scope Boundaries *(Fuera de Alcance de esta Iteración)*
+
+- **SB-001**: Quedan fuera de alcance la física completa de elevación/resistencia/captura de entidades y liquidación de botín (US 3.1.1 / 3.2.2), la activación, proyección y control del rayo tractor en sí (US 2.2.1, definida en `002`), la progresión de evolución de escala y cámara (US 3.2.4), el interruptor de disparo automático (US 5.3.1) y las mejoras comprables de propulsores/ancho/alcance (US 6.1.1 / 6.1.2); todos ellos se conectan mediante contratos parametrizados (factor de escala/zoom, ángulo de inclinación, acople del haz, velocidad máxima) sin implementar sus lógicas propias.
+- **SB-002**: Queda fuera de alcance la pantalla completa de remapeo de teclas (WASD / Flechas se tratan como las entradas alternativas ya configuradas en el comportamiento base de vuelo).
+
+### Key Entities *(include if feature involves data)*
+
+- **Estado de Vuelo del OVNI**: representación espacial y cinemática de la nave durante la incursión — posición en coordenadas del mundo (acotada a la franja aérea segura), velocidad actual (exactamente 0 en reposo), intención de movimiento unificada (dirección normalizada), modo de control activo (mouse o teclado), referencia de cursor (para el umbral anti-vibración) y factor de escala/zoom vigente.
+- **Inclinación del Casco**: ángulo de inclinación del casco (radianes, acotado a ±0.35) derivado de la velocidad horizontal, con velocidad de convergencia amortiguada, estado de nivelación (0°) y valor inicial 0° en cada nueva incursión.
+- **Desvío del Haz (Rayo Tractor)**: ángulo del haz derivado del casco (factor de acople 0.5, acotado a ±0.18), con estado pendular amortiguado (retardo y sobreimpulso `≤ 20%` del objetivo acoplado, siempre dentro de ±0.18 rad) y punto de contacto en superficie que sigue el eje inclinado; su estado no se hereda entre incursiones.
+
+## Success Criteria *(mandatory)*
+
+### Measurable Outcomes
+
+- **SC-001**: El 100% de las entradas de vuelo válidas durante incursión activa desplazan el OVNI a través de la tubería física unificada sin teletransportaciones; en pruebas comparativas entre 30 FPS y 144 FPS (incluyendo picos de retardo de cuadro simulados y acotando el paso a `0.25 s` por cuadro), la posición resultante converge con una desviación inferior al 2% del ancho visible.
+- **SC-002**: El 100% de las detenciones sobre cursor fijo por debajo de 2 píxeles alcanzan velocidad exactamente 0 sin oscilaciones visuales (*jitter*), y el 100% de los eventos de Pausa, Nave Nodriza o fin de ronda congelan/bloquean el control manual en el mismo ciclo de actualización sin acumular desplazamientos pendientes al reanudar.
+- **SC-003**: El 100% de los cambios de escala/zoom mantienen el tiempo de cruce horizontal de punta a punta del área visible dentro de una tolerancia de ±5% respecto al tiempo base de Escala 1.
+- **SC-004**: En el 100% de los cuadros de incursión activa, el ángulo del casco permanece acotado a ±0.35 rad (~±20°) y el del haz a ±0.18 rad (~±10°), convergiendo sin saltos y sin que la nave se invierta ni el rayo apunte hacia el cielo.
+- **SC-005**: En el 100% de los cuadros de incursión activa, la sombra proyectada permanece alineada a la posición horizontal del OVNI (desviación 0) mientras el anillo de contacto del haz se centra exactamente en la intersección del eje inclinado con la superficie del suelo.
+- **SC-006**: Las inversiones bruscas de dirección producen una respuesta pendular amortiguada del haz con sobreimpulso acotado (`≤ 20%` del ángulo objetivo acoplado y siempre dentro de `±0.18 rad`, sin oscilación sostenida), permitiendo barrer presas por delante/detrás de la vertical; en Pausa la inclinación se congela exactamente y en Retirada orbital recupera la nivelación 0° de forma suave.
+- **SC-007**: El 100% de las entradas inválidas (`NaN`/`INF` o factor de escala `≤ 0`) se rechazan o sanean de forma determinista, con `0` valores no finitos propagados a posición, velocidad, inclinación o ángulo del haz; el paso temporal efectivo nunca supera `0.25 s` por cuadro y las trayectorias a `30 FPS` y `144 FPS` son equivalentes.
+- **SC-008**: El 100% de los eventos de Pausa (incluida una Pausa en plena Retirada orbital) congelan posición, velocidad e inclinación exactas y detienen el ascenso de retirada hasta reanudar; el 100% de las Retiradas orbitales no pausadas nivelan el casco a 0° con velocidad `0`; toda nueva incursión arranca en el ancla con velocidad `0`, inclinación `0` y sin estado residual.
+
+## Assumptions
+
+- Los valores de inclinación (casco ±0.35 rad, haz ±0.18 rad, acople 0.5) son los ya parametrizados en `002` y se mantienen como base; la franja aérea segura, la sombra proyectada y el comportamiento 2.5D heredan las reglas de dominio de `002`.
+- Los contratos con historias futuras (escala/zoom, propulsores mejorados, ancho/alcance del rayo, disparo automático) se modelan con valores por defecto de Escala 1 (encuadre 1x, sin mejoras aplicadas).
+- La línea del suelo de la zona de incursión se considera una superficie horizontal continua conocida dentro del espacio del mundo para calcular la franja aérea segura y el punto de contacto del haz.
+- Los umbrales por defecto adoptados son: delta máximo por cuadro `0.25 s`, rampa de zona muerta suave del mouse `2 px → 64 px` y sobreimpulso pendular del haz `≤ 20%` del ángulo objetivo acoplado dentro del tope `±0.18 rad`.
+- La Retirada orbital congela la posición en el mundo y asciende el OVNI visualmente fuera de cuadro hacia la órbita; la Pausa congela toda la simulación (incluida una retirada en curso) y cada nueva incursión reinicia el estado de vuelo, la inclinación y el estado pendular del haz.
