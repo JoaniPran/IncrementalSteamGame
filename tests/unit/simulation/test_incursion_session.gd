@@ -203,7 +203,9 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	session.set_paused(true)
 	var paused_pos: Vector2 = raw_flight.get("position")
 	var paused_tilt: float = raw_flight.get("tilt_angle_rad")
-	assert_eq(raw_flight.get("velocity"), active_vel, "Pause must freeze velocity, not zero it (G3)")
+	assert_eq(
+		raw_flight.get("velocity"), active_vel, "Pause must freeze velocity, not zero it (G3)"
+	)
 	session.step_frame(0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false)
 	assert_eq(raw_flight.get("position"), paused_pos, "Position must freeze while paused")
 	assert_eq(raw_flight.get("velocity"), active_vel, "Velocity must stay frozen while paused")
@@ -661,7 +663,10 @@ func test_us2_retreat_levels_beam_pendulum_to_zero() -> void:
 		session.step_retreat(0.25)
 
 	assert_almost_eq(
-		float(pendulum.get("angle_rad")), 0.0, 1e-2, "retreat must level the beam pendulum toward 0 (G4)"
+		float(pendulum.get("angle_rad")),
+		0.0,
+		1e-2,
+		"retreat must level the beam pendulum toward 0 (G4)"
 	)
 
 
