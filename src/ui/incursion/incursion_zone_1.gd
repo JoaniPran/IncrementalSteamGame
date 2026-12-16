@@ -531,13 +531,13 @@ func _setup_audio_pool() -> void:
 	_tension_stream = _create_vocal_stream(110.0)
 	_landing_stream = _create_blender_burst_stream()
 	if _cat_hiss_sfx != null and _cat_hiss_sfx.stream == null:
-		_cat_hiss_sfx.stream = _create_vocal_stream(980.0)
+		_cat_hiss_sfx.stream = _create_vocal_stream(980.0, false)
 	if _farmer_cock_sfx != null and _farmer_cock_sfx.stream == null:
-		_farmer_cock_sfx.stream = _create_vocal_stream(420.0)
+		_farmer_cock_sfx.stream = _create_vocal_stream(420.0, false)
 	if _farmer_shot_sfx != null and _farmer_shot_sfx.stream == null:
 		_farmer_shot_sfx.stream = _create_blender_burst_stream()
 	if _cow_moo_sfx != null and _cow_moo_sfx.stream == null:
-		_cow_moo_sfx.stream = _create_vocal_stream(125.0)
+		_cow_moo_sfx.stream = _create_vocal_stream(125.0, false)
 	_vocal_streams = {
 		int(EntitySpeciesConfig.SpeciesCategory.INSECT_RODENT):
 		_create_vocal_stream(VOCAL_FREQ_INSECT_HZ),
@@ -1376,9 +1376,14 @@ func _on_abduction_vocal_stopped(_entity_id: StringName, slot_index: int) -> voi
 
 func _on_incursion_ended(_was_aborted: bool) -> void:
 	_clear_threat_and_projectile_nodes()
-	for sfx: AudioStreamPlayer in [_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx]:
+	for sfx: AudioStreamPlayer in [
+		_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx, _cow_moo_sfx, _tractor_beam_sfx
+	]:
 		if sfx != null and sfx.playing:
 			sfx.stop()
+	for player: AudioStreamPlayer in _panic_voice_players:
+		if player.playing:
+			player.stop()
 
 
 func _clear_threat_and_projectile_nodes() -> void:
@@ -1421,7 +1426,7 @@ func _on_incursion_pause_changed(is_paused: bool) -> void:
 		_impulse_tween.pause()
 
 
-func _create_vocal_stream(base_freq_hz: float) -> AudioStreamWAV:
+func _create_vocal_stream(base_freq_hz: float, looped: bool = true) -> AudioStreamWAV:
 	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * VOCAL_SFX_DURATION_SEC))
 	var pcm_data: PackedByteArray = PackedByteArray()
 	var resize_err: int = pcm_data.resize(sample_count * 2)
@@ -1438,9 +1443,10 @@ func _create_vocal_stream(base_freq_hz: float) -> AudioStreamWAV:
 	wav.format = AudioStreamWAV.FORMAT_16_BITS
 	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
 	wav.stereo = false
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = sample_count
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD if looped else AudioStreamWAV.LOOP_DISABLED
+	if looped:
+		wav.loop_begin = 0
+		wav.loop_end = sample_count
 	wav.data = pcm_data
 	return wav
 
