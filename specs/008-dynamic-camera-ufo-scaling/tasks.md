@@ -35,7 +35,7 @@
 > **NOTE: Write these tests FIRST and verify they FAIL before implementation.**
 
 - [x] T003 [P] Write failing GUT unit tests in `tests/unit/simulation/test_scale_progression_config.gd` covering `drone_scale_mult`, strict monotonicity across `Escala 1..4`, `is_valid()`, and `NaN`/`INF`/negative sanitization
-- [ ] T004 [P] Write failing GUT unit tests in `tests/unit/simulation/test_scale_evolution_transition.gd` covering `1.0 s` default duration, `[0.8, 1.2] s` clamping, multi-threshold jump, smooth mid-transition re-anchoring (`reanchored == true`, continuous `current_factors`), exact Pause freeze/resume, `30` vs `144 FPS` (`< 2%` deviation), `MAX_FRAME_DELTA` spike clamping, and `snap_to_scale`
+- [x] T004 [P] Write failing GUT unit tests in `tests/unit/simulation/test_scale_evolution_transition.gd` covering `1.0 s` default duration, `[0.8, 1.2] s` clamping, multi-threshold jump, smooth mid-transition re-anchoring (`reanchored == true`, continuous `current_factors`), exact Pause freeze/resume, `30` vs `144 FPS` (`< 2%` deviation), `MAX_FRAME_DELTA` spike clamping, and `snap_to_scale`
 
 ### Implementation for Foundational Phase (Green → Refactor)
 
