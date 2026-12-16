@@ -19,7 +19,7 @@
 
 **Purpose**: Verify branch isolation, `.uid` hygiene, and baseline test/lint health on `008-dynamic-camera-ufo-scaling` without modifying `project.godot` or `scenes/main/Main.tscn`.
 
-- [ ] T001 Verify active branch is `008-dynamic-camera-ufo-scaling` and confirm `project.godot` and `scenes/main/Main.tscn` have no uncommitted or unplanned edits
+- [x] T001 Verify active branch is `008-dynamic-camera-ufo-scaling` and confirm `project.godot` and `scenes/main/Main.tscn` have no uncommitted or unplanned edits
 - [ ] T002 Run baseline headless GUT suites (`tests/unit`, `tests/integration`), `tests/unit/setup/test_verify_core_coverage.gd` (`tests/tools/verify_core_coverage.gd`), `gdlint src/ tests/`, and `gdformat --check src/ tests/`
 
 ---
