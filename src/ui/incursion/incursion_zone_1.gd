@@ -163,6 +163,9 @@ var _entity_nodes: Dictionary = {}
 var _entity_shadows: Dictionary = {}
 var _threat_nodes: Dictionary = {}
 var _projectile_nodes: Dictionary = {}
+var _active_inorganic_catalog: InorganicZoneCatalog = null
+var _dynamic_inorganic_seq: int = 0
+var _inorganic_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
 var _cow_walk_phase: float = 0.0
@@ -601,6 +604,7 @@ func _sync_from_session() -> void:
 	_sync_ufo_scale_sprite(incursion)
 	_sync_ufo_shadow_and_parallax(incursion)
 	_sync_tractor_beam(incursion.beam_state)
+	_consume_pending_inorganic_spawns(incursion)
 	_sync_ground_entities()
 	_sync_threats(incursion)
 
@@ -1192,18 +1196,26 @@ func _spawn_initial_ground_entities() -> void:
 			incursion, species_cfg, ORGANIC_SPAWN_COUNT_PER_SPECIES, slot_offset
 		)
 		slot_offset += 1
+	_active_inorganic_catalog = null
 	if zone_config.inorganic_catalog is InorganicZoneCatalog:
 		var catalog: InorganicZoneCatalog = zone_config.inorganic_catalog
-		for entry_def: EntitySpeciesDefinition in catalog.entries:
-			if entry_def == null:
-				continue
-			var entry_cfg_raw: RefCounted = entry_def.to_config()
-			if entry_cfg_raw is EntitySpeciesConfig:
-				var entry_cfg: EntitySpeciesConfig = entry_cfg_raw
-				_spawn_species_config_group(
-					incursion, entry_cfg, INORGANIC_SPAWN_COUNT_PER_SPECIES, slot_offset
-				)
-				slot_offset += 1
+		_active_inorganic_catalog = catalog
+		incursion.configure_inorganic_spawner(catalog)
+		var max_sim: int = incursion.inorganic_spawn_controller.max_simultaneous
+		var spawned_inorganics: int = 0
+		var entry_count: int = catalog.entries.size()
+		if entry_count > 0:
+			for i: int in range(max_sim):
+				var entry_def: EntitySpeciesDefinition = catalog.entries[i % entry_count]
+				if entry_def == null:
+					continue
+				var entry_cfg_raw: RefCounted = entry_def.to_config()
+				if entry_cfg_raw is EntitySpeciesConfig:
+					var entry_cfg: EntitySpeciesConfig = entry_cfg_raw
+					_spawn_species_config_group(incursion, entry_cfg, 1, slot_offset)
+					slot_offset += 1
+					spawned_inorganics += 1
+		incursion.inorganic_spawn_controller.active_inorganic_count = spawned_inorganics
 	if incursion.threat_controller != null:
 		incursion.threat_controller.clear_all()
 		incursion.threat_controller.patrol_min_x = PLAYFIELD_MIN_X
@@ -1374,8 +1386,57 @@ func _on_abduction_vocal_stopped(_entity_id: StringName, slot_index: int) -> voi
 		player.stop()
 
 
+func _consume_pending_inorganic_spawns(incursion: IncursionSession) -> void:
+	if (
+		incursion == null
+		or incursion.is_finished
+		or incursion.is_paused
+		or incursion.inorganic_spawn_controller == null
+		or _active_inorganic_catalog == null
+		or _active_inorganic_catalog.entries.is_empty()
+	):
+		return
+	var to_spawn: int = incursion.consume_pending_inorganic_spawns()
+	if to_spawn <= 0:
+		return
+	var existing_xs: Array[float] = []
+	for entity: TerrainEntityState in incursion.abduction_controller.entities:
+		if entity != null and entity.is_active:
+			existing_xs.append(entity.position.x)
+	var entry_count: int = _active_inorganic_catalog.entries.size()
+	for _i: int in range(to_spawn):
+		var entry_def: EntitySpeciesDefinition = _active_inorganic_catalog.entries[
+			_dynamic_inorganic_seq % entry_count
+		]
+		if entry_def == null:
+			continue
+		var cfg_raw: RefCounted = entry_def.to_config()
+		if not (cfg_raw is EntitySpeciesConfig):
+			continue
+		var cfg: EntitySpeciesConfig = cfg_raw
+		var x_pos: float = incursion.inorganic_spawn_controller.find_non_overlapping_x(
+			existing_xs, PLAYFIELD_MIN_X, PLAYFIELD_MAX_X, 96.0, _inorganic_rng
+		)
+		existing_xs.append(x_pos)
+		var z_pos: float = DEPTH_LANES_Z[_dynamic_inorganic_seq % DEPTH_LANES_Z.size()]
+		var entity_id: StringName = StringName(
+			"scrap_dyn_%s_%d" % [String(cfg.species_id), _dynamic_inorganic_seq]
+		)
+		_dynamic_inorganic_seq += 1
+		var entity: TerrainEntityState = TerrainEntityState.new()
+		var entity_ground_y: float = (
+			clampf(z_pos, incursion.ground_z_min, incursion.ground_z_max)
+			if incursion.belt_scroller_hover_altitude > 0.0
+			else incursion.airspace_bounds.ground_y
+		)
+		entity.reset(entity_id, cfg, Vector2(x_pos, z_pos), entity_ground_y, x_pos, x_pos, 1.0)
+		incursion.abduction_controller.register_entity(entity)
+
+
 func _on_incursion_ended(_was_aborted: bool) -> void:
+	_active_inorganic_catalog = null
 	_clear_threat_and_projectile_nodes()
+	_clear_ground_entity_nodes()
 	for sfx: AudioStreamPlayer in [
 		_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx, _cow_moo_sfx, _tractor_beam_sfx
 	]:
@@ -1384,6 +1445,21 @@ func _on_incursion_ended(_was_aborted: bool) -> void:
 	for player: AudioStreamPlayer in _panic_voice_players:
 		if player.playing:
 			player.stop()
+
+
+func _clear_ground_entity_nodes() -> void:
+	for node_val: Variant in _entity_nodes.values():
+		if node_val is Node and is_instance_valid(node_val):
+			var node_ref: Node = node_val
+			node_ref.queue_free()
+	_entity_nodes.clear()
+	for shadow_val: Variant in _entity_shadows.values():
+		if shadow_val is Node and is_instance_valid(shadow_val):
+			var shadow_ref: Node = shadow_val
+			shadow_ref.queue_free()
+	_entity_shadows.clear()
+	_cow_rigs.clear()
+	_ant_rigs.clear()
 
 
 func _clear_threat_and_projectile_nodes() -> void:

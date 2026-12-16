@@ -80,7 +80,7 @@ src/
 └── ui/
     └── incursion/
         ├── incursion_hud.gd                 # [EXTEND] Contador Chatarra (M.I.), Escala vigente, barra progreso umbral
-        └── incursion_zone_1.gd              # [EXTEND] Render capa Z inorgánica, sobrecarga, chispas, shake, zoom-out 0.6s
+        └── incursion_zone_1.gd              # [EXTEND] Cableado de configure_inorganic_spawner(catalog) + consume_pending_inorganic_spawns() sin overlap (FR-004/005/006), limpieza en incursion_ended, render capa Z inorgánica, sobrecarga, chispas, shake, zoom-out 0.6s
 
 tests/
 ├── unit/

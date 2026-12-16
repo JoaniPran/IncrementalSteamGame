@@ -138,6 +138,7 @@ description: "Dependency-ordered, TDD-first task list for Feature 007a: Progresi
 - [x] T210 Create end-to-end headless integration test in `tests/integration/test_scrap_scale_progression_cycle.gd` verifying: (a) Scrap collection → real-time Scale evolution → atomic save → Mothership spend below threshold → next incursion preserves Scale/floor; and (b) Emergency Abort discards pending Scrap while preserving Scale/floor
 - [x] T211 Run full GUT headless suite (`godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit,res://tests/integration -ginclude_subdirs -gexit`) and `tests/tools/verify_core_coverage.gd` (100% `src/core/` coverage)
 - [x] T212 Run `gdlint src/ tests/` and `gdformat --check src/ tests/`, and verify all new `.gd`/`.tres` files have paired `.uid` files per `quickstart.md`
+- [x] T213 Wire dynamic inorganic spawner (`configure_inorganic_spawner(catalog)`, `consume_pending_inorganic_spawns()` with non-overlapping placement & smooth fade-in, Pause freeze, and `incursion_ended` cleanup) in `src/ui/incursion/incursion_zone_1.gd` and add `test_session_inorganic_respawn_lifecycle_cap_pause_and_finish` in `tests/unit/simulation/test_inorganic_spawn_controller.gd` (FR-004, FR-005, FR-006)
 
 ---
 

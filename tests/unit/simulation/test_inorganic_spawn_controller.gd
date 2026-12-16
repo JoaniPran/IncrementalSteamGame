@@ -103,3 +103,54 @@ func test_stop_on_incursion_end() -> void:
 	assert_almost_eq(
 		controller.respawn_timer, 0.0, 1e-6, "Ended incursion must freeze respawn_timer"
 	)
+
+
+func test_session_inorganic_respawn_lifecycle_cap_pause_and_finish() -> void:
+	var catalog_res: Resource = ResourceLoader.load(
+		"res://src/data/inorganic_catalogs/zone_1_micro_garden.tres"
+	)
+	var catalog: InorganicZoneCatalog = catalog_res as InorganicZoneCatalog
+	assert_not_null(catalog, "Zone 1 inorganic catalog must load")
+
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_inorganic_spawner(catalog)
+	var cap: int = session.inorganic_spawn_controller.max_simultaneous
+	session.inorganic_spawn_controller.active_inorganic_count = cap
+
+	# At cap: stepping must not produce pending spawns
+	for _i: int in range(600):
+		session.step_frame(1.0 / 60.0, session.flight_state.position, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0, "At cap must emit 0 pending spawns")
+
+	# Capture one inorganic: frees 1 slot below cap
+	session.notify_inorganic_processed()
+	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, cap - 1)
+
+	# Pause freezes timer: 0 spawns while paused
+	session.set_paused(true)
+	for _i: int in range(600):
+		session.step_frame(1.0 / 60.0, session.flight_state.position, Vector2.ZERO, false)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0, "Paused session must emit 0 spawns")
+	assert_almost_eq(session.inorganic_spawn_controller.respawn_timer, 0.0, 1e-6)
+
+	# Unpause and advance past respawn_interval_seconds -> exactly 1 pending spawn
+	session.set_paused(false)
+	var frames_needed: int = int(ceilf(catalog.respawn_interval_seconds * 60.0)) + 2
+	for _i: int in range(frames_needed):
+		session.step_frame(1.0 / 60.0, session.flight_state.position, Vector2.ZERO, false)
+	assert_eq(
+		session.consume_pending_inorganic_spawns(),
+		1,
+		"Capturing 1 inorganic must trigger 1 pending respawn after interval"
+	)
+	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, cap)
+	assert_eq(session.consume_pending_inorganic_spawns(), 0, "Consume must reset pending count")
+
+	# Finish stops all future spawning even if below cap
+	session.notify_inorganic_processed()
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	for _i: int in range(frames_needed):
+		session.step_frame(1.0 / 60.0, session.flight_state.position, Vector2.ZERO, false)
+	assert_eq(
+		session.consume_pending_inorganic_spawns(), 0, "Finished session must never emit spawns"
+	)
