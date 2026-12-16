@@ -148,9 +148,9 @@ func test_framing_scale_scales_keyboard_speed_proportionally_and_clamps_tilt() -
 	)
 
 	flight_1x.set_tilt_angle(1.5)
-	assert_almost_eq(flight_1x.tilt_angle_rad, 0.6, 1e-6)
+	assert_almost_eq(flight_1x.tilt_angle_rad, 0.35, 1e-6)
 	flight_1x.set_tilt_angle(-2.0)
-	assert_almost_eq(flight_1x.tilt_angle_rad, -0.6, 1e-6)
+	assert_almost_eq(flight_1x.tilt_angle_rad, -0.35, 1e-6)
 
 
 func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void:
@@ -287,3 +287,42 @@ func test_speed_multiplier_slows_mouse_approach() -> void:
 	assert_lt(
 		braked.position.x, full.position.x, "Braking multiplier must slow cursor-follow approach"
 	)
+
+
+func test_set_tilt_angle_clamps_strictly_to_unified_max() -> void:
+	var flight: UfoFlightState = UfoFlightState.new()
+	flight.set_tilt_angle(0.35)
+	assert_almost_eq(flight.tilt_angle_rad, 0.35, 1e-6)
+	flight.set_tilt_angle(-0.35)
+	assert_almost_eq(flight.tilt_angle_rad, -0.35, 1e-6)
+	flight.set_tilt_angle(1.5)
+	assert_almost_eq(flight.tilt_angle_rad, 0.35, 1e-6, "set_tilt_angle must clamp hard to +0.35")
+	flight.set_tilt_angle(-2.0)
+	assert_almost_eq(flight.tilt_angle_rad, -0.35, 1e-6, "set_tilt_angle must clamp hard to -0.35")
+
+
+func test_set_tilt_angle_ignores_non_finite_input() -> void:
+	var flight: UfoFlightState = UfoFlightState.new()
+	flight.set_tilt_angle(0.2)
+	flight.set_tilt_angle(NAN)
+	assert_almost_eq(flight.tilt_angle_rad, 0.2, 1e-6, "NaN must be a no-op")
+	flight.set_tilt_angle(INF)
+	assert_almost_eq(flight.tilt_angle_rad, 0.2, 1e-6, "INF must be a no-op")
+
+
+func test_derive_tilt_target_sanitizes_non_finite_velocity() -> void:
+	assert_almost_eq(UfoFlightState.derive_tilt_target(NAN), 0.0, 1e-6)
+	assert_almost_eq(UfoFlightState.derive_tilt_target(INF), 0.0, 1e-6)
+	assert_almost_eq(UfoFlightState.derive_tilt_target(-INF), 0.0, 1e-6)
+
+
+func test_step_tilt_leveling_converges_to_zero_without_moving_position() -> void:
+	var flight: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
+	flight.set_tilt_angle(0.3)
+	flight.velocity = Vector2(200.0, 0.0)
+	var start_pos: Vector2 = flight.position
+	for _i: int in range(60):
+		flight.step_tilt_leveling(0.05)
+	assert_almost_eq(flight.tilt_angle_rad, 0.0, 1e-3, "leveling must converge tilt to 0")
+	assert_eq(flight.position, start_pos, "leveling must not move position")
+	assert_eq(flight.velocity, Vector2(200.0, 0.0), "leveling must not touch velocity")
