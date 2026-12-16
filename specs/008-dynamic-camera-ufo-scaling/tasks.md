@@ -64,7 +64,7 @@
 - [ ] T011 [US1] Create `CameraFramingPolicy` and `FramingResult` (`RefCounted`) in `src/core/simulation/camera_framing_policy.gd` (create paired `src/core/simulation/camera_framing_policy.gd.uid`) citing `data-model.md` (`CameraFramingPolicy.viewport_size`, `CameraFramingPolicy.ground_y`, `CameraFramingPolicy.world_min_x`, `CameraFramingPolicy.world_max_x`, `CameraFramingPolicy.world_min_y`, `CameraFramingPolicy.world_max_y`, `CameraFramingPolicy.world_bounded`)
 - [ ] T012 [US1] Update `src/core/simulation/horizontal_tiler.gd` to support seamless horizontal tiling with scaled `half_view` across `Escala 1..4`
 - [ ] T013 [US1] Update `src/services/game_session.gd` to emit typed signals `scale_evolution_started`, `scale_evolution_reanchored`, `scale_evolution_progressed`, and `scale_evolution_completed` from `IncursionSession` scale transition events
-- [ ] T014 [US1] Wire `CameraFramingPolicy`, `HorizontalTiler` (`half_view` scaled by `framing_scale`), clean 2.5D parallax `z_index` ordering, hull energy flash, and non-overlapping ascending SFX (restarted cleanly on `scale_evolution_reanchored`) in `src/ui/incursion/incursion_zone_1.gd`
+- [ ] T014 [US1] Wire `CameraFramingPolicy`, `HorizontalTiler` (`half_view` scaled by `framing_scale`), clean 2.5D parallax `z_index` ordering, delta-driven `modulate` hull energy flash on `_ufo_hull_sprite`, and dedicated `AudioStreamPlayer` procedural ascending `AudioStreamWAV` on `GameSession.BUS_SFX` (cleanly restarted on `scale_evolution_reanchored` without overlapping voices or colliding with `_tractor_beam_sfx`) in `src/ui/incursion/incursion_zone_1.gd`
 - [ ] T015 [US1] Verify US1 GUT tests, `gdlint`, and `gdformat --check`, and commit all new/modified `.gd` and paired `.uid` files atomically on `008-dynamic-camera-ufo-scaling`
 
 **Checkpoint**: User Story 1 (MVP) is fully functional and independently testable.
@@ -122,7 +122,7 @@
 
 ### Tests for User Story 4 (Red) ⚠️
 
-- [ ] T027 [P] [US4] Expand failing GUT unit tests in `tests/unit/simulation/test_tractor_beam_state.gd` for multiplicative `effective_width = base_width * beam_width_mult * upgrade_width_mult` and reduced relative weight traction on prior-scale entities
+- [ ] T027 [P] [US4] Expand failing GUT unit tests in `tests/unit/simulation/test_tractor_beam_state.gd` for multiplicative `effective_width = base_width * beam_width_mult * upgrade_width_mult` and reduced relative weight traction (`suction_capacity_mult` / entity mass in `AbductionLoopController`) on prior-scale entities
 - [ ] T028 [P] [US4] Expand failing GUT unit tests in `tests/unit/simulation/test_incursion_session.gd` for mid-round evolution threat reclassification (`on_scale_level_changed`), Zone 1/Zone 2 catalog isolation, and preserving `GameState.upgrade_levels`
 - [ ] T029 [P] [US4] Expand failing facade contract tests in `tests/unit/services/test_game_session_contract.gd` for read-only getters `get_current_scale_level()`, `get_active_scale_factors()`, `get_active_drone_scale_mult()`, `get_effective_beam_width()`, and `get_effective_suction_capacity_mult()`
 
@@ -152,10 +152,10 @@
 
 ### Implementation for User Story 5 (Green → Refactor)
 
-- [ ] T038 [US5] Update `src/core/simulation/game_state.gd` citing `data-model.md` (`GameState.scale_level`, `GameState.irreversible_scrap_floor`, `GameState.upgrade_levels`) for `[1, 4]` bounds, `BigNumber` monotonicity, and clean New Game / Prestige reset
+- [ ] T038 [US5] Update `src/core/simulation/game_state.gd` citing `data-model.md` (`GameState.scale_level`, `GameState.irreversible_scrap_floor`, `GameState.upgrade_levels`) to lower `MAX_SCALE_LEVEL` to `4`, enforce `[1, 4]` bounds, `BigNumber` monotonicity, and clean New Game / Prestige reset
 - [ ] T039 [US5] Update `src/core/simulation/incursion_session.gd` for direct `snap_to_scale` initialization when deploying at `Escala 2+`, `Escala 4` cap enforcement, and Pause propagation
 - [ ] T040 [US5] Update `src/services/game_session.gd` to preserve atomic `SaveStore` persistence (`user://saves/`) of `scale_level` and `irreversible_scrap_floor` without touching `SettingsStore` (`user://settings.cfg`), and instant scale reset on New Game / Prestige
-- [ ] T041 [US5] Update `src/ui/mothership/mothership.gd` and `src/ui/incursion/incursion_zone_1.gd` so Mothership and replayed Zone 1 start directly in active scale without transition animation, and `incursion_pause_changed` freezes/resumes transition, hull flash, and evolution SFX (`stream_paused`) at the exact instant
+- [ ] T041 [US5] Update `src/ui/mothership/mothership.gd` (pure UI `Control` reflecting `GameSession.get_current_scale_level()` and `GameSession.get_active_scale_factors()` without transition animation) and `src/ui/incursion/incursion_zone_1.gd` so replayed Zone 1 starts directly in active 2.5D framing without transition animation, and `incursion_pause_changed` freezes/resumes transition, delta-driven hull flash, and dedicated evolution SFX (`stream_paused`) at the exact instant
 - [ ] T042 [US5] Verify US5 unit and integration GUT tests, `gdlint`, and `gdformat --check`, and commit atomically on `008-dynamic-camera-ufo-scaling`
 
 **Checkpoint**: All 5 User Stories (`US1`–`US5`) are complete, persisted atomically, and independently verified.

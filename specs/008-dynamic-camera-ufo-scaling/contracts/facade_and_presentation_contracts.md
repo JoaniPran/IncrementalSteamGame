@@ -60,9 +60,9 @@ func get_effective_suction_capacity_mult() -> float
 - **Entidades sobre el terreno**: conservan su tamaño intrínseco en coordenadas del mundo (no se multiplican por `framing_scale`).
 - **Proyección del puntero**: usa `CameraFramingPolicy.screen_to_world(...)` en cada cuadro para mantener sincronizado el cursor con el OVNI durante la expansión.
 - **Destello y SFX de evolución**:
-  - En `scale_evolution_started`: dispara destello breve en `_ufo_hull_sprite` y reproduce el SFX ascendente en el bus de SFX.
-  - En `scale_evolution_reanchored`: detiene/reinicia limpiamente el SFX ascendente (sin superponer voces) y reinicia el destello desde su pico inicial.
-  - En Pausa (`incursion_pause_changed(true)`): congela exactamente animación de destello y reproducción de SFX (`stream_paused = true`), reanudándolos desde el instante exacto al despausar.
+  - En `scale_evolution_started`: dispara destello breve por `modulate` en `_ufo_hull_sprite` (controlado por `delta` para congelarse en Pausa) y reproduce un sweep ascendente procedural (`AudioStreamWAV`) en un `AudioStreamPlayer` dedicado en `GameSession.BUS_SFX` (sin reutilizar `_tractor_beam_sfx`).
+  - En `scale_evolution_reanchored`: detiene/reinicia limpiamente el `AudioStreamPlayer` dedicado (sin superponer voces) y reinicia el destello por `modulate` desde su pico inicial.
+  - En Pausa (`incursion_pause_changed(true)`): congela exactamente el avance por `delta` del destello y la reproducción del `AudioStreamPlayer` dedicado (`stream_paused = true`), reanudándolos desde el instante exacto al despausar.
 
 ### Nave Nodriza (`mothership.gd`)
-- Consulta `GameSession.get_current_scale_level()` y `GameSession.get_active_scale_factors()` al entrar para mostrar el encuadre y proporciones de la escala activa sin reproducir animación de transición.
+- `Mothership.tscn` es una escena `Control` UI pura (sin `Camera2D` ni sprite del OVNI): al entrar, `mothership.gd` consulta `GameSession.get_current_scale_level()` y `GameSession.get_active_scale_factors()` para reflejar el estado activo en la UI sin reproducir animación de transición, mientras el encuadre 2.5D directo se aplica al desplegarse en `IncursionZone1`.

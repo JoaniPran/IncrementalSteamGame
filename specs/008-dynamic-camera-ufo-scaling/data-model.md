@@ -124,7 +124,7 @@ Límites de navegación del OVNI actualizados proporcionalmente con `framing_sca
 ## 6. `GameState` y `IncursionSession` (Persistencia y Ciclo)
 
 - **`GameState`** (`src/core/simulation/game_state.gd`):
-  - `scale_level: int` (`1..4`, monotónico dentro del ciclo activo).
+  - `MAX_SCALE_LEVEL = 4` (alineado con `ScaleProgressionConfig.MAX_SCALE`), `scale_level: int` (`1..4`, monotónico dentro del ciclo activo).
   - `irreversible_scrap_floor: BigNumber` (monotónico dentro del ciclo activo, nunca decrece por gasto en Nave Nodriza, daño ni aborto).
   - `upgrade_levels: Dictionary[StringName, int]` (intactos al escalar).
   - `schema_version` y `checksum_sha256` preservados en `SaveStore` (`user://saves/`), separados de `user://settings.cfg`.
