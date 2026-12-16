@@ -195,15 +195,21 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	var target_pos: Vector2 = Vector2(1300.0, 320.0)
 	session.step_frame(0.05, target_pos, Vector2.ZERO, false)
 	var moved_pos: Vector2 = raw_flight.get("position")
+	var active_vel: Vector2 = raw_flight.get("velocity")
 	assert_gt(moved_pos.x, start_pos.x, "UFO must move toward cursor during active incursion")
+	assert_gt(active_vel.length_squared(), 0.0, "UFO must carry velocity during active flight")
 
-	# Pause freezes position and zeroes velocity
+	# Pause freezes position, velocity and tilt exactly — WITHOUT zeroing velocity (G3)
 	session.set_paused(true)
 	var paused_pos: Vector2 = raw_flight.get("position")
-	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+	var paused_tilt: float = raw_flight.get("tilt_angle_rad")
+	assert_eq(raw_flight.get("velocity"), active_vel, "Pause must freeze velocity, not zero it (G3)")
 	session.step_frame(0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false)
 	assert_eq(raw_flight.get("position"), paused_pos, "Position must freeze while paused")
-	assert_eq(raw_flight.get("velocity"), Vector2.ZERO, "Velocity must stay zero while paused")
+	assert_eq(raw_flight.get("velocity"), active_vel, "Velocity must stay frozen while paused")
+	assert_almost_eq(
+		float(raw_flight.get("tilt_angle_rad")), paused_tilt, 1e-6, "Tilt must freeze while paused"
+	)
 
 	# Unpause and update tilt_angle_rad and framing_scale
 	session.set_paused(false)
@@ -591,6 +597,120 @@ func test_us2_duplicate_state_copies_finish_and_retreat_fields_independently() -
 	assert_true(
 		not is_equal_approx(copy.retreat_progress, session.retreat_progress),
 		"Duplicate retreat progress must be independent from the original"
+	)
+
+
+func test_us2_pause_freezes_beam_pendulum_without_reset() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var beam: TractorBeamState = session.beam_state
+	var pendulum: Variant = beam.get("pendulum")
+	assert_not_null(pendulum, "TractorBeamState must compose a BeamPendulumState (G3)")
+	if pendulum == null:
+		return
+
+	# Give the pendulum a known non-zero angle, then pause and step a frame.
+	pendulum.set("angle_rad", 0.1)
+	pendulum.set("angular_velocity_rad_per_s", -1.5)
+	session.set_paused(true)
+	session.step_frame(0.1, session.ufo_spawn_anchor, Vector2.ZERO, true)
+
+	assert_almost_eq(
+		float(pendulum.get("angle_rad")),
+		0.1,
+		1e-9,
+		"set_paused(true) must freeze the pendulum without resetting it (G3)"
+	)
+	assert_almost_eq(
+		float(pendulum.get("angular_velocity_rad_per_s")),
+		-1.5,
+		1e-9,
+		"set_paused(true) must freeze pendulum omega without resetting it (G3)"
+	)
+
+
+func test_us2_retreat_levels_hull_tilt_to_zero() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+
+	session.set_ufo_tilt_angle(0.3)
+	flight.velocity = Vector2(120.0, -40.0)
+	assert_almost_eq(flight.tilt_angle_rad, 0.3, 1e-6)
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	assert_eq(flight.velocity, Vector2.ZERO, "finish() must zero velocity (G4)")
+
+	for _i: int in range(6):
+		session.step_retreat(0.25)
+
+	assert_almost_eq(flight.tilt_angle_rad, 0.0, 1e-2, "retreat must level hull tilt toward 0 (G4)")
+
+
+func test_us2_retreat_levels_beam_pendulum_to_zero() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var beam: TractorBeamState = session.beam_state
+	var pendulum: Variant = beam.get("pendulum")
+	assert_not_null(pendulum, "TractorBeamState must compose a BeamPendulumState (G4)")
+	if pendulum == null:
+		return
+
+	pendulum.set("angle_rad", 0.12)
+	pendulum.set("angular_velocity_rad_per_s", -2.0)
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	for _i: int in range(6):
+		session.step_retreat(0.25)
+
+	assert_almost_eq(
+		float(pendulum.get("angle_rad")), 0.0, 1e-2, "retreat must level the beam pendulum toward 0 (G4)"
+	)
+
+
+func test_us2_new_incursion_resets_velocity_tilt_and_pendulum() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+	var beam: TractorBeamState = session.beam_state
+	var pendulum: Variant = beam.get("pendulum")
+	assert_not_null(pendulum, "TractorBeamState must compose a BeamPendulumState (G5)")
+	if pendulum == null:
+		return
+
+	assert_eq(flight.velocity, Vector2.ZERO, "new incursion must start with velocity 0 (G5)")
+	assert_almost_eq(flight.tilt_angle_rad, 0.0, 1e-6, "new incursion must start with tilt 0 (G5)")
+	assert_almost_eq(
+		float(pendulum.get("angle_rad")), 0.0, 1e-6, "new incursion must reset pendulum angle (G5)"
+	)
+	assert_almost_eq(
+		float(pendulum.get("angular_velocity_rad_per_s")),
+		0.0,
+		1e-6,
+		"new incursion must reset pendulum omega (G5)"
+	)
+
+
+func test_us2_pause_during_retreat_freezes_without_leveling_or_ascent() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+
+	session.set_ufo_tilt_angle(0.3)
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	assert_almost_eq(session.retreat_progress, 0.0, 1e-6)
+
+	session.set_paused(true)
+	var frozen_tilt: float = flight.tilt_angle_rad
+	var frozen_progress: float = session.retreat_progress
+	session.step_retreat(0.5)
+
+	assert_almost_eq(
+		session.retreat_progress,
+		frozen_progress,
+		1e-6,
+		"step_retreat must not advance ascent while paused (G3)"
+	)
+	assert_almost_eq(
+		flight.tilt_angle_rad,
+		frozen_tilt,
+		1e-6,
+		"step_retreat must not level hull tilt while paused (G3)"
 	)
 
 
