@@ -636,10 +636,13 @@ func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> vo
 	var moved_pos: Vector2 = raw_flight.get("position")
 	assert_gt(moved_pos.x, incursion.ufo_spawn_anchor.x)
 
+	var paused_vel: Vector2 = raw_flight.get("velocity")
 	session.call("set_incursion_paused", true)
 	session.call("step_incursion_controls", 0.05, Vector2(400.0, 200.0), Vector2(1.0, 0.0), false)
 	assert_eq(raw_flight.get("position"), moved_pos, "Flight must be blocked while paused")
-	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+	assert_eq(
+		raw_flight.get("velocity"), paused_vel, "Velocity must freeze (not zero) while paused (G3)"
+	)
 
 	# Completing incursion transitions to MOTHERSHIP and blocks flight controls
 	session.call("set_incursion_paused", false)
