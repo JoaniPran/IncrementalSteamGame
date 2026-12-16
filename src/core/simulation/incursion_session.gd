@@ -164,7 +164,7 @@ func set_paused(paused: bool) -> Array[StringName]:
 	antimatter.set_paused(paused)
 	var released: Array[StringName] = []
 	if is_paused:
-		flight_state.velocity = Vector2.ZERO
+		# G3: freeze flight exactly — do NOT zero velocity; beam off without resetting pendulum.
 		released = beam_state.force_off()
 		tractor_beam_active = false
 		last_abduction_events = abduction_controller.stop_all_vocals()
@@ -203,7 +203,15 @@ func step_frame(
 	var blocked: bool = (
 		is_finished or is_paused or antimatter.is_depleted() or ufo_integrity_percent <= 0.0
 	)
-	if blocked:
+	if is_paused:
+		# G3: freeze flight, velocity, and tilt exactly — do NOT zero velocity.
+		pass
+	elif is_finished:
+		# G4: retreat — zero velocity and level hull tilt toward 0 without moving position.
+		flight_state.velocity = Vector2.ZERO
+		flight_state.step_tilt_leveling(safe_dt)
+	elif blocked:
+		# Depleted antimatter or zero integrity: block flight (velocity 0, no physics).
 		flight_state.velocity = Vector2.ZERO
 	else:
 		var is_abducting: bool = abduction_controller.has_active_abduction()
@@ -442,7 +450,12 @@ func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void
 func step_retreat(delta: float) -> void:
 	if not is_retreating or delta <= 0.0 or is_nan(delta) or is_inf(delta):
 		return
+	if is_paused:
+		# G3: pause during retreat freezes — no leveling and no ascent.
+		return
 	retreat_progress = clampf(retreat_progress + (delta / RETREAT_DURATION_SECONDS), 0.0, 1.0)
+	flight_state.step_tilt_leveling(delta)
+	beam_state.pendulum.level_to_zero(delta)
 
 
 func duplicate_state() -> IncursionSession:

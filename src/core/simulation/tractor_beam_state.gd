@@ -12,7 +12,6 @@ const DEFAULT_EFFECTIVE_VERTICAL_REACH: float = 720.0
 
 const BEAM_TILT_COUPLING: float = 0.5
 const MAX_BEAM_TILT_RAD: float = 0.18
-const BEAM_TILT_SMOOTHNESS: float = 10.0
 const RADIAL_EDGE_FLOOR: float = 0.25
 const RADIAL_FALLOFF_EXPONENT: float = 2.0
 const SUCTION_COLOR_ORANGE: Color = Color(1.0, 0.45, 0.10)
@@ -29,6 +28,7 @@ var effective_width: float = DEFAULT_EFFECTIVE_WIDTH
 var top_width: float = DEFAULT_TOP_WIDTH
 var effective_vertical_reach: float = DEFAULT_EFFECTIVE_VERTICAL_REACH
 var beam_tilt_angle_rad: float = 0.0
+var pendulum: BeamPendulumState = null
 var hatch_world_origin: Vector2 = Vector2(960.0, 164.0)
 var beam_direction: Vector2 = Vector2.DOWN
 var ground_contact_point: Vector2 = Vector2(960.0, 820.0)
@@ -39,6 +39,14 @@ var is_overloaded: bool = false
 var has_overloaded_inorganic: bool = false
 var has_active_prey: bool = false
 var active_radial_efficiency: float = 1.0
+
+
+func _init() -> void:
+	pendulum = BeamPendulumState.new()
+
+
+func reset_pendulum() -> void:
+	pendulum.reset()
 
 
 static func coupled_beam_angle(tilt: float) -> float:
@@ -90,17 +98,22 @@ func step(
 	tilt_angle_rad: float,
 	ground_y: float
 ) -> Array[StringName]:
-	var safe_dt: float = 0.0 if (is_nan(dt) or is_inf(dt) or dt < 0.0) else dt
-
-	# Smoothly track the coupled hull tilt (bounded, frame-rate independent).
-	var coupled_target: float = coupled_beam_angle(tilt_angle_rad)
-	var tilt_k: float = 1.0 - exp(-BEAM_TILT_SMOOTHNESS * safe_dt)
-	beam_tilt_angle_rad = lerpf(beam_tilt_angle_rad, coupled_target, tilt_k)
-
-	_update_geometry(ufo_pos, ground_y)
+	var safe_dt: float = (
+		0.0
+		if (is_nan(dt) or is_inf(dt) or dt < 0.0)
+		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
+	)
 
 	if blocked:
+		# Freeze path (pause): keep the pendulum and geometry frozen, and force
+		# the beam off without resetting the pendulum.
 		return force_off()
+
+	# Normal path: drive the pendulum toward the coupled hull tilt, then mirror
+	# its angle as the source of truth for the beam geometry.
+	pendulum.step(coupled_beam_angle(tilt_angle_rad), safe_dt)
+	beam_tilt_angle_rad = pendulum.angle_rad
+	_update_geometry(ufo_pos, ground_y)
 
 	if not input_held:
 		require_fresh_press = false

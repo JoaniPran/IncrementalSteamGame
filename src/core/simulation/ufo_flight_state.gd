@@ -12,9 +12,8 @@ const MOUSE_RETAKE_THRESHOLD_PX: float = 4.5
 const BASE_KEYBOARD_MAX_SPEED: float = 760.0
 const BASE_KEYBOARD_ACCEL: float = 3800.0
 const BASE_KEYBOARD_DECEL: float = 4200.0
-const MAX_TILT_ANGLE_RAD: float = 0.6
+const MAX_TILT_ANGLE_RAD: float = 0.35
 const TILT_PER_SPEED: float = 0.00045
-const MAX_DERIVED_TILT_RAD: float = 0.35
 const TILT_SMOOTHNESS: float = 8.0
 
 var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
@@ -36,13 +35,20 @@ func _init(initial_position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR)
 static func derive_tilt_target(velocity_x: float) -> float:
 	if is_nan(velocity_x) or is_inf(velocity_x):
 		return 0.0
-	return clampf(velocity_x * TILT_PER_SPEED, -MAX_DERIVED_TILT_RAD, MAX_DERIVED_TILT_RAD)
+	return clampf(velocity_x * TILT_PER_SPEED, -MAX_TILT_ANGLE_RAD, MAX_TILT_ANGLE_RAD)
 
 
 func set_tilt_angle(angle_rad: float) -> void:
 	if is_nan(angle_rad) or is_inf(angle_rad):
 		return
 	tilt_angle_rad = clampf(angle_rad, -MAX_TILT_ANGLE_RAD, MAX_TILT_ANGLE_RAD)
+
+
+func step_tilt_leveling(dt: float) -> void:
+	if is_nan(dt) or is_inf(dt) or dt <= 0.0:
+		return
+	var safe_dt: float = clampf(dt, 0.0, SimulationEngine.MAX_FRAME_DELTA)
+	_update_tilt_to_target(safe_dt, 0.0)
 
 
 func set_framing_scale(scale: float) -> void:
@@ -135,6 +141,9 @@ func _apply_movement_physics(
 
 
 func _update_tilt(dt: float) -> void:
-	var target: float = derive_tilt_target(velocity.x)
+	_update_tilt_to_target(dt, derive_tilt_target(velocity.x))
+
+
+func _update_tilt_to_target(dt: float, target: float) -> void:
 	var k: float = 1.0 - exp(-TILT_SMOOTHNESS * dt)
 	tilt_angle_rad = lerpf(tilt_angle_rad, target, k)
