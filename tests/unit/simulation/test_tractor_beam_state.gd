@@ -422,3 +422,93 @@ func test_trapezoid_vertices_empty_when_width_invalid() -> void:
 	beam.top_width = 44.0
 	beam.effective_width = 0.0
 	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)
+
+
+func test_pendulum_is_composed_and_beam_tilt_mirrors_it() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_not_null(beam.pendulum, "TractorBeamState must compose a BeamPendulumState")
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	assert_almost_eq(
+		beam.beam_tilt_angle_rad,
+		beam.pendulum.angle_rad,
+		1e-9,
+		"beam_tilt_angle_rad must mirror pendulum.angle_rad"
+	)
+
+
+func test_normal_step_drives_pendulum_toward_coupled_target() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	var tilt: float = 0.35
+	for _i: int in range(60):
+		beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+	var target: float = TractorBeamState.coupled_beam_angle(tilt)
+	assert_almost_eq(
+		beam.beam_tilt_angle_rad, target, 1e-3, "beam angle must converge to the coupled target"
+	)
+
+
+func test_pendulum_overshoot_bounded_by_fraction() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	var tilt: float = 0.35
+	var target: float = TractorBeamState.coupled_beam_angle(tilt)
+	var peak: float = 0.0
+	for _i: int in range(40):
+		beam.step(0.008, false, false, ufo_pos, tilt, ground_y)
+		peak = maxf(peak, beam.beam_tilt_angle_rad)
+	assert_gt(peak, target, "2nd-order pendulum must overshoot the coupled target")
+	assert_lte(
+		peak,
+		target * (1.0 + BeamPendulumState.OVERSHOOT_FRACTION),
+		"beam overshoot must stay within OVERSHOOT_FRACTION"
+	)
+
+
+func test_freeze_path_freezes_pendulum_and_force_off_without_reset() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	for _i: int in range(60):
+		beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	var frozen_angle: float = beam.pendulum.angle_rad
+	var frozen_vel: float = beam.pendulum.angular_velocity_rad_per_s
+	assert_gt(absf(frozen_angle), 0.0, "setup must drive the pendulum to a non-zero angle")
+	beam.step(0.016, true, true, ufo_pos, 0.35, ground_y)
+	assert_almost_eq(
+		beam.pendulum.angle_rad, frozen_angle, 1e-9, "freeze path must not advance the pendulum"
+	)
+	assert_almost_eq(
+		beam.pendulum.angular_velocity_rad_per_s, frozen_vel, 1e-9, "freeze path must freeze omega"
+	)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_true(beam.require_fresh_press)
+
+
+func test_reset_pendulum_zeroes_angle_and_velocity() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	for _i: int in range(60):
+		beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	beam.reset_pendulum()
+	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-6)
+	assert_almost_eq(beam.pendulum.angular_velocity_rad_per_s, 0.0, 1e-6)
+
+
+func test_pendulum_level_to_zero_levels_beam_angle() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	for _i: int in range(60):
+		beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	assert_gt(absf(beam.pendulum.angle_rad), 0.0, "setup must drive the pendulum away from zero")
+	for _i: int in range(100):
+		beam.pendulum.level_to_zero(0.016)
+		beam.beam_tilt_angle_rad = beam.pendulum.angle_rad
+	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-3)
+	assert_almost_eq(beam.beam_tilt_angle_rad, 0.0, 1e-3)
