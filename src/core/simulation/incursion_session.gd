@@ -426,7 +426,8 @@ func _evaluate_scale_progression() -> int:
 		var prev: int = current_scale_level
 		current_scale_level = target
 		if scale_transition != null:
-			scale_transition.start(prev, target)
+			@warning_ignore("return_value_discarded")
+			scale_transition.start(prev, target, scale_progression_config)
 		@warning_ignore("return_value_discarded")
 		on_scale_level_changed(target)
 	return current_scale_level

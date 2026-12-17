@@ -987,7 +987,10 @@ func _step_scale_progression(delta: float) -> void:
 		)
 		if target_scale > prev_scale:
 			_active_incursion.current_scale_level = target_scale
-			_active_incursion.scale_transition.start(prev_scale, target_scale)
+			@warning_ignore("return_value_discarded")
+			_active_incursion.scale_transition.start(
+				prev_scale, target_scale, _active_incursion.scale_progression_config
+			)
 			if _game_state != null:
 				_game_state.scale_level = maxi(_game_state.scale_level, target_scale)
 				_game_state.irreversible_scrap_floor = BigNumber.max_val(

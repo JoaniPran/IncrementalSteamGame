@@ -182,9 +182,5 @@ func test_snap_to_scale_sets_factors_immediately_without_animation() -> void:
 	assert_almost_eq(
 		transition.get_current_factors().framing_scale, config.get_framing_scale(3), 1e-6
 	)
-	assert_almost_eq(
-		transition.start_factors.framing_scale, config.get_framing_scale(3), 1e-6
-	)
-	assert_almost_eq(
-		transition.target_factors.framing_scale, config.get_framing_scale(3), 1e-6
-	)
+	assert_almost_eq(transition.start_factors.framing_scale, config.get_framing_scale(3), 1e-6)
+	assert_almost_eq(transition.target_factors.framing_scale, config.get_framing_scale(3), 1e-6)

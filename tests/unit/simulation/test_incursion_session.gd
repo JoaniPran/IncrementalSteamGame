@@ -902,9 +902,9 @@ func test_us4_effective_scrap_and_scale_transition_contract() -> void:
 	)
 
 	var completed: bool = false
-	for _i: int in range(40):
+	for _i: int in range(70):
 		completed = session.step_scale_transition(0.016)
 		if completed:
 			break
-	assert_true(completed, "step_scale_transition must complete the 0.6s transition")
+	assert_true(completed, "step_scale_transition must complete the 1.0s transition")
 	assert_false(session.scale_transition.is_active, "Transition must deactivate after completion")
