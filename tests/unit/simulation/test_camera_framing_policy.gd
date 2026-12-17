@@ -131,3 +131,68 @@ func test_sanitizes_nan_inf_and_non_positive_inputs() -> void:
 	assert_not_null(res_neg)
 	var zoom_neg: Vector2 = res_neg.get("zoom")
 	assert_almost_eq(zoom_neg.x, 1.0, 1e-5, "non-positive framing_scale must fallback to 1.0")
+
+
+func test_screen_to_world_projects_pointer_accurately_during_mid_transition_expansion() -> void:
+	var policy: RefCounted = _make_policy()
+	assert_not_null(policy, "CameraFramingPolicy script must exist at %s" % POLICY_PATH)
+	if policy == null:
+		return
+
+	assert_true(
+		policy.has_method("screen_to_world"),
+		"CameraFramingPolicy must implement screen_to_world(screen_pos, camera_position, framing_scale)"
+	)
+	if not policy.has_method("screen_to_world"):
+		return
+
+	var viewport_half: Vector2 = Vector2(960.0, 540.0)
+	var mid_transition_scales: Array[float] = [1.0, 1.125, 1.425, 1.85, 2.1]
+	for framing_scale: float in mid_transition_scales:
+		var framing: Variant = policy.call("compute_framing", 1920.0, 1920.0, framing_scale, 0.016)
+		var cam_pos: Vector2 = framing.get("camera_position")
+
+		# Screen center must always project to camera_position
+		var center_world: Vector2 = policy.call(
+			"screen_to_world", viewport_half, cam_pos, framing_scale
+		)
+		assert_almost_eq(center_world.x, cam_pos.x, 1e-3)
+		assert_almost_eq(center_world.y, cam_pos.y, 1e-3)
+
+		# Screen point on ground horizon (y = 820) must project back to world ground_y = 820
+		var ground_world: Vector2 = policy.call(
+			"screen_to_world", Vector2(960.0, 820.0), cam_pos, framing_scale
+		)
+		assert_almost_eq(
+			ground_world.y,
+			820.0,
+			1e-3,
+			"Ground horizon pointer must remain synced to world ground_y during expansion"
+		)
+
+		# Arbitrary off-center screen pointer must project linearly with framing_scale
+		var screen_ptr: Vector2 = Vector2(1440.0, 270.0)
+		var expected_world: Vector2 = cam_pos + (screen_ptr - viewport_half) * framing_scale
+		var projected: Vector2 = policy.call("screen_to_world", screen_ptr, cam_pos, framing_scale)
+		assert_almost_eq(projected.x, expected_world.x, 1e-3)
+		assert_almost_eq(projected.y, expected_world.y, 1e-3)
+
+
+func test_screen_to_world_sanitizes_nan_inf_and_non_positive_framing_scale() -> void:
+	var policy: RefCounted = _make_policy()
+	assert_not_null(policy, "CameraFramingPolicy script must exist at %s" % POLICY_PATH)
+	if policy == null:
+		return
+
+	assert_true(
+		policy.has_method("screen_to_world"),
+		"CameraFramingPolicy must implement screen_to_world(screen_pos, camera_position, framing_scale)"
+	)
+	if not policy.has_method("screen_to_world"):
+		return
+
+	var res_nan: Vector2 = policy.call(
+		"screen_to_world", Vector2(NAN, INF), Vector2(960.0, 540.0), -1.0
+	)
+	assert_false(is_nan(res_nan.x) or is_inf(res_nan.x), "projected x must be finite")
+	assert_false(is_nan(res_nan.y) or is_inf(res_nan.y), "projected y must be finite")
