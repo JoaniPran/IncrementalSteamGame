@@ -945,6 +945,38 @@ func get_current_scale_level() -> int:
 	return GameState.MIN_SCALE_LEVEL
 
 
+func get_active_scale_factors() -> ScaleEvolutionTransition.ScaleFactors:
+	if _active_incursion != null:
+		var st: ScaleEvolutionTransition = _active_incursion.scale_transition
+		if st != null and st.is_active and st.current_factors != null:
+			return st.current_factors.duplicate_factors()
+		var cfg: ScaleProgressionConfig = (
+			_active_incursion.scale_progression_config
+			if _active_incursion.scale_progression_config != null
+			else ScaleProgressionConfig.new()
+		)
+		return ScaleEvolutionTransition.ScaleFactors.from_config(
+			cfg, _active_incursion.current_scale_level
+		)
+	var default_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	return ScaleEvolutionTransition.ScaleFactors.from_config(default_cfg, get_current_scale_level())
+
+
+func get_active_drone_scale_mult() -> float:
+	return get_active_scale_factors().drone_scale_mult
+
+
+func get_effective_beam_width() -> float:
+	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
+	return TractorBeamState.compute_effective_width(
+		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, factors.beam_width_mult, 1.0
+	)
+
+
+func get_effective_suction_capacity_mult() -> float:
+	return get_active_scale_factors().suction_capacity_mult
+
+
 func get_irreversible_scrap_floor() -> BigNumber:
 	if _game_state != null and _game_state.irreversible_scrap_floor != null:
 		return _game_state.irreversible_scrap_floor

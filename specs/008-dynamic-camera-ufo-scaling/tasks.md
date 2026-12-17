@@ -130,7 +130,7 @@
 
 - [x] T030 [US4] Implement multiplicative `effective_width` calculation in `src/core/simulation/tractor_beam_state.gd` citing `data-model.md` (`TractorBeamState.effective_width`, `GameState.upgrade_levels`)
 - [x] T031 [US4] Update `src/core/simulation/incursion_session.gd` to enforce mid-round Zone 1/Zone 2 catalog isolation, immediate threat-to-prey reclassification, and next-zone unlock in `GameState` without mutating `upgrade_levels`
-- [ ] T032 [US4] Expose read-only multiplicative contract getters in `src/services/game_session.gd` and ensure `src/ui/incursion/incursion_zone_1.gd` updates reclassified entities cleanly without spawning Zone 2 entities mid-round
+- [x] T032 [US4] Expose read-only multiplicative contract getters in `src/services/game_session.gd` and ensure `src/ui/incursion/incursion_zone_1.gd` updates reclassified entities cleanly without spawning Zone 2 entities mid-round
 - [ ] T033 [US4] Verify US4 GUT tests, `gdlint`, and `gdformat --check`, and commit atomically on `008-dynamic-camera-ufo-scaling`
 
 **Checkpoint**: User Story 4 multiplicative contracts and Zone 1/Zone 2 catalog isolation are verified independently.
