@@ -347,7 +347,6 @@ func test_us5_new_game_and_prestige_reset_from_escala_4_restore_scale_1_and_zero
 	var prestiged: GameState = state.apply_prestige_reset(BigNumber.try_parse(1.0, 1), {}, 3000)
 	assert_eq(prestiged.scale_level, 1, "Prestige reset must restore Escala 1")
 	assert_true(
-		prestiged.irreversible_scrap_floor.is_zero(),
-		"Prestige reset must restore scrap floor to 0"
+		prestiged.irreversible_scrap_floor.is_zero(), "Prestige reset must restore scrap floor to 0"
 	)
 	assert_eq(prestiged.active_zone, GameState.ZONE_1_MICRO_GARDEN)

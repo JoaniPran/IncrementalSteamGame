@@ -640,9 +640,7 @@ func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> vo
 	session.call("set_incursion_paused", true)
 	session.call("step_incursion_controls", 0.05, Vector2(400.0, 200.0), Vector2(1.0, 0.0), false)
 	assert_eq(flight.position, moved_pos, "Flight must be blocked while paused")
-	assert_eq(
-		flight.velocity, paused_vel, "Velocity must freeze (not zero) while paused (G3)"
-	)
+	assert_eq(flight.velocity, paused_vel, "Velocity must freeze (not zero) while paused (G3)")
 
 	# Completing incursion transitions to MOTHERSHIP and blocks flight controls
 	session.call("set_incursion_paused", false)
@@ -1044,9 +1042,7 @@ func test_us4_read_only_scale_and_multiplicative_contract_getters() -> void:
 
 		assert_eq(int(session.call("get_current_scale_level")), 2)
 		assert_almost_eq(
-			float(session.call("get_active_drone_scale_mult")),
-			config.get_drone_scale_mult(2),
-			1e-4
+			float(session.call("get_active_drone_scale_mult")), config.get_drone_scale_mult(2), 1e-4
 		)
 		assert_almost_eq(
 			float(session.call("get_effective_suction_capacity_mult")),

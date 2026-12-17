@@ -622,8 +622,10 @@ func test_us4_multiplicative_effective_width_combines_base_scale_and_upgrade() -
 			beam.effective_width,
 			expected_width,
 			1e-4,
-			"Scale %d effective_width must equal base * beam_width_mult * upgrade_width_mult"
-			% scale_level
+			(
+				"Scale %d effective_width must equal base * beam_width_mult * upgrade_width_mult"
+				% scale_level
+			)
 		)
 
 
