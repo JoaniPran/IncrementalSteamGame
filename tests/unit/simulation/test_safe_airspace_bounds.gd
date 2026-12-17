@@ -54,7 +54,7 @@ func test_from_viewport_recalculates_bounds_for_framing_scale() -> void:
 		Vector2(1920.0, 1080.0), 1.0, 820.0
 	)
 	var zoomed_out: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
-		Vector2(1920.0, 1080.0), 0.5, 820.0
+		Vector2(1920.0, 1080.0), 2.0, 820.0
 	)
 
 	assert_lt(zoomed_out.min_x, base.min_x)
