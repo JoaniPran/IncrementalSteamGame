@@ -990,3 +990,55 @@ func test_us4_mid_round_evolution_preserves_game_state_upgrade_levels() -> void:
 	assert_eq(int(state.upgrade_levels.get(&"beam_width", -1)), 2)
 	assert_eq(int(state.upgrade_levels.get(&"suction_force", -1)), 3)
 	assert_eq(state.upgrade_levels.size(), 2)
+
+
+func test_us5_direct_start_in_escala_2_plus_snaps_framing_without_active_transition() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_scale_progression(3, BigNumber.try_parse(4.0, 3))
+
+	assert_eq(session.current_scale_level, 3, "Session must start directly at Escala 3")
+	assert_false(
+		session.scale_transition.is_active,
+		"Direct start at Escala 2+ must not trigger an active transition"
+	)
+	assert_almost_eq(
+		session.scale_transition.current_factors.framing_scale,
+		1.6,
+		1e-4,
+		"scale_transition.current_factors.framing_scale must snap to Escala 3 (1.6)"
+	)
+	assert_almost_eq(
+		session.framing_scale,
+		1.6,
+		1e-4,
+		"Session framing_scale must snap to Escala 3 (1.6) on direct start"
+	)
+
+
+func test_us5_escala_4_cap_prevents_duplicate_or_excess_transitions() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_scale_progression(4, BigNumber.try_parse(4.0, 4))
+
+	assert_eq(session.current_scale_level, 4)
+	assert_false(session.scale_transition.is_active)
+	assert_almost_eq(session.framing_scale, 2.1, 1e-4)
+
+	session.add_pending_loot(BigNumber.try_parse(5.0, 3), BigNumber.try_parse(1.0, 9))
+	assert_eq(
+		session.current_scale_level,
+		4,
+		"Collecting massive scrap at Escala 4 must stay capped at Escala 4"
+	)
+	assert_false(
+		session.scale_transition.is_active,
+		"Escala 4 cap must never trigger duplicate or out-of-bounds transitions"
+	)
+
+	var clamped_session: IncursionSession = IncursionSession.create_zone_1()
+	clamped_session.configure_scale_progression(6, BigNumber.try_parse(1.0, 6))
+	assert_eq(
+		clamped_session.current_scale_level,
+		4,
+		"configure_scale_progression above Escala 4 must clamp to 4"
+	)
+	assert_almost_eq(clamped_session.framing_scale, 2.1, 1e-4)
