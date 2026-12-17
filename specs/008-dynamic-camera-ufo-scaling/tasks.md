@@ -145,7 +145,7 @@
 
 ### Tests for User Story 5 (Red) ⚠️
 
-- [ ] T034 [P] [US5] Expand failing GUT unit tests in `tests/unit/simulation/test_game_state.gd` covering `scale_level` bounds `1..4`, `BigNumber` monotonicity of `irreversible_scrap_floor` after damage/spending/abort, `Escala 4` cap, and `create_new_game()` / `apply_prestige_reset()` restoration to `Escala 1` / `0`
+- [x] T034 [P] [US5] Expand failing GUT unit tests in `tests/unit/simulation/test_game_state.gd` covering `scale_level` bounds `1..4`, `BigNumber` monotonicity of `irreversible_scrap_floor` after damage/spending/abort, `Escala 4` cap, and `create_new_game()` / `apply_prestige_reset()` restoration to `Escala 1` / `0`
 - [ ] T035 [P] [US5] Expand failing GUT unit tests in `tests/unit/simulation/test_incursion_session.gd` covering direct start in `Escala 2+` (`is_active == false`, `framing_scale` snapped) and `Escala 4` cap without duplicate transitions
 - [ ] T036 [P] [US5] Expand failing integration tests in `tests/integration/test_scrap_scale_progression_cycle.gd` covering full `1 → 4` progression, Zone 1 replay at `Escala 2+`, mid-transition Pause freeze/resume, atomic `SaveStore` round-trip (`user://saves/`) without modifying `SettingsStore` (`user://settings.cfg`), and `MockPlatformBackend` execution
 - [ ] T037 [P] [US5] Expand failing integration tests in `tests/integration/test_prestige_reset_cycle.gd` covering instant restoration to `Escala 1`, `irreversible_scrap_floor = 0`, and `framing_scale = 1.0` on New Game and Total Harvest (Prestige)
