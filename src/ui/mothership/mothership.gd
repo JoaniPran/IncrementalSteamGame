@@ -207,8 +207,12 @@ func _refresh_state(state: GameState) -> void:
 		var active_factors: ScaleEvolutionTransition.ScaleFactors = (
 			GameSession.get_active_scale_factors()
 		)
+		var summary_fmt: String = (
+			"LIQUIDACIÓN DE RONDA // Escala %d (%.2fx) | Reservas activas: "
+			+ "%s Biomasa · %s Chatarra · %s Cromosomas"
+		)
 		_round_summary_label.text = (
-			"LIQUIDACIÓN DE RONDA // Escala %d (%.2fx) | Reservas activas: %s Biomasa · %s Chatarra · %s Cromosomas"
+			summary_fmt
 			% [active_scale, active_factors.framing_scale, bio_str, scrap_str, chromo_str]
 		)
 	_biomass_value_label.text = bio_str
