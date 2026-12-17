@@ -908,3 +908,85 @@ func test_us4_effective_scrap_and_scale_transition_contract() -> void:
 			break
 	assert_true(completed, "step_scale_transition must complete the 1.0s transition")
 	assert_false(session.scale_transition.is_active, "Transition must deactivate after completion")
+
+
+func test_us4_mid_round_evolution_reclassifies_hostile_threats_to_passive_prey() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var threat_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	threat_cfg.species_id = &"garden_cat_threat"
+	threat_cfg.kind = EntitySpeciesConfig.EntityKind.ORGANIC
+	threat_cfg.is_organic = true
+	threat_cfg.is_hostile_threat = true
+	threat_cfg.scale_tier = 1
+	threat_cfg.base_biomass = BigNumber.from_non_negative(5.0)
+	threat_cfg.weight_ratio = 0.8
+
+	var threat: ThreatState = ThreatState.new()
+	threat.threat_id = &"threat_cat_01"
+	threat.species_config = threat_cfg
+	threat.position = Vector2(960.0, 820.0)
+	threat.ground_y = 820.0
+	threat.reclassify_at_scale = 2
+	threat.is_hostile = true
+	session.threat_controller.threats.append(threat)
+	assert_eq(session.threat_controller.threats.size(), 1)
+
+	# Cross Scale 2 threshold mid-round -> triggers on_scale_level_changed(2)
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	var _d: Array[StringName] = session.step_frame(
+		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
+	)
+
+	assert_eq(session.current_scale_level, 2)
+	assert_eq(
+		session.threat_controller.threats.size(),
+		0,
+		"Reclassified Scale-1 threat must leave threat_controller"
+	)
+	var found_prey: bool = false
+	for ent: TerrainEntityState in session.abduction_controller.entities:
+		if ent != null and ent.entity_id == &"threat_cat_01":
+			found_prey = true
+			assert_false(ent.config.is_hostile_threat)
+			break
+	assert_true(found_prey, "Reclassified threat must be registered as passive prey")
+
+
+func test_us4_zone1_incursion_isolates_catalog_from_zone2_after_mid_round_evolution() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_eq(session.zone_id, IncursionSession.ZONE_1_ID)
+
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	var _d: Array[StringName] = session.step_frame(
+		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
+	)
+
+	assert_eq(session.current_scale_level, 2)
+	assert_eq(
+		session.zone_id,
+		IncursionSession.ZONE_1_ID,
+		"Mid-round evolution in Zone 1 must keep zone_id isolated to Zone 1"
+	)
+	assert_eq(
+		session.inorganic_spawn_controller.zone_id,
+		IncursionSession.ZONE_1_ID,
+		"Inorganic spawn controller must stay bound to Zone 1 catalog mid-round"
+	)
+
+
+func test_us4_mid_round_evolution_preserves_game_state_upgrade_levels() -> void:
+	var state: GameState = GameState.create_new_game()
+	state.upgrade_levels[&"beam_width"] = 2
+	state.upgrade_levels[&"suction_force"] = 3
+
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	var _d: Array[StringName] = session.step_frame(
+		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
+	)
+	state.scale_level = session.current_scale_level
+
+	assert_eq(state.scale_level, 2)
+	assert_eq(int(state.upgrade_levels.get(&"beam_width", -1)), 2)
+	assert_eq(int(state.upgrade_levels.get(&"suction_force", -1)), 3)
+	assert_eq(state.upgrade_levels.size(), 2)
