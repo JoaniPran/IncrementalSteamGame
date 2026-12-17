@@ -45,6 +45,19 @@ func tile_positions(
 	return positions
 
 
+func tile_positions_for_framing(
+	factor: float,
+	camera_x: float,
+	base_x: float,
+	viewport_width: float,
+	framing_scale: float,
+) -> Array[float]:
+	var safe_viewport_width: float = _sanitize_positive(viewport_width, DEFAULT_HALF_VIEW * 2.0)
+	var safe_scale: float = _sanitize_positive(framing_scale, 1.0)
+	var half_view: float = (safe_viewport_width * 0.5) * safe_scale
+	return tile_positions(factor, camera_x, base_x, half_view)
+
+
 static func _is_finite(value: float) -> bool:
 	return not is_nan(value) and not is_inf(value)
 
