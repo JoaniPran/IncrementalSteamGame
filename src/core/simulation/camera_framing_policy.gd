@@ -86,12 +86,15 @@ func compute_framing(
 	var visible_size: Vector2 = safe_viewport * safe_scale
 	var visible_half: Vector2 = visible_size * 0.5
 
-	var follow: CameraHorizontalFollow = CameraHorizontalFollow.new(
-		visible_half.x,
-		safe_smoothness,
-		safe_min_x,
-		safe_max_x,
-		world_bounded,
+	var follow: CameraHorizontalFollow = (
+		CameraHorizontalFollow
+		. new(
+			visible_half.x,
+			safe_smoothness,
+			safe_min_x,
+			safe_max_x,
+			world_bounded,
+		)
 	)
 	var step_res: CameraHorizontalFollow.StepResult = follow.step(target_x, current_camera_x, delta)
 	var cam_x: float = (

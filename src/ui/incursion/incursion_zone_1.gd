@@ -390,19 +390,22 @@ func _update_camera_follow(delta: float) -> void:
 			if incursion.scale_transition != null
 			else 1.0
 		)
-		incursion.airspace_bounds = SafeAirspaceBounds.from_viewport(
-			_camera_framing_policy.viewport_size,
-			_active_framing_scale,
-			GROUND_Z_MAX,
-			SafeAirspaceBounds.DEFAULT_HORIZONTAL_MARGIN,
-			SafeAirspaceBounds.DEFAULT_TOP_MARGIN,
-			maxf(
-				incursion.belt_scroller_hover_altitude,
-				SafeAirspaceBounds.DEFAULT_MIN_ALTITUDE_ABOVE_GROUND
-			),
-			false,
-			ufo_scale,
-			_zone_camera.position.x,
+		incursion.airspace_bounds = (
+			SafeAirspaceBounds
+			. from_viewport(
+				_camera_framing_policy.viewport_size,
+				_active_framing_scale,
+				GROUND_Z_MAX,
+				SafeAirspaceBounds.DEFAULT_HORIZONTAL_MARGIN,
+				SafeAirspaceBounds.DEFAULT_TOP_MARGIN,
+				maxf(
+					incursion.belt_scroller_hover_altitude,
+					SafeAirspaceBounds.DEFAULT_MIN_ALTITUDE_ABOVE_GROUND
+				),
+				false,
+				ufo_scale,
+				_zone_camera.position.x,
+			)
 		)
 		return
 	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)

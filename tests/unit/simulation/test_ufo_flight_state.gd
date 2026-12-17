@@ -210,12 +210,14 @@ func test_mouse_smooth_deadzone_scales_direction_and_beam_activation_never_recen
 	session.flight_state.keyboard_entry_mouse_pos = Vector2(2100.0, 520.0)
 	session.flight_state.control_mode = UfoFlightState.ControlMode.KEYBOARD
 
-	var _discarded_213: Array[StringName] = session.step_frame(
+	var first_events: Array[StringName] = session.step_frame(
 		0.016, Vector2(2100.0, 520.0), Vector2.ZERO, false
 	)
-	var _discarded_214: Array[StringName] = session.step_frame(
+	var second_events: Array[StringName] = session.step_frame(
 		0.1, Vector2(2100.0, 520.0), Vector2.ZERO, true
 	)
+	assert_not_null(first_events)
+	assert_not_null(second_events)
 
 	assert_true(session.tractor_beam_active, "Beam must activate on fresh press")
 	assert_almost_eq(
