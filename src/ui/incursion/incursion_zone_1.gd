@@ -226,14 +226,17 @@ func _ready() -> void:
 	_camera_follow = CameraHorizontalFollow.new(
 		CAMERA_VIEWPORT_HALF_WIDTH, CAMERA_FOLLOW_SMOOTHNESS, WORLD_MIN_X, WORLD_MAX_X, false
 	)
-	_camera_framing_policy = CameraFramingPolicy.new(
-		Vector2(CAMERA_VIEWPORT_HALF_WIDTH * 2.0, 1080.0),
-		GROUND_Y,
-		WORLD_MIN_X,
-		WORLD_MAX_X,
-		-1600.0,
-		1400.0,
-		false,
+	_camera_framing_policy = (
+		CameraFramingPolicy
+		. new(
+			Vector2(CAMERA_VIEWPORT_HALF_WIDTH * 2.0, 1080.0),
+			GROUND_Y,
+			WORLD_MIN_X,
+			WORLD_MAX_X,
+			-1600.0,
+			1400.0,
+			false,
+		)
 	)
 	_camera_framing_policy.smoothness = CAMERA_FOLLOW_SMOOTHNESS
 	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)

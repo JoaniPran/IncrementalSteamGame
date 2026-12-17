@@ -75,7 +75,9 @@ func test_geometry_follows_tilt_with_vertical_shadow_anchor_and_clips_at_ground(
 	var _discarded_75: Array[StringName] = beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
 	var _discarded_76: Array[StringName] = beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 	for _i: int in range(30):
-		var _discarded_78: Array[StringName] = beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		var _discarded_78: Array[StringName] = beam.step(
+			0.016, true, false, ufo_pos, tilt, ground_y
+		)
 
 	# Beam axis converges to coupled_beam_angle(tilt) = clamp(0.25 * 0.5, ±0.18) = 0.125
 	var expected_angle: float = TractorBeamState.coupled_beam_angle(tilt)
@@ -356,7 +358,9 @@ func test_trapezoid_vertices_follow_tilted_axis_with_horizontal_bottom() -> void
 	var _discarded_356: Array[StringName] = beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
 	var _discarded_357: Array[StringName] = beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 	for _i: int in range(30):
-		var _discarded_359: Array[StringName] = beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		var _discarded_359: Array[StringName] = beam.step(
+			0.016, true, false, ufo_pos, tilt, ground_y
+		)
 
 	var verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
 	assert_eq(verts.size(), 4)
@@ -444,7 +448,9 @@ func test_normal_step_drives_pendulum_toward_coupled_target() -> void:
 	var ground_y: float = 820.0
 	var tilt: float = 0.35
 	for _i: int in range(60):
-		var _discarded_447: Array[StringName] = beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+		var _discarded_447: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, tilt, ground_y
+		)
 	var target: float = TractorBeamState.coupled_beam_angle(tilt)
 	assert_almost_eq(
 		beam.beam_tilt_angle_rad, target, 1e-3, "beam angle must converge to the coupled target"
@@ -459,7 +465,9 @@ func test_pendulum_overshoot_bounded_by_fraction() -> void:
 	var target: float = TractorBeamState.coupled_beam_angle(tilt)
 	var peak: float = 0.0
 	for _i: int in range(40):
-		var _discarded_462: Array[StringName] = beam.step(0.008, false, false, ufo_pos, tilt, ground_y)
+		var _discarded_462: Array[StringName] = beam.step(
+			0.008, false, false, ufo_pos, tilt, ground_y
+		)
 		peak = maxf(peak, beam.beam_tilt_angle_rad)
 	assert_gt(peak, target, "2nd-order pendulum must overshoot the coupled target")
 	assert_lte(
@@ -474,7 +482,9 @@ func test_freeze_path_freezes_pendulum_and_force_off_without_reset() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	for _i: int in range(60):
-		var _discarded_477: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+		var _discarded_477: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, 0.35, ground_y
+		)
 	var frozen_angle: float = beam.pendulum.angle_rad
 	var frozen_vel: float = beam.pendulum.angular_velocity_rad_per_s
 	assert_gt(absf(frozen_angle), 0.0, "setup must drive the pendulum to a non-zero angle")
@@ -494,7 +504,9 @@ func test_reset_pendulum_zeroes_angle_and_velocity() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	for _i: int in range(60):
-		var _discarded_497: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+		var _discarded_497: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, 0.35, ground_y
+		)
 	beam.reset_pendulum()
 	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-6)
 	assert_almost_eq(beam.pendulum.angular_velocity_rad_per_s, 0.0, 1e-6)
@@ -505,7 +517,9 @@ func test_pendulum_level_to_zero_levels_beam_angle() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	for _i: int in range(60):
-		var _discarded_508: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+		var _discarded_508: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, 0.35, ground_y
+		)
 	assert_gt(absf(beam.pendulum.angle_rad), 0.0, "setup must drive the pendulum away from zero")
 	for _i: int in range(100):
 		beam.pendulum.level_to_zero(0.016)
@@ -539,7 +553,9 @@ func test_apply_scale_factors_vertical_reach_covers_scale_4_ceiling() -> void:
 	var framing_scale: float = 2.1
 	var min_sky_y: float = -720.0
 	var ground_y: float = 820.0
-	beam.apply_scale_factors(2.5, 2.35, framing_scale, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, min_sky_y, ground_y)
+	beam.apply_scale_factors(
+		2.5, 2.35, framing_scale, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, min_sky_y, ground_y
+	)
 
 	var expected_reach: float = maxf(
 		TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH * framing_scale,
@@ -558,7 +574,9 @@ func test_apply_scale_factors_vertical_reach_covers_scale_4_ceiling() -> void:
 func test_apply_scale_factors_ground_contact_y_matches_ground_across_tilts() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ground_y: float = 820.0
-	beam.apply_scale_factors(2.5, 2.35, 2.1, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, -720.0, ground_y)
+	beam.apply_scale_factors(
+		2.5, 2.35, 2.1, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, -720.0, ground_y
+	)
 
 	var tilts: Array[float] = [-0.35, -0.15, 0.0, 0.2, 0.35]
 	var ufo_pos: Vector2 = Vector2(1200.0, -500.0)
