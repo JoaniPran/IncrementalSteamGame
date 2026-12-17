@@ -204,3 +204,32 @@ func test_compute_framing_direct_typed_call_returns_ground_anchored_result() -> 
 	assert_not_null(result)
 	assert_almost_eq(result.zoom.x, 1.0 / 1.6, 1e-4)
 	assert_almost_eq(result.zoom.y, 1.0 / 1.6, 1e-4)
+
+
+func test_zoom_out_scales_1_to_4_never_expose_void_below_world_max_y() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	for bounded: bool in [true, false]:
+		var policy: CameraFramingPolicy = CameraFramingPolicy.new(
+			Vector2(1920.0, 1080.0), 820.0, 0.0, 3840.0, -1600.0, 1080.0, bounded
+		)
+		for scale_level: int in [1, 2, 3, 4]:
+			var framing_scale: float = config.get_framing_scale(scale_level)
+			var res: CameraFramingPolicy.FramingResult = policy.compute_framing(
+				960.0, 960.0, framing_scale, 0.016
+			)
+			assert_lte(
+				res.visible_world_rect.end.y,
+				1080.0 + 1e-3,
+				(
+					"Scale %d (bounded=%s) must not expose void below world_max_y=1080"
+					% [scale_level, str(bounded)]
+				)
+			)
+			assert_gte(
+				res.visible_world_rect.position.y,
+				-1600.0 - 1e-3,
+				(
+					"Scale %d (bounded=%s) must stay within sky world_min_y=-1600"
+					% [scale_level, str(bounded)]
+				)
+			)

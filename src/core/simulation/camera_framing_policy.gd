@@ -104,11 +104,9 @@ func compute_framing(
 	var base_camera_y: float = safe_viewport.y * 0.5
 	var ground_offset_screen_y: float = safe_ground_y - base_camera_y
 	var raw_camera_y: float = safe_ground_y - (ground_offset_screen_y * safe_scale)
-	var cam_y: float = raw_camera_y
-	if world_bounded:
-		var min_cam_y: float = safe_min_y + visible_half.y
-		var max_cam_y: float = maxf(min_cam_y, safe_max_y - visible_half.y)
-		cam_y = clampf(raw_camera_y, min_cam_y, max_cam_y)
+	var min_cam_y: float = safe_min_y + visible_half.y
+	var max_cam_y: float = maxf(min_cam_y, safe_max_y - visible_half.y)
+	var cam_y: float = clampf(raw_camera_y, min_cam_y, max_cam_y)
 
 	var inv_scale: float = 1.0 / safe_scale
 	var result: FramingResult = FramingResult.new()

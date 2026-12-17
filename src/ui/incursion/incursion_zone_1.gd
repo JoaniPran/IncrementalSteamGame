@@ -234,7 +234,7 @@ func _ready() -> void:
 			WORLD_MIN_X,
 			WORLD_MAX_X,
 			-1600.0,
-			1400.0,
+			1080.0,
 			false,
 		)
 	)
@@ -385,31 +385,39 @@ func _update_camera_follow(delta: float) -> void:
 		)
 		_zone_camera.position = framing.camera_position
 		_zone_camera.zoom = framing.zoom
-		var ufo_scale: float = (
-			incursion.scale_transition.current_factors.ufo_visual_scale
-			if (
-				incursion.scale_transition != null
-				and incursion.scale_transition.current_factors != null
-			)
-			else 1.0
-		)
-		incursion.airspace_bounds = (
-			SafeAirspaceBounds
-			. from_viewport(
-				_camera_framing_policy.viewport_size,
-				_active_framing_scale,
+		if incursion.belt_scroller_hover_altitude > 0.0:
+			var hover_alt: float = incursion.belt_scroller_hover_altitude
+			incursion.airspace_bounds = SafeAirspaceBounds.new(
+				PLAYFIELD_MIN_X,
+				PLAYFIELD_MAX_X,
+				GROUND_Z_MIN - hover_alt,
+				GROUND_Z_MAX - hover_alt,
 				GROUND_Z_MAX,
-				SafeAirspaceBounds.DEFAULT_HORIZONTAL_MARGIN,
-				SafeAirspaceBounds.DEFAULT_TOP_MARGIN,
-				maxf(
-					incursion.belt_scroller_hover_altitude,
-					SafeAirspaceBounds.DEFAULT_MIN_ALTITUDE_ABOVE_GROUND
-				),
-				false,
-				ufo_scale,
-				_zone_camera.position.x,
+				false
 			)
-		)
+		else:
+			var ufo_scale: float = (
+				incursion.scale_transition.current_factors.ufo_visual_scale
+				if (
+					incursion.scale_transition != null
+					and incursion.scale_transition.current_factors != null
+				)
+				else 1.0
+			)
+			incursion.airspace_bounds = (
+				SafeAirspaceBounds
+				. from_viewport(
+					_camera_framing_policy.viewport_size,
+					_active_framing_scale,
+					GROUND_Z_MAX,
+					SafeAirspaceBounds.DEFAULT_HORIZONTAL_MARGIN,
+					SafeAirspaceBounds.DEFAULT_TOP_MARGIN,
+					SafeAirspaceBounds.DEFAULT_MIN_ALTITUDE_ABOVE_GROUND,
+					false,
+					ufo_scale,
+					_zone_camera.position.x,
+				)
+			)
 		return
 	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
 	_camera_follow.viewport_half_width = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
@@ -711,7 +719,7 @@ func _sync_from_session() -> void:
 			1.0,
 			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
 			min_sky_y,
-			GROUND_Y
+			GROUND_Z_MAX
 		)
 	if incursion.flight_state != null:
 		var flight_position: Vector2 = incursion.flight_state.position

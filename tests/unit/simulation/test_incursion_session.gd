@@ -1087,3 +1087,64 @@ func test_sync_scale_unlock_to_game_state_promotes_monotonically() -> void:
 	session.sync_scale_unlock_to_game_state(state)
 	assert_eq(state.scale_level, 3)
 	session.sync_scale_unlock_to_game_state(null)
+
+
+func test_entity_under_ufo_shadow_is_abductable_across_scales_1_to_3() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	for scale_level: int in [1, 2, 3]:
+		var session: IncursionSession = IncursionSession.create_zone_1()
+		session.configure_scale_progression(scale_level, config.get_threshold(scale_level))
+		var hover_alt: float = 240.0 * (1.0 + (float(scale_level - 1) * 0.15))
+		session.belt_scroller_hover_altitude = hover_alt
+		session.ground_z_min = 610.0
+		session.ground_z_max = 960.0
+		session.airspace_bounds = SafeAirspaceBounds.new(
+			0.0, 3840.0, 610.0 - hover_alt, 960.0 - hover_alt, 960.0, false
+		)
+		var target_ground: Vector2 = Vector2(1100.0, 920.0)
+		session.flight_state.position = Vector2(target_ground.x, target_ground.y - hover_alt)
+		var factors: ScaleEvolutionTransition.ScaleFactors = (
+			session.scale_transition.get_current_factors()
+		)
+		session.beam_state.apply_scale_factors(
+			factors.ufo_visual_scale,
+			factors.beam_width_mult,
+			factors.framing_scale,
+			1.0,
+			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			session.airspace_bounds.min_y,
+			session.ground_z_max
+		)
+
+		var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+		cfg.species_id = &"cow_shadow_test"
+		cfg.is_organic = true
+		cfg.base_biomass = BigNumber.from_non_negative(10.0)
+		cfg.weight_ratio = 1.0
+		var entity: TerrainEntityState = TerrainEntityState.new()
+		entity.reset(
+			&"cow_s%d" % scale_level, cfg, target_ground, target_ground.y, 400.0, 2000.0, 1.0
+		)
+		session.abduction_controller.register_entity(entity)
+
+		var _prime: Array[StringName] = session.step_frame(
+			0.016, session.flight_state.position, Vector2.ZERO, false
+		)
+		for _i: int in range(10):
+			var _rel: Array[StringName] = session.step_frame(
+				0.02, session.flight_state.position, Vector2.ZERO, true
+			)
+		assert_almost_eq(
+			session.beam_state.ground_contact_point.y,
+			target_ground.y,
+			1.0,
+			(
+				"Scale %d: projected shadow/beam ground_contact_point.y must match entity ground_y"
+				% scale_level
+			)
+		)
+		assert_eq(
+			entity.cycle_state,
+			TerrainEntityState.CycleState.ABDUCTING,
+			"Scale %d: entity under UFO projected shadow must be abductable" % scale_level
+		)
