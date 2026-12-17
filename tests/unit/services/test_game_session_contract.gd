@@ -983,3 +983,81 @@ func test_us1_scale_evolution_reanchored_progressed_and_completed_signals() -> v
 
 	remove_child(session)
 	session.free()
+
+
+func test_us4_read_only_scale_and_multiplicative_contract_getters() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_methods: Array[String] = [
+		"get_current_scale_level",
+		"get_active_scale_factors",
+		"get_active_drone_scale_mult",
+		"get_effective_beam_width",
+		"get_effective_suction_capacity_mult",
+	]
+	for method_name: String in expected_methods:
+		assert_true(
+			session.has_method(method_name),
+			"GameSession must implement %s() for US4 read-only contract" % method_name
+		)
+
+	if (
+		not session.has_method("get_active_scale_factors")
+		or not session.has_method("get_active_drone_scale_mult")
+		or not session.has_method("get_effective_beam_width")
+		or not session.has_method("get_effective_suction_capacity_mult")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var scale_1_level: int = int(session.call("get_current_scale_level"))
+	assert_eq(scale_1_level, 1)
+
+	var factors_1: Variant = session.call("get_active_scale_factors")
+	assert_true(factors_1 is ScaleEvolutionTransition.ScaleFactors)
+	if factors_1 is ScaleEvolutionTransition.ScaleFactors:
+		var sf1: ScaleEvolutionTransition.ScaleFactors = factors_1
+		assert_almost_eq(sf1.framing_scale, config.get_framing_scale(1), 1e-4)
+		assert_almost_eq(sf1.ufo_visual_scale, config.get_ufo_visual_scale(1), 1e-4)
+
+	var drone_1: float = float(session.call("get_active_drone_scale_mult"))
+	assert_almost_eq(drone_1, config.get_drone_scale_mult(1), 1e-4)
+	var width_1: float = float(session.call("get_effective_beam_width"))
+	assert_almost_eq(width_1, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, 1e-4)
+	var suction_1: float = float(session.call("get_effective_suction_capacity_mult"))
+	assert_almost_eq(suction_1, config.get_suction_capacity_mult(1), 1e-4)
+
+	# Evolve to Scale 2 and complete the 1.0s transition
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	if incursion != null:
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
+		for _i: int in range(8):
+			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+
+		assert_eq(int(session.call("get_current_scale_level")), 2)
+		assert_almost_eq(
+			float(session.call("get_active_drone_scale_mult")),
+			config.get_drone_scale_mult(2),
+			1e-4
+		)
+		assert_almost_eq(
+			float(session.call("get_effective_suction_capacity_mult")),
+			config.get_suction_capacity_mult(2),
+			1e-4
+		)
+		assert_gt(
+			float(session.call("get_effective_beam_width")),
+			width_1,
+			"Effective beam width must grow after Scale 2 evolution"
+		)
+
+	remove_child(session)
+	session.free()
