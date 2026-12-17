@@ -166,7 +166,7 @@
 
 **Purpose**: Final constitution compliance gate, 100% `src/core/` coverage verification, full headless GUT run, static checks, and `.uid` / Git hygiene audit.
 
-- [ ] T043 Run core coverage verification via `godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/unit/setup/test_verify_core_coverage.gd -gexit` (backed by `tests/tools/verify_core_coverage.gd`) and confirm 100% coverage of `src/core/`
+- [x] T043 Run core coverage verification via `godot --headless -s addons/gut/gut_cmdln.gd -gtest=res://tests/unit/setup/test_verify_core_coverage.gd -gexit` (backed by `tests/tools/verify_core_coverage.gd`) and confirm 100% coverage of `src/core/`
 - [ ] T044 Run full headless GUT unit and integration suites (`tests/unit`, `tests/integration`) under `MockPlatformBackend` and verify zero strict-typing errors or warnings
 - [ ] T045 Run `gdlint src/ tests/` and `gdformat --check src/ tests/` across all modified and created files
 - [ ] T046 Audit `git status` and `git diff` on `008-dynamic-camera-ufo-scaling` to verify every new `.gd`/`.tscn` is committed paired with its `.uid`, zero `get_node("../...")` or `Node`/`SceneTree` in `src/core/`, and `project.godot` / `scenes/main/Main.tscn` remain untouched; execute `specs/008-dynamic-camera-ufo-scaling/quickstart.md` validation

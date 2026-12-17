@@ -196,3 +196,11 @@ func test_screen_to_world_sanitizes_nan_inf_and_non_positive_framing_scale() -> 
 	)
 	assert_false(is_nan(res_nan.x) or is_inf(res_nan.x), "projected x must be finite")
 	assert_false(is_nan(res_nan.y) or is_inf(res_nan.y), "projected y must be finite")
+
+
+func test_compute_framing_direct_typed_call_returns_ground_anchored_result() -> void:
+	var policy: CameraFramingPolicy = CameraFramingPolicy.new()
+	var result: CameraFramingPolicy.FramingResult = policy.compute_framing(960.0, 960.0, 1.6, 0.016)
+	assert_not_null(result)
+	assert_almost_eq(result.zoom.x, 1.0 / 1.6, 1e-4)
+	assert_almost_eq(result.zoom.y, 1.0 / 1.6, 1e-4)

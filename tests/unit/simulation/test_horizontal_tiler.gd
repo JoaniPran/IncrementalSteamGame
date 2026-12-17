@@ -63,13 +63,9 @@ func test_tile_positions_for_framing_covers_scaled_half_view_across_scales_1_to_
 	var scales: Array[float] = [1.0, 1.25, 1.6, 2.1]
 	for framing_scale: float in scales:
 		var expected_half_view: float = (viewport_width * 0.5) * framing_scale
-		var positions_var: Variant = tiler.call(
-			"tile_positions_for_framing", 0.45, 5000.0, 960.0, viewport_width, framing_scale
+		var positions: Array[float] = tiler.tile_positions_for_framing(
+			0.45, 5000.0, 960.0, viewport_width, framing_scale
 		)
-		assert_true(positions_var is Array)
-		var positions: Array[float] = []
-		for p: Variant in positions_var:
-			positions.append(float(p))
 		_assert_cover_without_gaps(
 			positions, 5000.0 - expected_half_view, 5000.0 + expected_half_view, 3840.0
 		)

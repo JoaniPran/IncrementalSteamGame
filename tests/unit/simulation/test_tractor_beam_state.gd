@@ -664,3 +664,8 @@ func test_us4_reduced_relative_weight_traction_with_suction_capacity_mult() -> v
 	assert_false(ent_s2.is_overloaded, "At Scale 2, prior-scale mass 2.0 must not be overloaded")
 	assert_eq(ent_s2.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
 	assert_lt(ent_s2.position.y, ground_y, "Prior-scale entity must lift off ground at Scale 2")
+
+
+func test_compute_effective_width_multiplicative_and_sanitized() -> void:
+	assert_almost_eq(TractorBeamState.compute_effective_width(140.0, 1.5, 2.0), 420.0, 1e-4)
+	assert_almost_eq(TractorBeamState.compute_effective_width(NAN, -1.0, INF), 140.0, 1e-4)

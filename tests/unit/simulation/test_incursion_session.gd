@@ -1042,3 +1042,13 @@ func test_us5_escala_4_cap_prevents_duplicate_or_excess_transitions() -> void:
 		"configure_scale_progression above Escala 4 must clamp to 4"
 	)
 	assert_almost_eq(clamped_session.framing_scale, 2.1, 1e-4)
+
+
+func test_sync_scale_unlock_to_game_state_promotes_monotonically() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_scale_progression(3, BigNumber.try_parse(5.0, 3))
+	var state: GameState = GameState.create_new_game()
+	assert_eq(state.scale_level, 1)
+	session.sync_scale_unlock_to_game_state(state)
+	assert_eq(state.scale_level, 3)
+	session.sync_scale_unlock_to_game_state(null)
