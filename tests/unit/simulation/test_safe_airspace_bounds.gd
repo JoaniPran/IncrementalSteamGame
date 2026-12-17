@@ -128,7 +128,7 @@ func test_from_viewport_expands_visible_size_and_min_y_ceiling_for_framing_scale
 	assert_gt(
 		scale_4.max_x - scale_4.min_x,
 		base.max_x - base.min_x,
-		"framing_scale = 2.1 must expand navigable horizontal span (visible_size = viewport * framing_scale)"
+		"framing_scale = 2.1 must expand navigable horizontal span"
 	)
 	assert_lt(
 		scale_4.min_y,
@@ -145,19 +145,14 @@ func test_from_viewport_expands_visible_size_and_min_y_ceiling_for_framing_scale
 	)
 
 
+func _load_bounds_script() -> Script:
+	return load("res://src/core/simulation/safe_airspace_bounds.gd")
+
+
 func test_from_viewport_scales_max_y_hull_clearance_with_ufo_visual_scale() -> void:
-	var bounds_script: Script = load("res://src/core/simulation/safe_airspace_bounds.gd")
+	var bounds_script: Script = _load_bounds_script()
 	var res: Variant = bounds_script.call(
-		"from_viewport",
-		Vector2(1920.0, 1080.0),
-		2.1,
-		820.0,
-		96.0,
-		80.0,
-		160.0,
-		true,
-		2.5,
-		960.0
+		"from_viewport", Vector2(1920.0, 1080.0), 2.1, 820.0, 96.0, 80.0, 160.0, true, 2.5, 960.0
 	)
 	assert_not_null(res, "from_viewport must accept ufo_visual_scale and camera_center_x")
 	if res == null:
@@ -174,18 +169,9 @@ func test_from_viewport_scales_max_y_hull_clearance_with_ufo_visual_scale() -> v
 
 
 func test_from_viewport_centers_on_camera_center_x_and_clamps_world_edges() -> void:
-	var bounds_script: Script = load("res://src/core/simulation/safe_airspace_bounds.gd")
+	var bounds_script: Script = _load_bounds_script()
 	var res: Variant = bounds_script.call(
-		"from_viewport",
-		Vector2(1920.0, 1080.0),
-		1.25,
-		820.0,
-		96.0,
-		80.0,
-		160.0,
-		true,
-		1.35,
-		1920.0
+		"from_viewport", Vector2(1920.0, 1080.0), 1.25, 820.0, 96.0, 80.0, 160.0, true, 1.35, 1920.0
 	)
 	assert_not_null(res, "from_viewport must accept camera_center_x")
 	if res == null:
