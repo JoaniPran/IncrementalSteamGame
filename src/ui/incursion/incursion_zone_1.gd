@@ -1609,7 +1609,9 @@ func _on_incursion_pause_changed(is_paused: bool) -> void:
 		_threat_layer.process_mode = layer_mode
 	if _projectile_layer != null:
 		_projectile_layer.process_mode = layer_mode
-	for sfx: AudioStreamPlayer in [_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx]:
+	for sfx: AudioStreamPlayer in [
+		_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx, _scale_evolution_sfx
+	]:
 		if sfx != null:
 			sfx.stream_paused = is_paused
 	if not is_paused:

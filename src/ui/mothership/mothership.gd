@@ -203,9 +203,13 @@ func _refresh_state(state: GameState) -> void:
 		bio_str = state.biomass.format_display()
 		scrap_str = state.scrap.format_display()
 		chromo_str = state.mutant_chromosomes.format_display()
+		var active_scale: int = GameSession.get_current_scale_level()
+		var active_factors: ScaleEvolutionTransition.ScaleFactors = (
+			GameSession.get_active_scale_factors()
+		)
 		_round_summary_label.text = (
-			"LIQUIDACIÓN DE RONDA // Escala %d | Reservas activas: %s Biomasa · %s Chatarra · %s Cromosomas"
-			% [state.scale_level, bio_str, scrap_str, chromo_str]
+			"LIQUIDACIÓN DE RONDA // Escala %d (%.2fx) | Reservas activas: %s Biomasa · %s Chatarra · %s Cromosomas"
+			% [active_scale, active_factors.framing_scale, bio_str, scrap_str, chromo_str]
 		)
 	_biomass_value_label.text = bio_str
 	_scrap_value_label.text = scrap_str
