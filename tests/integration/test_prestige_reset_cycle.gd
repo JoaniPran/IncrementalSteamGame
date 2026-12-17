@@ -179,3 +179,76 @@ func test_prestige_reset_cycle_resets_biological_and_persists() -> void:
 		)
 	remove_child(reloaded)
 	reloaded.free()
+
+
+func test_us5_new_game_and_prestige_reset_restore_scale_1_floor_zero_and_framing_1x() -> void:
+	assert_true(_session.start_new_game(false), "Harness must start a clean cycle")
+	var incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		return
+
+	# Reach Escala 4 via scrap liquidation and verify active framing_scale = 2.1.
+	incursion.add_pending_loot(BigNumber.try_parse(1.0, 2), BigNumber.try_parse(4.0, 4))
+	_harness.advance(400, SimulationEngine.FIXED_TICK_SECONDS)
+	_harness.advance(31, SimulationEngine.FIXED_TICK_SECONDS)
+	assert_null(_session.get_active_incursion())
+
+	var state_before_reset: GameState = _session.get_game_state()
+	assert_not_null(state_before_reset)
+	if state_before_reset == null:
+		return
+	assert_eq(state_before_reset.scale_level, 4, "Pre-reset state must be at Escala 4")
+	assert_eq(_session.get_current_scale_level(), 4)
+	assert_almost_eq(_session.get_active_scale_factors().framing_scale, 2.1, 1e-4)
+
+	# 1. New Game must instantly restore Escala 1, floor = 0, framing_scale = 1.0.
+	assert_true(_session.start_new_game(true), "New Game must start cleanly")
+	var new_game_state: GameState = _session.get_game_state()
+	assert_not_null(new_game_state)
+	if new_game_state == null:
+		return
+	assert_eq(new_game_state.scale_level, 1, "New Game must restore Escala 1")
+	assert_true(
+		new_game_state.irreversible_scrap_floor.is_zero(),
+		"New Game must restore irreversible_scrap_floor to 0"
+	)
+	assert_eq(_session.get_current_scale_level(), 1)
+	assert_almost_eq(_session.get_active_scale_factors().framing_scale, 1.0, 1e-4)
+	var fresh_incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(fresh_incursion)
+	if fresh_incursion != null:
+		assert_eq(fresh_incursion.current_scale_level, 1)
+		assert_almost_eq(fresh_incursion.framing_scale, 1.0, 1e-4)
+		assert_false(fresh_incursion.scale_transition.is_active)
+
+	# 2. Total Harvest (Prestige) from Escala 4 must restore Escala 1, floor = 0, framing = 1.0.
+	var prestige_src: GameState = state_before_reset.duplicate_state()
+	var reset_state: GameState = prestige_src.apply_prestige_reset(
+		BigNumber.try_parse(2.5, 1), _build_catalog(), _harness.get_clock().now_utc()
+	)
+	assert_not_null(reset_state)
+	if reset_state == null:
+		return
+	assert_eq(reset_state.scale_level, 1, "Prestige reset must restore Escala 1")
+	assert_true(
+		reset_state.irreversible_scrap_floor.is_zero(),
+		"Prestige reset must restore irreversible_scrap_floor to 0"
+	)
+	var store: SaveStore = _harness.get_save_sandbox().make_store()
+	assert_eq(store.write_cycle_update(reset_state), OK)
+
+	var reloaded: GameSessionScript = _make_reloaded_session()
+	assert_eq(reloaded.get_current_scale_level(), 1, "Reloaded prestige must be Escala 1")
+	assert_true(
+		reloaded.get_game_state().irreversible_scrap_floor.is_zero(),
+		"Reloaded prestige must keep irreversible_scrap_floor = 0"
+	)
+	assert_almost_eq(
+		reloaded.get_active_scale_factors().framing_scale,
+		1.0,
+		1e-4,
+		"Reloaded prestige must snap framing_scale to 1.0"
+	)
+	remove_child(reloaded)
+	reloaded.free()
