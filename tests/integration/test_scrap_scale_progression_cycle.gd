@@ -106,7 +106,7 @@ func test_scrap_collection_scale_evolution_atomic_save_and_mothership_spend() ->
 	)
 
 	# Start next incursion and verify Scale 2 & floor 450 are preserved
-	assert_true(_session.start_next_incursion(), "Next incursion must start cleanly")
+	assert_true(_session.start_incursion(), "Next incursion must start cleanly")
 	var next_incursion: IncursionSession = _session.get_active_incursion()
 	assert_not_null(next_incursion)
 	assert_eq(_session.get_current_scale_level(), 2, "Next incursion must preserve Scale 2")

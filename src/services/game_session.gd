@@ -241,6 +241,11 @@ func start_new_game(confirmed_overwrite: bool = false) -> bool:
 	_game_state = GameState.create_new_game(_clock.now_utc())
 	_startup_save_status = SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
 	_active_incursion = IncursionSession.create_zone_1()
+	_active_incursion.configure_scale_progression(
+		_game_state.scale_level,
+		_game_state.irreversible_scrap_floor,
+		_active_incursion.scale_progression_config
+	)
 	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	_persist_reset(_game_state)
@@ -262,6 +267,11 @@ func start_incursion() -> bool:
 		_active_incursion = IncursionSession.new(GameState.ZONE_2_FARM, 1.35)
 	else:
 		_active_incursion = IncursionSession.create_zone_1()
+	_active_incursion.configure_scale_progression(
+		_game_state.scale_level,
+		_game_state.irreversible_scrap_floor,
+		_active_incursion.scale_progression_config
+	)
 	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
@@ -1012,17 +1022,24 @@ func abort_incursion_emergency() -> void:
 func _step_scale_progression(delta: float) -> void:
 	if _active_incursion == null:
 		return
-	var prev_scale: int = _active_incursion.current_scale_level
+	var prev_scale: int = (
+		_game_state.scale_level if _game_state != null else _active_incursion.current_scale_level
+	)
 	var effective_scrap: BigNumber = get_effective_scrap()
 	if _active_incursion.scale_progression_config != null:
+		var max_scale: int = mini(ScaleProgressionConfig.MAX_SCALE, GameState.MAX_SCALE_LEVEL)
 		var target_scale: int = _active_incursion.scale_progression_config.resolve_target_scale(
-			prev_scale, effective_scrap, ScaleProgressionConfig.MAX_SCALE
+			prev_scale, effective_scrap, max_scale
 		)
 		if target_scale > prev_scale:
 			_active_incursion.current_scale_level = target_scale
-			var reanchored: bool = _active_incursion.scale_transition.start(
-				prev_scale, target_scale, _active_incursion.scale_progression_config
-			)
+			var reanchored: bool = false
+			var st_ref: ScaleEvolutionTransition = _active_incursion.scale_transition
+			if st_ref != null:
+				if not st_ref.is_active or st_ref.to_scale != target_scale:
+					reanchored = st_ref.start(
+						prev_scale, target_scale, _active_incursion.scale_progression_config
+					)
 			if _game_state != null:
 				_game_state.scale_level = maxi(_game_state.scale_level, target_scale)
 				_game_state.irreversible_scrap_floor = BigNumber.max_val(
