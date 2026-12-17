@@ -1041,11 +1041,14 @@ func _step_scale_progression(delta: float) -> void:
 	if st != null and st.is_active:
 		var completed: bool = _active_incursion.step_scale_transition(delta)
 		var factors: ScaleEvolutionTransition.ScaleFactors = st.current_factors
-		scale_evolution_progressed.emit(
-			st.progress,
-			factors.ufo_visual_scale,
-			factors.beam_width_mult,
-			factors.framing_scale,
+		(
+			scale_evolution_progressed
+			. emit(
+				st.progress,
+				factors.ufo_visual_scale,
+				factors.beam_width_mult,
+				factors.framing_scale,
+			)
 		)
 		if completed:
 			scale_evolution_completed.emit(_active_incursion.current_scale_level)
