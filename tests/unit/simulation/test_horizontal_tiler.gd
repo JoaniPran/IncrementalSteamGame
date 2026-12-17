@@ -50,6 +50,50 @@ func test_tile_positions_sanitizes_invalid_inputs() -> void:
 	_assert_cover_without_gaps(positions, -960.0, 960.0, 3840.0)
 
 
+func test_tile_positions_for_framing_covers_scaled_half_view_across_scales_1_to_4() -> void:
+	var tiler: HorizontalTiler = _make_tiler()
+	assert_true(
+		tiler.has_method("tile_positions_for_framing"),
+		"HorizontalTiler must expose tile_positions_for_framing for Escala 1..4"
+	)
+	if not tiler.has_method("tile_positions_for_framing"):
+		return
+
+	var viewport_width: float = 1920.0
+	var scales: Array[float] = [1.0, 1.25, 1.6, 2.1]
+	for framing_scale: float in scales:
+		var expected_half_view: float = (viewport_width * 0.5) * framing_scale
+		var positions_var: Variant = tiler.call(
+			"tile_positions_for_framing", 0.45, 5000.0, 960.0, viewport_width, framing_scale
+		)
+		assert_true(positions_var is Array)
+		var positions: Array[float] = []
+		for p: Variant in positions_var:
+			positions.append(float(p))
+		_assert_cover_without_gaps(
+			positions, 5000.0 - expected_half_view, 5000.0 + expected_half_view, 3840.0
+		)
+
+
+func test_tile_positions_for_framing_sanitizes_invalid_framing_scale() -> void:
+	var tiler: HorizontalTiler = _make_tiler()
+	assert_true(
+		tiler.has_method("tile_positions_for_framing"),
+		"HorizontalTiler must expose tile_positions_for_framing"
+	)
+	if not tiler.has_method("tile_positions_for_framing"):
+		return
+
+	for bad_scale: float in [NAN, INF, -INF, 0.0, -2.5]:
+		var positions_var: Variant = tiler.call(
+			"tile_positions_for_framing", 0.0, 1920.0, 960.0, 1920.0, bad_scale
+		)
+		var positions: Array[float] = []
+		for p: Variant in positions_var:
+			positions.append(float(p))
+		_assert_cover_without_gaps(positions, 960.0, 2880.0, 3840.0)
+
+
 func _assert_cover_without_gaps(
 	positions: Array[float], view_min: float, view_max: float, tile_width: float
 ) -> void:
