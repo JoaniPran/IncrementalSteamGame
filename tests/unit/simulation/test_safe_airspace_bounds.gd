@@ -114,3 +114,86 @@ func test_from_viewport_preserves_horizontal_bounded_flag() -> void:
 
 	var bounded: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport()
 	assert_true(bounded.horizontal_bounded)
+
+
+func test_from_viewport_expands_visible_size_and_min_y_ceiling_for_framing_scale_gt_one() -> void:
+	var base: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 1.0, 820.0, 96.0, 80.0, 160.0, true
+	)
+	var scale_4: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 2.1, 820.0, 96.0, 80.0, 160.0, true
+	)
+
+	# Under 008: visible_size = viewport * framing_scale -> wider X span and higher sky ceiling
+	assert_gt(
+		scale_4.max_x - scale_4.min_x,
+		base.max_x - base.min_x,
+		"framing_scale = 2.1 must expand navigable horizontal span (visible_size = viewport * framing_scale)"
+	)
+	assert_lt(
+		scale_4.min_y,
+		base.min_y,
+		"framing_scale = 2.1 must raise navigable sky ceiling (lower min_y)"
+	)
+	var expected_visible_w: float = 1920.0 * 2.1
+	var expected_span_x: float = expected_visible_w - 2.0 * (96.0 * 2.1)
+	assert_almost_eq(
+		scale_4.max_x - scale_4.min_x,
+		expected_span_x,
+		1e-3,
+		"Horizontal navigable span must equal visible_w - 2 * (horizontal_margin * framing_scale)"
+	)
+
+
+func test_from_viewport_scales_max_y_hull_clearance_with_ufo_visual_scale() -> void:
+	var bounds_script: Script = load("res://src/core/simulation/safe_airspace_bounds.gd")
+	var res: Variant = bounds_script.call(
+		"from_viewport",
+		Vector2(1920.0, 1080.0),
+		2.1,
+		820.0,
+		96.0,
+		80.0,
+		160.0,
+		true,
+		2.5,
+		960.0
+	)
+	assert_not_null(res, "from_viewport must accept ufo_visual_scale and camera_center_x")
+	if res == null:
+		return
+	var bounds: SafeAirspaceBounds = res as SafeAirspaceBounds
+	var expected_max_y: float = 820.0 - (160.0 * 2.5)
+	assert_almost_eq(
+		bounds.max_y,
+		expected_max_y,
+		1e-3,
+		"max_y must equal ground_y - (min_altitude_above_ground * ufo_visual_scale)"
+	)
+	assert_lt(bounds.min_y, bounds.max_y, "min_y must remain strictly above max_y")
+
+
+func test_from_viewport_centers_on_camera_center_x_and_clamps_world_edges() -> void:
+	var bounds_script: Script = load("res://src/core/simulation/safe_airspace_bounds.gd")
+	var res: Variant = bounds_script.call(
+		"from_viewport",
+		Vector2(1920.0, 1080.0),
+		1.25,
+		820.0,
+		96.0,
+		80.0,
+		160.0,
+		true,
+		1.35,
+		1920.0
+	)
+	assert_not_null(res, "from_viewport must accept camera_center_x")
+	if res == null:
+		return
+	var bounds: SafeAirspaceBounds = res as SafeAirspaceBounds
+	var mid_x: float = (bounds.min_x + bounds.max_x) * 0.5
+	assert_almost_eq(mid_x, 1920.0, 1e-3, "Horizontal bounds must center on camera_center_x")
+	var clamped_left: Vector2 = bounds.clamp_position(Vector2(-9999.0, 300.0))
+	assert_almost_eq(clamped_left.x, bounds.min_x, 1e-3)
+	var clamped_right: Vector2 = bounds.clamp_position(Vector2(9999.0, 300.0))
+	assert_almost_eq(clamped_right.x, bounds.max_x, 1e-3)
