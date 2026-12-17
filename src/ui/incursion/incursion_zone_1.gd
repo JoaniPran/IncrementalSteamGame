@@ -345,8 +345,15 @@ func _process(delta: float) -> void:
 		ufo_pos = incursion.flight_state.position
 		if not _mouse_guide_active:
 			incursion.flight_state.keyboard_entry_mouse_pos = ufo_pos
+	var projected_mouse: Vector2 = (
+		_camera_framing_policy.screen_to_world(
+			screen_mouse, _zone_camera.position, _active_framing_scale
+		)
+		if _camera_framing_policy != null
+		else get_global_mouse_position()
+	)
 	var mouse_world_pos: Vector2 = (
-		get_global_mouse_position() - Vector2(0.0, hover_alt) if _mouse_guide_active else ufo_pos
+		projected_mouse - Vector2(0.0, hover_alt) if _mouse_guide_active else ufo_pos
 	)
 	GameSession.step_incursion_controls(
 		delta, mouse_world_pos, keyboard_dir, Input.is_action_pressed(&"tractor_beam")
@@ -378,6 +385,25 @@ func _update_camera_follow(delta: float) -> void:
 		)
 		_zone_camera.position = framing.camera_position
 		_zone_camera.zoom = framing.zoom
+		var ufo_scale: float = (
+			incursion.scale_transition.ufo_visual_scale
+			if incursion.scale_transition != null
+			else 1.0
+		)
+		incursion.airspace_bounds = SafeAirspaceBounds.from_viewport(
+			_camera_framing_policy.viewport_size,
+			_active_framing_scale,
+			GROUND_Z_MAX,
+			SafeAirspaceBounds.DEFAULT_HORIZONTAL_MARGIN,
+			SafeAirspaceBounds.DEFAULT_TOP_MARGIN,
+			maxf(
+				incursion.belt_scroller_hover_altitude,
+				SafeAirspaceBounds.DEFAULT_MIN_ALTITUDE_ABOVE_GROUND
+			),
+			false,
+			ufo_scale,
+			_zone_camera.position.x,
+		)
 		return
 	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
 	_camera_follow.viewport_half_width = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x

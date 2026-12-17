@@ -116,6 +116,25 @@ func compute_framing(
 	return result
 
 
+func screen_to_world(
+	screen_pos: Vector2,
+	camera_position: Vector2,
+	framing_scale: float,
+) -> Vector2:
+	var safe_viewport: Vector2 = _sanitize_viewport(viewport_size)
+	var viewport_half: Vector2 = safe_viewport * 0.5
+	var safe_screen: Vector2 = Vector2(
+		screen_pos.x if _is_finite(screen_pos.x) else viewport_half.x,
+		screen_pos.y if _is_finite(screen_pos.y) else viewport_half.y,
+	)
+	var safe_cam: Vector2 = Vector2(
+		camera_position.x if _is_finite(camera_position.x) else viewport_half.x,
+		camera_position.y if _is_finite(camera_position.y) else viewport_half.y,
+	)
+	var safe_scale: float = _sanitize_positive(framing_scale, 1.0)
+	return safe_cam + (safe_screen - viewport_half) * safe_scale
+
+
 static func _is_finite(value: float) -> bool:
 	return not is_nan(value) and not is_inf(value)
 
