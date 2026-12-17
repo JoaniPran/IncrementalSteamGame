@@ -512,3 +512,73 @@ func test_pendulum_level_to_zero_levels_beam_angle() -> void:
 		beam.beam_tilt_angle_rad = beam.pendulum.angle_rad
 	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-3)
 	assert_almost_eq(beam.beam_tilt_angle_rad, 0.0, 1e-3)
+
+
+func test_apply_scale_factors_scales_hatch_offset_and_world_origin() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_visual_scale: float = 2.5
+	var beam_width_mult: float = 2.35
+	var framing_scale: float = 2.1
+	beam.apply_scale_factors(ufo_visual_scale, beam_width_mult, framing_scale)
+
+	var expected_offset: Vector2 = TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET * ufo_visual_scale
+	assert_almost_eq(beam.hatch_local_offset.x, expected_offset.x, 1e-6)
+	assert_almost_eq(beam.hatch_local_offset.y, expected_offset.y, 1e-6)
+
+	var ufo_pos: Vector2 = Vector2(960.0, -320.0)
+	var ground_y: float = 820.0
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	var _d2: Array[StringName] = beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+	var expected_origin: Vector2 = ufo_pos + expected_offset
+	assert_almost_eq(beam.hatch_world_origin.x, expected_origin.x, 1e-4)
+	assert_almost_eq(beam.hatch_world_origin.y, expected_origin.y, 1e-4)
+
+
+func test_apply_scale_factors_vertical_reach_covers_scale_4_ceiling() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var framing_scale: float = 2.1
+	var min_sky_y: float = -720.0
+	var ground_y: float = 820.0
+	beam.apply_scale_factors(2.5, 2.35, framing_scale, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, min_sky_y, ground_y)
+
+	var expected_reach: float = maxf(
+		TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH * framing_scale,
+		(ground_y - min_sky_y) * 1.15
+	)
+	assert_almost_eq(beam.effective_vertical_reach, expected_reach, 1e-4)
+	assert_gt(beam.effective_vertical_reach, ground_y - min_sky_y)
+
+	var ceiling_ufo_pos: Vector2 = Vector2(960.0, min_sky_y)
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ceiling_ufo_pos, 0.0, ground_y)
+	var _d2: Array[StringName] = beam.step(0.1, true, false, ceiling_ufo_pos, 0.0, ground_y)
+	assert_true(beam.is_point_in_beam(Vector2(960.0, ground_y)))
+	assert_gt(beam.get_suction_effectiveness_at(Vector2(960.0, ground_y)), 0.0)
+
+
+func test_apply_scale_factors_ground_contact_y_matches_ground_across_tilts() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ground_y: float = 820.0
+	beam.apply_scale_factors(2.5, 2.35, 2.1, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, -720.0, ground_y)
+
+	var tilts: Array[float] = [-0.35, -0.15, 0.0, 0.2, 0.35]
+	var ufo_pos: Vector2 = Vector2(1200.0, -500.0)
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	for tilt: float in tilts:
+		for _i: int in range(25):
+			var _d2: Array[StringName] = beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		assert_almost_eq(beam.ground_contact_point.y, ground_y, 1e-4)
+		assert_almost_eq(beam.beam_axis_ground_intersect.y, ground_y, 1e-2)
+		assert_gt(beam.beam_length, 0.0)
+
+
+func test_apply_scale_factors_sanitizes_nan_inf_and_negative_inputs() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.apply_scale_factors(NAN, INF, -2.0, -1.0, NAN, INF, NAN)
+
+	assert_false(is_nan(beam.hatch_local_offset.x) or is_inf(beam.hatch_local_offset.x))
+	assert_false(is_nan(beam.hatch_local_offset.y) or is_inf(beam.hatch_local_offset.y))
+	assert_almost_eq(beam.hatch_local_offset.y, TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET.y, 1e-6)
+	assert_false(is_nan(beam.effective_width) or is_inf(beam.effective_width))
+	assert_almost_eq(beam.effective_width, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, 1e-6)
+	assert_false(is_nan(beam.effective_vertical_reach) or is_inf(beam.effective_vertical_reach))
+	assert_gte(beam.effective_vertical_reach, TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH)

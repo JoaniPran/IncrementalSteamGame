@@ -79,7 +79,7 @@
 
 ### Tests for User Story 2 (Red) ⚠️
 
-- [ ] T016 [P] [US2] Expand failing GUT unit tests in `tests/unit/simulation/test_tractor_beam_state.gd` covering scaled `hatch_local_offset`, `effective_vertical_reach` reaching `ground_y` from `Escala 4` ceiling, `ground_contact_point.y == ground_y` across tilt angles, and `NaN`/`INF`/negative sanitization
+- [x] T016 [P] [US2] Expand failing GUT unit tests in `tests/unit/simulation/test_tractor_beam_state.gd` covering scaled `hatch_local_offset`, `effective_vertical_reach` reaching `ground_y` from `Escala 4` ceiling, `ground_contact_point.y == ground_y` across tilt angles, and `NaN`/`INF`/negative sanitization
 
 ### Implementation for User Story 2 (Green → Refactor)
 
