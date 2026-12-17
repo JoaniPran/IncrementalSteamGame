@@ -57,7 +57,7 @@
 
 - [x] T008 [P] [US1] Write failing GUT unit tests in `tests/unit/simulation/test_camera_framing_policy.gd` (create paired `tests/unit/simulation/test_camera_framing_policy.gd.uid`) covering `zoom = 1.0 / framing_scale`, ground-horizon vertical anchor invariance, horizontal deadzone follow, `world_bounded` clamping, and `NaN`/`INF` sanitization
 - [x] T009 [P] [US1] Expand failing GUT unit tests in `tests/unit/simulation/test_horizontal_tiler.gd` for dynamic `half_view = (viewport_size.x * 0.5) * framing_scale` across `Escala 1..4`
-- [ ] T010 [P] [US1] Write failing facade contract tests in `tests/unit/services/test_game_session_contract.gd` for typed signals `scale_evolution_started`, `scale_evolution_reanchored`, `scale_evolution_progressed`, and `scale_evolution_completed`
+- [x] T010 [P] [US1] Write failing facade contract tests in `tests/unit/services/test_game_session_contract.gd` for typed signals `scale_evolution_started`, `scale_evolution_reanchored`, `scale_evolution_progressed`, and `scale_evolution_completed`
 
 ### Implementation for User Story 1 (Green → Refactor)
 

@@ -923,3 +923,63 @@ func test_us4_atomic_save_on_scale_crossing_contract() -> void:
 
 	remove_child(session)
 	session.free()
+
+
+func test_us1_game_session_declares_all_scale_evolution_signals() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_signals: Array[String] = [
+		"scale_evolution_started",
+		"scale_evolution_reanchored",
+		"scale_evolution_progressed",
+		"scale_evolution_completed",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(
+			session.has_signal(sig_name),
+			"GameSession must declare scale evolution signal %s" % sig_name
+		)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_scale_evolution_reanchored_progressed_and_completed_signals() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	watch_signals(session)
+
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	if incursion != null:
+		# Cross Escala 2 threshold (400 M.I.)
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
+		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted_with_parameters(session, "scale_evolution_started", [1, 2])
+
+		# Step partway through 1.0s transition
+		for _i: int in range(2):
+			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted(session, "scale_evolution_progressed")
+
+		# Cross Escala 3 threshold (4000 M.I.) mid-transition -> must emit reanchored
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 3)
+		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted(session, "scale_evolution_reanchored")
+
+		# Complete the 1.0s re-anchored transition
+		for _j: int in range(6):
+			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted_with_parameters(session, "scale_evolution_completed", [3])
+
+	remove_child(session)
+	session.free()
