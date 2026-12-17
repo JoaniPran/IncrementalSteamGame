@@ -49,6 +49,32 @@ func reset_pendulum() -> void:
 	pendulum.reset()
 
 
+func apply_scale_factors(
+	ufo_visual_scale: float,
+	beam_width_mult: float,
+	framing_scale: float,
+	upgrade_width_mult: float = 1.0,
+	base_width: float = DEFAULT_EFFECTIVE_WIDTH,
+	min_sky_y: float = 80.0,
+	ground_y: float = 820.0
+) -> void:
+	var safe_ufo_scale: float = _sanitize_positive(ufo_visual_scale, 1.0)
+	var safe_beam_mult: float = _sanitize_positive(beam_width_mult, 1.0)
+	var safe_framing: float = _sanitize_positive(framing_scale, 1.0)
+	var safe_upgrade_mult: float = _sanitize_positive(upgrade_width_mult, 1.0)
+	var safe_base_width: float = _sanitize_positive(base_width, DEFAULT_EFFECTIVE_WIDTH)
+	var safe_min_sky_y: float = 80.0 if (is_nan(min_sky_y) or is_inf(min_sky_y)) else min_sky_y
+	var safe_ground_y: float = 820.0 if (is_nan(ground_y) or is_inf(ground_y)) else ground_y
+
+	hatch_local_offset = DEFAULT_HATCH_LOCAL_OFFSET * safe_ufo_scale
+	top_width = DEFAULT_TOP_WIDTH * safe_ufo_scale
+	effective_width = safe_base_width * safe_beam_mult * safe_upgrade_mult
+	var altitude_span: float = maxf(0.0, safe_ground_y - safe_min_sky_y)
+	effective_vertical_reach = maxf(
+		DEFAULT_EFFECTIVE_VERTICAL_REACH * safe_framing, altitude_span * 1.15
+	)
+
+
 static func coupled_beam_angle(tilt: float) -> float:
 	if is_nan(tilt) or is_inf(tilt):
 		return 0.0
@@ -222,4 +248,10 @@ func _release_captured_entities() -> Array[StringName]:
 static func _sanitize_effort(value: float) -> float:
 	if is_nan(value) or is_inf(value):
 		return 0.0
+	return value
+
+
+static func _sanitize_positive(value: float, fallback: float) -> float:
+	if is_nan(value) or is_inf(value) or value <= 0.0:
+		return fallback
 	return value
