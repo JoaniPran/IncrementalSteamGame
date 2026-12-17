@@ -38,6 +38,7 @@ signal debug_action_executed(result: DebugActionResult)
 @warning_ignore("unused_signal")
 signal scrap_collected(amount: BigNumber, pending_scrap: BigNumber, effective_scrap: BigNumber)
 signal scale_evolution_started(from_scale: int, to_scale: int)
+signal scale_evolution_reanchored(from_scale: int, to_scale: int)
 signal scale_evolution_progressed(
 	progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
 )
@@ -987,8 +988,7 @@ func _step_scale_progression(delta: float) -> void:
 		)
 		if target_scale > prev_scale:
 			_active_incursion.current_scale_level = target_scale
-			@warning_ignore("return_value_discarded")
-			_active_incursion.scale_transition.start(
+			var reanchored: bool = _active_incursion.scale_transition.start(
 				prev_scale, target_scale, _active_incursion.scale_progression_config
 			)
 			if _game_state != null:
@@ -997,7 +997,10 @@ func _step_scale_progression(delta: float) -> void:
 					_game_state.irreversible_scrap_floor, effective_scrap
 				)
 				_persist_cycle_update(_game_state)
-			scale_evolution_started.emit(prev_scale, target_scale)
+			if reanchored:
+				scale_evolution_reanchored.emit(prev_scale, target_scale)
+			else:
+				scale_evolution_started.emit(prev_scale, target_scale)
 			@warning_ignore("return_value_discarded")
 			_active_incursion.on_scale_level_changed(target_scale)
 			_emit_threat_frame_events()
@@ -1005,21 +1008,12 @@ func _step_scale_progression(delta: float) -> void:
 	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
 	if st != null and st.is_active:
 		var completed: bool = _active_incursion.step_scale_transition(delta)
-		var cfg: ScaleProgressionConfig = _active_incursion.scale_progression_config
-		var t: float = st.progress
-		var vis_scale: float = 1.0
-		var beam_mult: float = 1.0
-		var frame_scale: float = 1.0
-		if cfg != null:
-			vis_scale = lerpf(
-				cfg.get_ufo_visual_scale(st.from_scale), cfg.get_ufo_visual_scale(st.to_scale), t
-			)
-			beam_mult = lerpf(
-				cfg.get_beam_width_mult(st.from_scale), cfg.get_beam_width_mult(st.to_scale), t
-			)
-			frame_scale = lerpf(
-				cfg.get_framing_scale(st.from_scale), cfg.get_framing_scale(st.to_scale), t
-			)
-		scale_evolution_progressed.emit(t, vis_scale, beam_mult, frame_scale)
+		var factors: ScaleEvolutionTransition.ScaleFactors = st.current_factors
+		scale_evolution_progressed.emit(
+			st.progress,
+			factors.ufo_visual_scale,
+			factors.beam_width_mult,
+			factors.framing_scale,
+		)
 		if completed:
 			scale_evolution_completed.emit(_active_incursion.current_scale_level)

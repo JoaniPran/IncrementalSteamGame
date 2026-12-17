@@ -63,7 +63,7 @@
 
 - [x] T011 [US1] Create `CameraFramingPolicy` and `FramingResult` (`RefCounted`) in `src/core/simulation/camera_framing_policy.gd` (create paired `src/core/simulation/camera_framing_policy.gd.uid`) citing `data-model.md` (`CameraFramingPolicy.viewport_size`, `CameraFramingPolicy.ground_y`, `CameraFramingPolicy.world_min_x`, `CameraFramingPolicy.world_max_x`, `CameraFramingPolicy.world_min_y`, `CameraFramingPolicy.world_max_y`, `CameraFramingPolicy.world_bounded`)
 - [x] T012 [US1] Update `src/core/simulation/horizontal_tiler.gd` to support seamless horizontal tiling with scaled `half_view` across `Escala 1..4`
-- [ ] T013 [US1] Update `src/services/game_session.gd` to emit typed signals `scale_evolution_started`, `scale_evolution_reanchored`, `scale_evolution_progressed`, and `scale_evolution_completed` from `IncursionSession` scale transition events
+- [x] T013 [US1] Update `src/services/game_session.gd` to emit typed signals `scale_evolution_started`, `scale_evolution_reanchored`, `scale_evolution_progressed`, and `scale_evolution_completed` from `IncursionSession` scale transition events
 - [ ] T014 [US1] Wire `CameraFramingPolicy`, `HorizontalTiler` (`half_view` scaled by `framing_scale`), clean 2.5D parallax `z_index` ordering, delta-driven `modulate` hull energy flash on `_ufo_hull_sprite`, and dedicated `AudioStreamPlayer` procedural ascending `AudioStreamWAV` on `GameSession.BUS_SFX` (cleanly restarted on `scale_evolution_reanchored` without overlapping voices or colliding with `_tractor_beam_sfx`) in `src/ui/incursion/incursion_zone_1.gd`
 - [ ] T015 [US1] Verify US1 GUT tests, `gdlint`, and `gdformat --check`, and commit all new/modified `.gd` and paired `.uid` files atomically on `008-dynamic-camera-ufo-scaling`
 
