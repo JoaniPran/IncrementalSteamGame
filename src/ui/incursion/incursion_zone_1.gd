@@ -386,8 +386,11 @@ func _update_camera_follow(delta: float) -> void:
 		_zone_camera.position = framing.camera_position
 		_zone_camera.zoom = framing.zoom
 		var ufo_scale: float = (
-			incursion.scale_transition.ufo_visual_scale
-			if incursion.scale_transition != null
+			incursion.scale_transition.current_factors.ufo_visual_scale
+			if (
+				incursion.scale_transition != null
+				and incursion.scale_transition.current_factors != null
+			)
 			else 1.0
 		)
 		incursion.airspace_bounds = (
