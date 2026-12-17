@@ -84,7 +84,7 @@
 ### Implementation for User Story 2 (Green → Refactor)
 
 - [x] T017 [US2] Update `src/core/simulation/tractor_beam_state.gd` implementing `apply_scale_factors(...)` citing `data-model.md` (`TractorBeamState.hatch_local_offset`, `TractorBeamState.effective_vertical_reach`, `TractorBeamState.ground_contact_point`)
-- [ ] T018 [US2] Wire frame-synchronized UFO hull visual scaling (`ufo_visual_scale`), tractor beam polygon/ring geometry, and invariant world-space entity scaling + 2.5D `z_index` layering in `src/ui/incursion/incursion_zone_1.gd`
+- [x] T018 [US2] Wire frame-synchronized UFO hull visual scaling (`ufo_visual_scale`), tractor beam polygon/ring geometry, and invariant world-space entity scaling + 2.5D `z_index` layering in `src/ui/incursion/incursion_zone_1.gd`
 - [ ] T019 [US2] Verify US2 GUT tests, `gdlint`, and `gdformat --check`, and commit atomically on `008-dynamic-camera-ufo-scaling`
 
 **Checkpoint**: User Stories 1 and 2 work together cleanly and remain independently verifiable.

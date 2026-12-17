@@ -191,6 +191,8 @@ var _tiled_layers: Array[TiledLayer] = []
 var _mouse_guide_active: bool = false
 var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
 var _active_framing_scale: float = 1.0
+var _active_ufo_visual_scale: float = 1.0
+var _active_beam_width_mult: float = 1.0
 var _scale_flash_active: bool = false
 var _scale_flash_elapsed: float = 0.0
 var _scale_evolution_sfx: AudioStreamPlayer = null
@@ -422,12 +424,12 @@ func _on_scale_evolution_reanchored(_from_scale: int, _to_scale: int) -> void:
 func _on_scale_evolution_progressed(
 	_progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
 ) -> void:
-	if _ufo_node != null:
-		_ufo_node.scale = Vector2.ONE * visual_scale
-	if _ufo_ground_shadow != null:
-		_ufo_ground_shadow.scale = Vector2.ONE * visual_scale
+	if visual_scale > 0.0:
+		_active_ufo_visual_scale = visual_scale
+	if beam_width_mult > 0.0:
+		_active_beam_width_mult = beam_width_mult
 	if _tractor_beam != null:
-		_tractor_beam.scale.x = beam_width_mult
+		_tractor_beam.scale = Vector2.ONE
 	if framing_scale > 0.0:
 		_active_framing_scale = framing_scale
 		_zone_camera.zoom = Vector2.ONE * (1.0 / framing_scale)
@@ -653,7 +655,29 @@ func _sync_from_session() -> void:
 			_tractor_beam_sfx.stop()
 		return
 	var scale_val: float = maxf(incursion.framing_scale, 0.1)
-	_zone_camera.zoom = Vector2(scale_val, scale_val)
+	if incursion.scale_transition != null:
+		var factors: ScaleEvolutionTransition.ScaleFactors = (
+			incursion.scale_transition.get_current_factors()
+		)
+		if factors != null:
+			scale_val = maxf(factors.framing_scale, 0.1)
+			_active_ufo_visual_scale = maxf(factors.ufo_visual_scale, 0.1)
+			_active_beam_width_mult = maxf(factors.beam_width_mult, 0.1)
+	_active_framing_scale = scale_val
+	_zone_camera.zoom = Vector2.ONE * (1.0 / scale_val)
+	if incursion.beam_state != null:
+		var min_sky_y: float = (
+			incursion.airspace_bounds.min_y if incursion.airspace_bounds != null else 80.0
+		)
+		incursion.beam_state.apply_scale_factors(
+			_active_ufo_visual_scale,
+			_active_beam_width_mult,
+			_active_framing_scale,
+			1.0,
+			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			min_sky_y,
+			GROUND_Y
+		)
 	if incursion.flight_state != null:
 		var flight_position: Vector2 = incursion.flight_state.position
 		if incursion.is_retreating or _retreating:
@@ -677,9 +701,7 @@ func _sync_from_session() -> void:
 
 
 func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
-	var state: GameState = GameSession.get_game_state()
-	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
-	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.20)
+	var scale_mult: float = maxf(_active_ufo_visual_scale, 0.1)
 	var hatch_open: bool = (
 		incursion != null
 		and incursion.beam_state != null
@@ -692,15 +714,15 @@ func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
 	if tex_w > 0.0:
 		var s: float = (UFO_BASE_WIDTH_PX * scale_mult) / tex_w
 		_ufo_hull_sprite.scale = Vector2(s, s)
+	if _ufo_node != null:
+		_ufo_node.scale = Vector2.ONE
 
 
 func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	if incursion.is_paused:
 		return
 	var ufo_pos: Vector2 = _ufo_node.position
-	var state: GameState = GameSession.get_game_state()
-	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
-	var scale_mult: float = 1.0 + (float(scale_level - 1) * 0.25)
+	var scale_mult: float = maxf(_active_ufo_visual_scale, 0.1)
 	var ground_point: Vector2 = (
 		incursion.beam_state.ground_contact_point
 		if incursion.beam_state != null
@@ -717,6 +739,8 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 	_ufo_ground_shadow.z_index = shadow_z - 1
 	_beam_ground_ring.z_index = shadow_z
 	_tractor_beam.z_index = shadow_z + 1
+	if _ufo_node != null:
+		_ufo_node.z_index = shadow_z + 2
 
 
 func _setup_tiled_layers() -> void:
