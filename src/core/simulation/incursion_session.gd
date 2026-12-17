@@ -416,6 +416,18 @@ func step_scale_transition(delta: float) -> bool:
 	return false
 
 
+## Synchronizes mid-round scale progression to GameState so the next zone is
+## unlocked for future deployments without mutating upgrade_levels or active_zone.
+func sync_scale_unlock_to_game_state(game_state: GameState) -> void:
+	if game_state == null:
+		return
+	var clamped_scale: int = clampi(
+		current_scale_level, GameState.MIN_SCALE_LEVEL, GameState.MAX_SCALE_LEVEL
+	)
+	if clamped_scale > game_state.scale_level:
+		game_state.scale_level = clamped_scale
+
+
 func _evaluate_scale_progression() -> int:
 	if scale_progression_config == null:
 		return current_scale_level
@@ -428,6 +440,9 @@ func _evaluate_scale_progression() -> int:
 		if scale_transition != null:
 			@warning_ignore("return_value_discarded")
 			scale_transition.start(prev, target, scale_progression_config)
+		# Keep zone_id and inorganic catalog isolated to the starting zone mid-round.
+		if inorganic_spawn_controller != null:
+			inorganic_spawn_controller.zone_id = zone_id
 		@warning_ignore("return_value_discarded")
 		on_scale_level_changed(target)
 	return current_scale_level
