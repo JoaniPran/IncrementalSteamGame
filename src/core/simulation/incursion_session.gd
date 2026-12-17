@@ -399,9 +399,10 @@ func configure_scale_progression(
 	)
 	if p_config != null:
 		scale_progression_config = p_config
-	scale_transition.from_scale = current_scale_level
-	scale_transition.to_scale = current_scale_level
-	scale_transition.is_active = false
+	if scale_transition != null:
+		scale_transition.snap_to_scale(current_scale_level, scale_progression_config)
+		if scale_transition.current_factors != null:
+			set_framing_scale(scale_transition.current_factors.framing_scale)
 
 
 func get_effective_scrap() -> BigNumber:
@@ -416,17 +417,34 @@ func step_scale_transition(delta: float) -> bool:
 	return false
 
 
+## Synchronizes mid-round scale progression to GameState so the next zone is
+## unlocked for future deployments without mutating upgrade_levels or active_zone.
+func sync_scale_unlock_to_game_state(game_state: GameState) -> void:
+	if game_state == null:
+		return
+	var clamped_scale: int = clampi(
+		current_scale_level, GameState.MIN_SCALE_LEVEL, GameState.MAX_SCALE_LEVEL
+	)
+	if clamped_scale > game_state.scale_level:
+		game_state.scale_level = clamped_scale
+
+
 func _evaluate_scale_progression() -> int:
-	if scale_progression_config == null:
+	if scale_progression_config == null or current_scale_level >= GameState.MAX_SCALE_LEVEL:
 		return current_scale_level
+	var max_scale: int = mini(ScaleProgressionConfig.MAX_SCALE, GameState.MAX_SCALE_LEVEL)
 	var target: int = scale_progression_config.resolve_target_scale(
-		current_scale_level, get_effective_scrap(), ScaleProgressionConfig.MAX_SCALE
+		current_scale_level, get_effective_scrap(), max_scale
 	)
 	if target > current_scale_level:
 		var prev: int = current_scale_level
 		current_scale_level = target
 		if scale_transition != null:
-			scale_transition.start(prev, target)
+			@warning_ignore("return_value_discarded")
+			scale_transition.start(prev, target, scale_progression_config)
+		# Keep zone_id and inorganic catalog isolated to the starting zone mid-round.
+		if inorganic_spawn_controller != null:
+			inorganic_spawn_controller.zone_id = zone_id
 		@warning_ignore("return_value_discarded")
 		on_scale_level_changed(target)
 	return current_scale_level

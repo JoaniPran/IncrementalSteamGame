@@ -62,3 +62,87 @@ func test_visual_and_gameplay_multipliers_follow_scale() -> void:
 	# Out-of-range scale levels clamp to the nearest valid tier
 	assert_almost_eq(config.get_ufo_visual_scale(0), 1.0, 1e-6)
 	assert_almost_eq(config.get_framing_scale(99), 2.1, 1e-6)
+
+
+func test_drone_scale_mult_defaults_and_clamping() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	assert_almost_eq(config.get_drone_scale_mult(1), 1.0, 1e-6)
+	assert_almost_eq(config.get_drone_scale_mult(2), 1.5, 1e-6)
+	assert_almost_eq(config.get_drone_scale_mult(3), 2.25, 1e-6)
+	assert_almost_eq(config.get_drone_scale_mult(4), 3.5, 1e-6)
+	assert_almost_eq(config.get_drone_scale_mult(0), 1.0, 1e-6)
+	assert_almost_eq(config.get_drone_scale_mult(99), 3.5, 1e-6)
+
+
+func test_strict_monotonicity_across_scales_1_to_4() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	for s: int in range(ScaleProgressionConfig.MIN_SCALE, ScaleProgressionConfig.MAX_SCALE):
+		assert_true(
+			config.get_threshold(s + 1).gt(config.get_threshold(s)),
+			"Thresholds must be strictly increasing"
+		)
+		assert_gt(
+			config.get_framing_scale(s + 1),
+			config.get_framing_scale(s),
+			"framing_scale must be strictly increasing"
+		)
+		assert_gt(
+			config.get_ufo_visual_scale(s + 1),
+			config.get_ufo_visual_scale(s),
+			"ufo_visual_scale must be strictly increasing"
+		)
+		assert_gt(
+			config.get_beam_width_mult(s + 1),
+			config.get_beam_width_mult(s),
+			"beam_width_mult must be strictly increasing"
+		)
+		assert_gt(
+			config.get_suction_capacity_mult(s + 1),
+			config.get_suction_capacity_mult(s),
+			"suction_capacity_mult must be strictly increasing"
+		)
+		assert_gt(
+			config.get_drone_scale_mult(s + 1),
+			config.get_drone_scale_mult(s),
+			"drone_scale_mult must be strictly increasing"
+		)
+
+
+func test_is_valid_accepts_default_and_rejects_corrupted_configs() -> void:
+	var valid_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	assert_true(valid_cfg.is_valid(), "Default config must be valid")
+
+	var non_monotonic: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	non_monotonic.framing_scale[3] = non_monotonic.framing_scale[2]
+	assert_false(non_monotonic.is_valid(), "Equal adjacent framing_scale must fail validation")
+
+	var missing_key: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	missing_key.drone_scale_mult.erase(4)
+	assert_false(missing_key.is_valid(), "Missing scale 4 drone_scale_mult must fail validation")
+
+	var nan_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	nan_cfg.beam_width_mult[2] = NAN
+	assert_false(nan_cfg.is_valid(), "NaN multiplier must fail validation")
+
+	var inf_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	inf_cfg.ufo_visual_scale[4] = INF
+	assert_false(inf_cfg.is_valid(), "INF multiplier must fail validation")
+
+	var neg_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	neg_cfg.suction_capacity_mult[1] = -1.0
+	assert_false(neg_cfg.is_valid(), "Negative multiplier must fail validation")
+
+
+func test_getters_sanitize_nan_inf_and_negative_values() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	config.framing_scale[2] = NAN
+	config.ufo_visual_scale[2] = INF
+	config.beam_width_mult[2] = -INF
+	config.suction_capacity_mult[2] = -3.0
+	config.drone_scale_mult[2] = 0.0
+
+	assert_almost_eq(config.get_framing_scale(2), 1.0, 1e-6)
+	assert_almost_eq(config.get_ufo_visual_scale(2), 1.0, 1e-6)
+	assert_almost_eq(config.get_beam_width_mult(2), 1.0, 1e-6)
+	assert_almost_eq(config.get_suction_capacity_mult(2), 1.0, 1e-6)
+	assert_almost_eq(config.get_drone_scale_mult(2), 1.0, 1e-6)

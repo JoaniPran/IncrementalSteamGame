@@ -75,7 +75,9 @@ func test_geometry_follows_tilt_with_vertical_shadow_anchor_and_clips_at_ground(
 	var _discarded_75: Array[StringName] = beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
 	var _discarded_76: Array[StringName] = beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 	for _i: int in range(30):
-		var _discarded_78: Array[StringName] = beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		var _discarded_78: Array[StringName] = beam.step(
+			0.016, true, false, ufo_pos, tilt, ground_y
+		)
 
 	# Beam axis converges to coupled_beam_angle(tilt) = clamp(0.25 * 0.5, ±0.18) = 0.125
 	var expected_angle: float = TractorBeamState.coupled_beam_angle(tilt)
@@ -356,7 +358,9 @@ func test_trapezoid_vertices_follow_tilted_axis_with_horizontal_bottom() -> void
 	var _discarded_356: Array[StringName] = beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
 	var _discarded_357: Array[StringName] = beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 	for _i: int in range(30):
-		var _discarded_359: Array[StringName] = beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		var _discarded_359: Array[StringName] = beam.step(
+			0.016, true, false, ufo_pos, tilt, ground_y
+		)
 
 	var verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
 	assert_eq(verts.size(), 4)
@@ -444,7 +448,9 @@ func test_normal_step_drives_pendulum_toward_coupled_target() -> void:
 	var ground_y: float = 820.0
 	var tilt: float = 0.35
 	for _i: int in range(60):
-		var _discarded_447: Array[StringName] = beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+		var _discarded_447: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, tilt, ground_y
+		)
 	var target: float = TractorBeamState.coupled_beam_angle(tilt)
 	assert_almost_eq(
 		beam.beam_tilt_angle_rad, target, 1e-3, "beam angle must converge to the coupled target"
@@ -459,7 +465,9 @@ func test_pendulum_overshoot_bounded_by_fraction() -> void:
 	var target: float = TractorBeamState.coupled_beam_angle(tilt)
 	var peak: float = 0.0
 	for _i: int in range(40):
-		var _discarded_462: Array[StringName] = beam.step(0.008, false, false, ufo_pos, tilt, ground_y)
+		var _discarded_462: Array[StringName] = beam.step(
+			0.008, false, false, ufo_pos, tilt, ground_y
+		)
 		peak = maxf(peak, beam.beam_tilt_angle_rad)
 	assert_gt(peak, target, "2nd-order pendulum must overshoot the coupled target")
 	assert_lte(
@@ -474,7 +482,9 @@ func test_freeze_path_freezes_pendulum_and_force_off_without_reset() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	for _i: int in range(60):
-		var _discarded_477: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+		var _discarded_477: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, 0.35, ground_y
+		)
 	var frozen_angle: float = beam.pendulum.angle_rad
 	var frozen_vel: float = beam.pendulum.angular_velocity_rad_per_s
 	assert_gt(absf(frozen_angle), 0.0, "setup must drive the pendulum to a non-zero angle")
@@ -494,7 +504,9 @@ func test_reset_pendulum_zeroes_angle_and_velocity() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	for _i: int in range(60):
-		var _discarded_497: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+		var _discarded_497: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, 0.35, ground_y
+		)
 	beam.reset_pendulum()
 	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-6)
 	assert_almost_eq(beam.pendulum.angular_velocity_rad_per_s, 0.0, 1e-6)
@@ -505,10 +517,161 @@ func test_pendulum_level_to_zero_levels_beam_angle() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	for _i: int in range(60):
-		var _discarded_508: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+		var _discarded_508: Array[StringName] = beam.step(
+			0.016, false, false, ufo_pos, 0.35, ground_y
+		)
 	assert_gt(absf(beam.pendulum.angle_rad), 0.0, "setup must drive the pendulum away from zero")
 	for _i: int in range(100):
 		beam.pendulum.level_to_zero(0.016)
 		beam.beam_tilt_angle_rad = beam.pendulum.angle_rad
 	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-3)
 	assert_almost_eq(beam.beam_tilt_angle_rad, 0.0, 1e-3)
+
+
+func test_apply_scale_factors_scales_hatch_offset_and_world_origin() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_visual_scale: float = 2.5
+	var beam_width_mult: float = 2.35
+	var framing_scale: float = 2.1
+	beam.apply_scale_factors(ufo_visual_scale, beam_width_mult, framing_scale)
+
+	var expected_offset: Vector2 = TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET * ufo_visual_scale
+	assert_almost_eq(beam.hatch_local_offset.x, expected_offset.x, 1e-6)
+	assert_almost_eq(beam.hatch_local_offset.y, expected_offset.y, 1e-6)
+
+	var ufo_pos: Vector2 = Vector2(960.0, -320.0)
+	var ground_y: float = 820.0
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	var _d2: Array[StringName] = beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+	var expected_origin: Vector2 = ufo_pos + expected_offset
+	assert_almost_eq(beam.hatch_world_origin.x, expected_origin.x, 1e-4)
+	assert_almost_eq(beam.hatch_world_origin.y, expected_origin.y, 1e-4)
+
+
+func test_apply_scale_factors_vertical_reach_covers_scale_4_ceiling() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var framing_scale: float = 2.1
+	var min_sky_y: float = -720.0
+	var ground_y: float = 820.0
+	beam.apply_scale_factors(
+		2.5, 2.35, framing_scale, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, min_sky_y, ground_y
+	)
+
+	var expected_reach: float = maxf(
+		TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH * framing_scale,
+		(ground_y - min_sky_y) * 1.15
+	)
+	assert_almost_eq(beam.effective_vertical_reach, expected_reach, 1e-4)
+	assert_gt(beam.effective_vertical_reach, ground_y - min_sky_y)
+
+	var ceiling_ufo_pos: Vector2 = Vector2(960.0, min_sky_y)
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ceiling_ufo_pos, 0.0, ground_y)
+	var _d2: Array[StringName] = beam.step(0.1, true, false, ceiling_ufo_pos, 0.0, ground_y)
+	assert_true(beam.is_point_in_beam(Vector2(960.0, ground_y)))
+	assert_gt(beam.get_suction_effectiveness_at(Vector2(960.0, ground_y)), 0.0)
+
+
+func test_apply_scale_factors_ground_contact_y_matches_ground_across_tilts() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ground_y: float = 820.0
+	beam.apply_scale_factors(
+		2.5, 2.35, 2.1, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, -720.0, ground_y
+	)
+
+	var tilts: Array[float] = [-0.35, -0.15, 0.0, 0.2, 0.35]
+	var ufo_pos: Vector2 = Vector2(1200.0, -500.0)
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	for tilt: float in tilts:
+		for _i: int in range(25):
+			var _d2: Array[StringName] = beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		assert_almost_eq(beam.ground_contact_point.y, ground_y, 1e-4)
+		assert_almost_eq(beam.beam_axis_ground_intersect.y, ground_y, 1e-2)
+		assert_gt(beam.beam_length, 0.0)
+
+
+func test_apply_scale_factors_sanitizes_nan_inf_and_negative_inputs() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.apply_scale_factors(NAN, INF, -2.0, -1.0, NAN, INF, NAN)
+
+	assert_false(is_nan(beam.hatch_local_offset.x) or is_inf(beam.hatch_local_offset.x))
+	assert_false(is_nan(beam.hatch_local_offset.y) or is_inf(beam.hatch_local_offset.y))
+	assert_almost_eq(beam.hatch_local_offset.y, TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET.y, 1e-6)
+	assert_false(is_nan(beam.effective_width) or is_inf(beam.effective_width))
+	assert_almost_eq(beam.effective_width, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, 1e-6)
+	assert_false(is_nan(beam.effective_vertical_reach) or is_inf(beam.effective_vertical_reach))
+	assert_gte(beam.effective_vertical_reach, TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH)
+
+
+func test_us4_multiplicative_effective_width_combines_base_scale_and_upgrade() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var beam: TractorBeamState = TractorBeamState.new()
+	var base_width: float = 180.0
+	var upgrade_width_mult: float = 1.35
+
+	for scale_level: int in range(
+		ScaleProgressionConfig.MIN_SCALE, ScaleProgressionConfig.MAX_SCALE + 1
+	):
+		var ufo_scale: float = config.get_ufo_visual_scale(scale_level)
+		var beam_mult: float = config.get_beam_width_mult(scale_level)
+		var framing: float = config.get_framing_scale(scale_level)
+		beam.apply_scale_factors(
+			ufo_scale, beam_mult, framing, upgrade_width_mult, base_width, 80.0, 820.0
+		)
+		var expected_width: float = base_width * beam_mult * upgrade_width_mult
+		assert_almost_eq(
+			beam.effective_width,
+			expected_width,
+			1e-4,
+			(
+				"Scale %d effective_width must equal base * beam_width_mult * upgrade_width_mult"
+				% scale_level
+			)
+		)
+
+
+func test_us4_reduced_relative_weight_traction_with_suction_capacity_mult() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var ground_y: float = 820.0
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	var _d2: Array[StringName] = beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+
+	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	heavy_cfg.species_id = &"prior_scale_truck"
+	heavy_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.is_organic = false
+	heavy_cfg.effective_mass = BigNumber.from_non_negative(2.0)
+	heavy_cfg.weight_ratio = 2.0
+	heavy_cfg.scrap_base = BigNumber.from_non_negative(10.0)
+
+	# Scale 1: suction_capacity_mult = 1.0 -> mass 2.0 exceeds base capacity 1.0 (overloaded)
+	var ctrl_s1: AbductionLoopController = AbductionLoopController.new()
+	ctrl_s1.params.max_weight_capacity = 1.0 * config.get_suction_capacity_mult(1)
+	var ent_s1: TerrainEntityState = TerrainEntityState.new()
+	ent_s1.reset(&"truck_s1", heavy_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0)
+	ctrl_s1.register_entity(ent_s1)
+	var _ev1: AbductionFrameEvents = ctrl_s1.step(0.05, ufo_pos, beam, false)
+	assert_true(ent_s1.is_overloaded, "At Scale 1, mass 2.0 must be overloaded")
+	assert_eq(ent_s1.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+	# Scale 2: suction_capacity_mult = 2.5 -> mass 2.0 is now easily lifted (ABDUCTING)
+	var ctrl_s2: AbductionLoopController = AbductionLoopController.new()
+	var mult_s2: float = config.get_suction_capacity_mult(2)
+	ctrl_s2.params.max_weight_capacity = 1.0 * mult_s2
+	var ent_s2: TerrainEntityState = TerrainEntityState.new()
+	ent_s2.reset(&"truck_s2", heavy_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0)
+	ctrl_s2.register_entity(ent_s2)
+	var _ev2: AbductionFrameEvents = ctrl_s2.step(0.05, ufo_pos, beam, false)
+	assert_false(ent_s2.is_overloaded, "At Scale 2, prior-scale mass 2.0 must not be overloaded")
+	assert_eq(ent_s2.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(ent_s2.position.y, ground_y, "Prior-scale entity must lift off ground at Scale 2")
+
+
+func test_compute_effective_width_multiplicative_and_sanitized() -> void:
+	assert_almost_eq(TractorBeamState.compute_effective_width(140.0, 1.5, 2.0), 420.0, 1e-4)
+	assert_almost_eq(
+		TractorBeamState.compute_effective_width(NAN, -1.0, INF),
+		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+		1e-4
+	)

@@ -246,3 +246,107 @@ func test_us4_new_game_and_prestige_reset_scale_level_and_floor() -> void:
 	var prestiged: GameState = state.apply_prestige_reset(BigNumber.zero(), {}, 3000)
 	assert_eq(prestiged.scale_level, 1)
 	assert_true(prestiged.irreversible_scrap_floor.is_zero())
+
+
+func test_us5_scale_level_bounds_are_strictly_1_to_4() -> void:
+	assert_eq(GameState.MIN_SCALE_LEVEL, 1, "MIN_SCALE_LEVEL must be 1")
+	assert_eq(GameState.MAX_SCALE_LEVEL, 4, "MAX_SCALE_LEVEL must be capped at 4 (US5)")
+
+	var state: GameState = GameState.create_new_game(1000)
+	state.scale_level = 0
+	state.sanitize_invariants()
+	assert_eq(state.scale_level, 1, "scale_level < 1 must clamp to 1")
+
+	state.scale_level = 5
+	state.sanitize_invariants()
+	assert_eq(state.scale_level, 4, "scale_level > 4 must clamp to 4")
+
+	state.scale_level = 7
+	var cloned: GameState = state.duplicate_state()
+	assert_eq(cloned.scale_level, 4, "duplicate_state() must clamp scale_level to 4")
+
+
+func test_us5_irreversible_scrap_floor_is_monotonic_across_damage_spending_and_abort() -> void:
+	var eng_def: UpgradeDefinition = UpgradeDefinition.new()
+	eng_def.id = &"eng_hull_01"
+	eng_def.branch = UpgradeDefinition.Branch.ENGINEERING
+	eng_def.base_cost_mantissa = 4.0
+	eng_def.base_cost_exponent = 3
+	eng_def.cost_growth_factor = 2.0
+	eng_def.max_level = 5
+
+	var state: GameState = GameState.create_new_game(1000)
+	state.scrap = BigNumber.try_parse(4.0, 3)
+	state.irreversible_scrap_floor = BigNumber.try_parse(4.0, 3)
+	state.scale_level = 3
+
+	var after_spend: GameState = state.apply_upgrade_purchase(
+		eng_def, BigNumber.try_parse(4.0, 3), 1100
+	)
+	assert_not_null(after_spend)
+	assert_true(after_spend.scrap.is_zero(), "Spending all scrap must reduce scrap to 0")
+	assert_true(
+		after_spend.irreversible_scrap_floor.eq(BigNumber.try_parse(4.0, 3)),
+		"Spending scrap must never decrease irreversible_scrap_floor"
+	)
+	assert_eq(after_spend.scale_level, 3, "Spending scrap must never decrease scale_level")
+
+	var incursion: IncursionSession = IncursionSession.create_zone_1()
+	incursion.current_scale_level = 3
+	incursion.add_pending_loot(BigNumber.try_parse(2.0, 2), BigNumber.try_parse(5.0, 2))
+	incursion.apply_threat_hit(25.0)
+	var after_abort: GameState = after_spend.liquidate_incursion(
+		incursion, IncursionSession.FinishReason.ABORTO_EMERGENCIA, 1200
+	)
+	assert_true(after_abort.scrap.is_zero(), "Abort must discard pending scrap")
+	assert_true(
+		after_abort.irreversible_scrap_floor.eq(BigNumber.try_parse(4.0, 3)),
+		"Hull damage and emergency abort must never decrease irreversible_scrap_floor"
+	)
+	assert_eq(after_abort.scale_level, 3, "Abort must preserve scale_level")
+
+	var small_incursion: IncursionSession = IncursionSession.create_zone_1()
+	small_incursion.current_scale_level = 3
+	small_incursion.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(1.0, 2))
+	var after_small_liq: GameState = after_abort.apply_incursion_liquidation(small_incursion, 1300)
+	assert_true(
+		after_small_liq.irreversible_scrap_floor.eq(BigNumber.try_parse(4.0, 3)),
+		"Liquidating scrap below floor must keep irreversible_scrap_floor monotonic"
+	)
+
+
+func test_us5_escala_4_cap_holds_on_liquidation_and_abort() -> void:
+	var state: GameState = GameState.create_new_game(1000)
+	state.scale_level = 4
+	state.irreversible_scrap_floor = BigNumber.try_parse(4.0, 4)
+
+	var incursion: IncursionSession = IncursionSession.create_zone_1()
+	incursion.current_scale_level = 6
+	incursion.add_pending_loot(BigNumber.try_parse(1.0, 3), BigNumber.try_parse(1.0, 5))
+
+	var liquidated: GameState = state.apply_incursion_liquidation(incursion, 1400)
+	assert_eq(liquidated.scale_level, 4, "Liquidation must cap scale_level at 4")
+
+	var aborted: GameState = state.liquidate_incursion(
+		incursion, IncursionSession.FinishReason.ABORTO_EMERGENCIA, 1500
+	)
+	assert_eq(aborted.scale_level, 4, "Abort must cap scale_level at 4")
+
+
+func test_us5_new_game_and_prestige_reset_from_escala_4_restore_scale_1_and_zero_floor() -> void:
+	var state: GameState = GameState.create_new_game(1000)
+	state.scale_level = 4
+	state.irreversible_scrap_floor = BigNumber.try_parse(4.0, 4)
+	state.active_zone = GameState.ZONE_2_FARM
+
+	var fresh: GameState = GameState.create_new_game(2000)
+	assert_eq(fresh.scale_level, 1, "New Game must restore Escala 1")
+	assert_true(fresh.irreversible_scrap_floor.is_zero(), "New Game must restore scrap floor to 0")
+	assert_eq(fresh.active_zone, GameState.ZONE_1_MICRO_GARDEN)
+
+	var prestiged: GameState = state.apply_prestige_reset(BigNumber.try_parse(1.0, 1), {}, 3000)
+	assert_eq(prestiged.scale_level, 1, "Prestige reset must restore Escala 1")
+	assert_true(
+		prestiged.irreversible_scrap_floor.is_zero(), "Prestige reset must restore scrap floor to 0"
+	)
+	assert_eq(prestiged.active_zone, GameState.ZONE_1_MICRO_GARDEN)

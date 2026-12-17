@@ -38,6 +38,7 @@ signal debug_action_executed(result: DebugActionResult)
 @warning_ignore("unused_signal")
 signal scrap_collected(amount: BigNumber, pending_scrap: BigNumber, effective_scrap: BigNumber)
 signal scale_evolution_started(from_scale: int, to_scale: int)
+signal scale_evolution_reanchored(from_scale: int, to_scale: int)
 signal scale_evolution_progressed(
 	progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
 )
@@ -240,6 +241,11 @@ func start_new_game(confirmed_overwrite: bool = false) -> bool:
 	_game_state = GameState.create_new_game(_clock.now_utc())
 	_startup_save_status = SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
 	_active_incursion = IncursionSession.create_zone_1()
+	_active_incursion.configure_scale_progression(
+		_game_state.scale_level,
+		_game_state.irreversible_scrap_floor,
+		_active_incursion.scale_progression_config
+	)
 	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	_persist_reset(_game_state)
@@ -261,6 +267,11 @@ func start_incursion() -> bool:
 		_active_incursion = IncursionSession.new(GameState.ZONE_2_FARM, 1.35)
 	else:
 		_active_incursion = IncursionSession.create_zone_1()
+	_active_incursion.configure_scale_progression(
+		_game_state.scale_level,
+		_game_state.irreversible_scrap_floor,
+		_active_incursion.scale_progression_config
+	)
 	_apply_upgrade_snapshot()
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
@@ -944,6 +955,38 @@ func get_current_scale_level() -> int:
 	return GameState.MIN_SCALE_LEVEL
 
 
+func get_active_scale_factors() -> ScaleEvolutionTransition.ScaleFactors:
+	if _active_incursion != null:
+		var st: ScaleEvolutionTransition = _active_incursion.scale_transition
+		if st != null and st.is_active and st.current_factors != null:
+			return st.current_factors.duplicate_factors()
+		var cfg: ScaleProgressionConfig = (
+			_active_incursion.scale_progression_config
+			if _active_incursion.scale_progression_config != null
+			else ScaleProgressionConfig.new()
+		)
+		return ScaleEvolutionTransition.ScaleFactors.from_config(
+			cfg, _active_incursion.current_scale_level
+		)
+	var default_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	return ScaleEvolutionTransition.ScaleFactors.from_config(default_cfg, get_current_scale_level())
+
+
+func get_active_drone_scale_mult() -> float:
+	return get_active_scale_factors().drone_scale_mult
+
+
+func get_effective_beam_width() -> float:
+	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
+	return TractorBeamState.compute_effective_width(
+		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, factors.beam_width_mult, 1.0
+	)
+
+
+func get_effective_suction_capacity_mult() -> float:
+	return get_active_scale_factors().suction_capacity_mult
+
+
 func get_irreversible_scrap_floor() -> BigNumber:
 	if _game_state != null and _game_state.irreversible_scrap_floor != null:
 		return _game_state.irreversible_scrap_floor
@@ -979,22 +1022,34 @@ func abort_incursion_emergency() -> void:
 func _step_scale_progression(delta: float) -> void:
 	if _active_incursion == null:
 		return
-	var prev_scale: int = _active_incursion.current_scale_level
+	var prev_scale: int = (
+		_game_state.scale_level if _game_state != null else _active_incursion.current_scale_level
+	)
 	var effective_scrap: BigNumber = get_effective_scrap()
 	if _active_incursion.scale_progression_config != null:
+		var max_scale: int = mini(ScaleProgressionConfig.MAX_SCALE, GameState.MAX_SCALE_LEVEL)
 		var target_scale: int = _active_incursion.scale_progression_config.resolve_target_scale(
-			prev_scale, effective_scrap, ScaleProgressionConfig.MAX_SCALE
+			prev_scale, effective_scrap, max_scale
 		)
 		if target_scale > prev_scale:
 			_active_incursion.current_scale_level = target_scale
-			_active_incursion.scale_transition.start(prev_scale, target_scale)
+			var reanchored: bool = false
+			var st_ref: ScaleEvolutionTransition = _active_incursion.scale_transition
+			if st_ref != null:
+				if not st_ref.is_active or st_ref.to_scale != target_scale:
+					reanchored = st_ref.start(
+						prev_scale, target_scale, _active_incursion.scale_progression_config
+					)
 			if _game_state != null:
 				_game_state.scale_level = maxi(_game_state.scale_level, target_scale)
 				_game_state.irreversible_scrap_floor = BigNumber.max_val(
 					_game_state.irreversible_scrap_floor, effective_scrap
 				)
 				_persist_cycle_update(_game_state)
-			scale_evolution_started.emit(prev_scale, target_scale)
+			if reanchored:
+				scale_evolution_reanchored.emit(prev_scale, target_scale)
+			else:
+				scale_evolution_started.emit(prev_scale, target_scale)
 			@warning_ignore("return_value_discarded")
 			_active_incursion.on_scale_level_changed(target_scale)
 			_emit_threat_frame_events()
@@ -1002,21 +1057,15 @@ func _step_scale_progression(delta: float) -> void:
 	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
 	if st != null and st.is_active:
 		var completed: bool = _active_incursion.step_scale_transition(delta)
-		var cfg: ScaleProgressionConfig = _active_incursion.scale_progression_config
-		var t: float = st.progress
-		var vis_scale: float = 1.0
-		var beam_mult: float = 1.0
-		var frame_scale: float = 1.0
-		if cfg != null:
-			vis_scale = lerpf(
-				cfg.get_ufo_visual_scale(st.from_scale), cfg.get_ufo_visual_scale(st.to_scale), t
+		var factors: ScaleEvolutionTransition.ScaleFactors = st.current_factors
+		(
+			scale_evolution_progressed
+			. emit(
+				st.progress,
+				factors.ufo_visual_scale,
+				factors.beam_width_mult,
+				factors.framing_scale,
 			)
-			beam_mult = lerpf(
-				cfg.get_beam_width_mult(st.from_scale), cfg.get_beam_width_mult(st.to_scale), t
-			)
-			frame_scale = lerpf(
-				cfg.get_framing_scale(st.from_scale), cfg.get_framing_scale(st.to_scale), t
-			)
-		scale_evolution_progressed.emit(t, vis_scale, beam_mult, frame_scale)
+		)
 		if completed:
 			scale_evolution_completed.emit(_active_incursion.current_scale_level)

@@ -105,7 +105,9 @@ func test_incursion_session_step_frame_integrates_tractor_beam_and_releases_enti
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Clear require_fresh_press, then activate beam
-	var _discarded_108: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_108: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	assert_false(session.tractor_beam_active)
 
 	var _discarded_111: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
@@ -132,7 +134,9 @@ func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Activate beam and capture an entity
-	var _discarded_135: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_135: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	var _discarded_136: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	var pause_detected: Array[StringName] = [&"cow_pause"]
 	beam.register_detected_entities(pause_detected)
@@ -193,7 +197,9 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	# Active flight moves UFO toward cursor
 	var start_pos: Vector2 = flight.position
 	var target_pos: Vector2 = Vector2(1300.0, 320.0)
-	var _discarded_196: Array[StringName] = session.step_frame(0.05, target_pos, Vector2.ZERO, false)
+	var _discarded_196: Array[StringName] = session.step_frame(
+		0.05, target_pos, Vector2.ZERO, false
+	)
 	var moved_pos: Vector2 = flight.position
 	var active_vel: Vector2 = flight.velocity
 	assert_gt(moved_pos.x, start_pos.x, "UFO must move toward cursor during active incursion")
@@ -204,12 +210,12 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	var paused_pos: Vector2 = flight.position
 	var paused_tilt: float = flight.tilt_angle_rad
 	assert_eq(flight.velocity, active_vel, "Pause must freeze velocity, not zero it (G3)")
-	var _discarded_207: Array[StringName] = session.step_frame(0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false)
+	var _discarded_207: Array[StringName] = session.step_frame(
+		0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false
+	)
 	assert_eq(flight.position, paused_pos, "Position must freeze while paused")
 	assert_eq(flight.velocity, active_vel, "Velocity must stay frozen while paused")
-	assert_almost_eq(
-		flight.tilt_angle_rad, paused_tilt, 1e-6, "Tilt must freeze while paused"
-	)
+	assert_almost_eq(flight.tilt_angle_rad, paused_tilt, 1e-6, "Tilt must freeze while paused")
 
 	# Unpause and update tilt_angle_rad and framing_scale
 	var _discarded_215: Array[StringName] = session.set_paused(false)
@@ -222,11 +228,11 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	# Finishing round freezes position and velocity
 	session.finish()
 	var finished_pos: Vector2 = flight.position
-	var _discarded_225: Array[StringName] = session.step_frame(0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false)
-	assert_eq(flight.position, finished_pos, "Position must freeze after round finishes")
-	assert_eq(
-		flight.velocity, Vector2.ZERO, "Velocity must be zero after round finishes"
+	var _discarded_225: Array[StringName] = session.step_frame(
+		0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false
 	)
+	assert_eq(flight.position, finished_pos, "Position must freeze after round finishes")
+	assert_eq(flight.velocity, Vector2.ZERO, "Velocity must be zero after round finishes")
 
 
 func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> void:
@@ -245,7 +251,9 @@ func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> 
 
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 	# Clear fresh press and activate beam
-	var _discarded_248: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_248: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	var _discarded_249: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
 
@@ -288,7 +296,9 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Clear fresh press and activate tractor beam
-	var _discarded_291: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_291: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	var _discarded_292: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
 
@@ -354,7 +364,9 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 
 	# Resume, re-activate beam, trigger vocal, then capture at hatch -> vocal_stopped
 	var _discarded_356: Array[StringName] = session.set_paused(false)
-	var _discarded_357: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_357: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	var _discarded_358: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	entity.position = Vector2(mouse_pos.x, 820.0 - 15.0)
@@ -476,7 +488,9 @@ func test_us2_finish_antimatter_forces_beam_off_stops_vocals_and_invulnerability
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Activate beam and acquire a vocal so finish() has something to stop.
-	var _discarded_479: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_479: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	var _discarded_480: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.beam_state.is_suction_enabled(), "Beam should be enabled before finish()")
 
@@ -545,7 +559,9 @@ func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot(
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
-	var _discarded_548: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	var _discarded_548: Array[StringName] = session.step_frame(
+		0.016, mouse_pos, Vector2.ZERO, false
+	)
 	var _discarded_549: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	var entity: TerrainEntityState = _make_abducting_entity(
 		session, &"cow_release_01", Vector2(mouse_pos.x, 820.0 - 40.0)
@@ -618,7 +634,9 @@ func test_us2_pause_freezes_beam_pendulum_without_reset() -> void:
 	pendulum.angle_rad = 0.1
 	pendulum.angular_velocity_rad_per_s = -1.5
 	var _discarded_620: Array[StringName] = session.set_paused(true)
-	var _discarded_621: Array[StringName] = session.step_frame(0.1, session.ufo_spawn_anchor, Vector2.ZERO, true)
+	var _discarded_621: Array[StringName] = session.step_frame(
+		0.1, session.ufo_spawn_anchor, Vector2.ZERO, true
+	)
 
 	assert_almost_eq(
 		pendulum.angle_rad,
@@ -667,10 +685,7 @@ func test_us2_retreat_levels_beam_pendulum_to_zero() -> void:
 		session.step_retreat(0.25)
 
 	assert_almost_eq(
-		pendulum.angle_rad,
-		0.0,
-		1e-2,
-		"retreat must level the beam pendulum toward 0 (G4)"
+		pendulum.angle_rad, 0.0, 1e-2, "retreat must level the beam pendulum toward 0 (G4)"
 	)
 
 
@@ -685,9 +700,7 @@ func test_us2_new_incursion_resets_velocity_tilt_and_pendulum() -> void:
 
 	assert_eq(flight.velocity, Vector2.ZERO, "new incursion must start with velocity 0 (G5)")
 	assert_almost_eq(flight.tilt_angle_rad, 0.0, 1e-6, "new incursion must start with tilt 0 (G5)")
-	assert_almost_eq(
-		pendulum.angle_rad, 0.0, 1e-6, "new incursion must reset pendulum angle (G5)"
-	)
+	assert_almost_eq(pendulum.angle_rad, 0.0, 1e-6, "new incursion must reset pendulum angle (G5)")
 	assert_almost_eq(
 		pendulum.angular_velocity_rad_per_s,
 		0.0,
@@ -736,13 +749,17 @@ func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
 	catalog.max_simultaneous_inorganics = 2
 	session.configure_inorganic_spawner(catalog)
 
-	var _discarded_739: Array[StringName] = session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	var _discarded_739: Array[StringName] = session.step_frame(
+		0.25, Vector2.ZERO, Vector2.ZERO, false
+	)
 	assert_eq(session.consume_pending_inorganic_spawns(), 1)
 	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, 1)
 
 	# Paused freezes spawning
 	var _discarded_744: Array[StringName] = session.set_paused(true)
-	var _discarded_745: Array[StringName] = session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	var _discarded_745: Array[StringName] = session.step_frame(
+		0.25, Vector2.ZERO, Vector2.ZERO, false
+	)
 	assert_eq(session.consume_pending_inorganic_spawns(), 0)
 	var _discarded_747: Array[StringName] = session.set_paused(false)
 
@@ -752,7 +769,9 @@ func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
 
 	# Finish stops spawning
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
-	var _discarded_755: Array[StringName] = session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
+	var _discarded_755: Array[StringName] = session.step_frame(
+		0.25, Vector2.ZERO, Vector2.ZERO, false
+	)
 	assert_eq(session.consume_pending_inorganic_spawns(), 0)
 
 
@@ -780,8 +799,12 @@ func test_us3_inorganic_capture_credits_scrap_resets_streak_no_antimatter_regen(
 	session.abduction_controller.manual_streak = 4
 	session.abduction_controller.params.active_inorganic_bonuses = 2.0
 	# Deploy beam (release fresh press first)
-	var _discarded_783: Array[StringName] = session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
-	var _discarded_784: Array[StringName] = session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var _discarded_783: Array[StringName] = session.step_frame(
+		0.016, Vector2(960.0, 200.0), Vector2.ZERO, false
+	)
+	var _discarded_784: Array[StringName] = session.step_frame(
+		0.25, Vector2(960.0, 200.0), Vector2.ZERO, true
+	)
 
 	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_car_01", 15.0, 1.0, 1.0)
 	var ent: TerrainEntityState = TerrainEntityState.new()
@@ -790,7 +813,9 @@ func test_us3_inorganic_capture_credits_scrap_resets_streak_no_antimatter_regen(
 	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	session.abduction_controller.register_entity(ent)
 
-	var _discarded_793: Array[StringName] = session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var _discarded_793: Array[StringName] = session.step_frame(
+		0.016, Vector2(960.0, 200.0), Vector2.ZERO, true
+	)
 	var events: AbductionFrameEvents = session.get_last_abduction_events()
 
 	assert_eq(events.captured_events.size(), 1)
@@ -815,8 +840,12 @@ func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_imp
 		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
 	)
 	session.abduction_controller.params.active_inorganic_bonuses = 1.5
-	var _discarded_818: Array[StringName] = session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
-	var _discarded_819: Array[StringName] = session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var _discarded_818: Array[StringName] = session.step_frame(
+		0.016, Vector2(960.0, 200.0), Vector2.ZERO, false
+	)
+	var _discarded_819: Array[StringName] = session.step_frame(
+		0.25, Vector2(960.0, 200.0), Vector2.ZERO, true
+	)
 	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_drum", 10.0, 1.0, 1.0)
 
 	for i: int in range(5):
@@ -834,7 +863,9 @@ func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_imp
 		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 		session.abduction_controller.register_entity(ent)
 
-	var _discarded_837: Array[StringName] = session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+	var _discarded_837: Array[StringName] = session.step_frame(
+		0.016, Vector2(960.0, 200.0), Vector2.ZERO, true
+	)
 	var events: AbductionFrameEvents = session.get_last_abduction_events()
 
 	assert_eq(events.captured_events.size(), 5)
@@ -857,7 +888,9 @@ func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> voi
 		ent.reset(&"scrap_nan_1", cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
 		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 		session.abduction_controller.register_entity(ent)
-		var _discarded_860: Array[StringName] = session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
+		var _discarded_860: Array[StringName] = session.step_frame(
+			0.016, Vector2(960.0, 200.0), Vector2.ZERO, true
+		)
 
 	assert_eq(session.pending_scrap.format_display(), "0", "Invalid bonuses must sanitize to 0")
 
@@ -869,7 +902,9 @@ func test_us4_effective_scrap_crossing_triggers_scale_evolution() -> void:
 
 	# Credit 400 M.I. to cross Scale 2 threshold
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
-	var _discarded_872: Array[StringName] = session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
+	var _discarded_872: Array[StringName] = session.step_frame(
+		0.016, Vector2(960.0, 200.0), Vector2.ZERO, false
+	)
 
 	assert_eq(session.current_scale_level, 2, "Crossing 400 M.I. must evolve to scale 2")
 	assert_true(
@@ -902,9 +937,214 @@ func test_us4_effective_scrap_and_scale_transition_contract() -> void:
 	)
 
 	var completed: bool = false
-	for _i: int in range(40):
+	for _i: int in range(70):
 		completed = session.step_scale_transition(0.016)
 		if completed:
 			break
-	assert_true(completed, "step_scale_transition must complete the 0.6s transition")
+	assert_true(completed, "step_scale_transition must complete the 1.0s transition")
 	assert_false(session.scale_transition.is_active, "Transition must deactivate after completion")
+
+
+func test_us4_mid_round_evolution_reclassifies_hostile_threats_to_passive_prey() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var threat_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	threat_cfg.species_id = &"garden_cat_threat"
+	threat_cfg.kind = EntitySpeciesConfig.EntityKind.ORGANIC
+	threat_cfg.is_organic = true
+	threat_cfg.is_hostile_threat = true
+	threat_cfg.scale_tier = 1
+	threat_cfg.base_biomass = BigNumber.from_non_negative(5.0)
+	threat_cfg.weight_ratio = 0.8
+
+	var threat: ThreatState = ThreatState.new()
+	threat.threat_id = &"threat_cat_01"
+	threat.species_config = threat_cfg
+	threat.position = Vector2(960.0, 820.0)
+	threat.ground_y = 820.0
+	threat.reclassify_at_scale = 2
+	threat.is_hostile = true
+	session.threat_controller.threats.append(threat)
+	assert_eq(session.threat_controller.threats.size(), 1)
+
+	# Cross Scale 2 threshold mid-round -> triggers on_scale_level_changed(2)
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	var _d: Array[StringName] = session.step_frame(
+		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
+	)
+
+	assert_eq(session.current_scale_level, 2)
+	assert_eq(
+		session.threat_controller.threats.size(),
+		0,
+		"Reclassified Scale-1 threat must leave threat_controller"
+	)
+	var found_prey: bool = false
+	for ent: TerrainEntityState in session.abduction_controller.entities:
+		if ent != null and ent.entity_id == &"threat_cat_01":
+			found_prey = true
+			assert_false(ent.config.is_hostile_threat)
+			break
+	assert_true(found_prey, "Reclassified threat must be registered as passive prey")
+
+
+func test_us4_zone1_incursion_isolates_catalog_from_zone2_after_mid_round_evolution() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_eq(session.zone_id, IncursionSession.ZONE_1_ID)
+
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	var _d: Array[StringName] = session.step_frame(
+		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
+	)
+
+	assert_eq(session.current_scale_level, 2)
+	assert_eq(
+		session.zone_id,
+		IncursionSession.ZONE_1_ID,
+		"Mid-round evolution in Zone 1 must keep zone_id isolated to Zone 1"
+	)
+	assert_eq(
+		session.inorganic_spawn_controller.zone_id,
+		IncursionSession.ZONE_1_ID,
+		"Inorganic spawn controller must stay bound to Zone 1 catalog mid-round"
+	)
+
+
+func test_us4_mid_round_evolution_preserves_game_state_upgrade_levels() -> void:
+	var state: GameState = GameState.create_new_game()
+	state.upgrade_levels[&"beam_width"] = 2
+	state.upgrade_levels[&"suction_force"] = 3
+
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
+	var _d: Array[StringName] = session.step_frame(
+		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
+	)
+	state.scale_level = session.current_scale_level
+
+	assert_eq(state.scale_level, 2)
+	assert_eq(int(state.upgrade_levels.get(&"beam_width", -1)), 2)
+	assert_eq(int(state.upgrade_levels.get(&"suction_force", -1)), 3)
+	assert_eq(state.upgrade_levels.size(), 2)
+
+
+func test_us5_direct_start_in_escala_2_plus_snaps_framing_without_active_transition() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_scale_progression(3, BigNumber.try_parse(4.0, 3))
+
+	assert_eq(session.current_scale_level, 3, "Session must start directly at Escala 3")
+	assert_false(
+		session.scale_transition.is_active,
+		"Direct start at Escala 2+ must not trigger an active transition"
+	)
+	assert_almost_eq(
+		session.scale_transition.current_factors.framing_scale,
+		1.6,
+		1e-4,
+		"scale_transition.current_factors.framing_scale must snap to Escala 3 (1.6)"
+	)
+	assert_almost_eq(
+		session.framing_scale,
+		1.6,
+		1e-4,
+		"Session framing_scale must snap to Escala 3 (1.6) on direct start"
+	)
+
+
+func test_us5_escala_4_cap_prevents_duplicate_or_excess_transitions() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_scale_progression(4, BigNumber.try_parse(4.0, 4))
+
+	assert_eq(session.current_scale_level, 4)
+	assert_false(session.scale_transition.is_active)
+	assert_almost_eq(session.framing_scale, 2.1, 1e-4)
+
+	session.add_pending_loot(BigNumber.try_parse(5.0, 3), BigNumber.try_parse(1.0, 9))
+	assert_eq(
+		session.current_scale_level,
+		4,
+		"Collecting massive scrap at Escala 4 must stay capped at Escala 4"
+	)
+	assert_false(
+		session.scale_transition.is_active,
+		"Escala 4 cap must never trigger duplicate or out-of-bounds transitions"
+	)
+
+	var clamped_session: IncursionSession = IncursionSession.create_zone_1()
+	clamped_session.configure_scale_progression(6, BigNumber.try_parse(1.0, 6))
+	assert_eq(
+		clamped_session.current_scale_level,
+		4,
+		"configure_scale_progression above Escala 4 must clamp to 4"
+	)
+	assert_almost_eq(clamped_session.framing_scale, 2.1, 1e-4)
+
+
+func test_sync_scale_unlock_to_game_state_promotes_monotonically() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.configure_scale_progression(3, BigNumber.try_parse(5.0, 3))
+	var state: GameState = GameState.create_new_game()
+	assert_eq(state.scale_level, 1)
+	session.sync_scale_unlock_to_game_state(state)
+	assert_eq(state.scale_level, 3)
+	session.sync_scale_unlock_to_game_state(null)
+
+
+func test_entity_under_ufo_shadow_is_abductable_across_scales_1_to_3() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	for scale_level: int in [1, 2, 3]:
+		var session: IncursionSession = IncursionSession.create_zone_1()
+		session.configure_scale_progression(scale_level, config.get_threshold(scale_level))
+		var hover_alt: float = 240.0 * (1.0 + (float(scale_level - 1) * 0.15))
+		session.belt_scroller_hover_altitude = hover_alt
+		session.ground_z_min = 610.0
+		session.ground_z_max = 960.0
+		session.airspace_bounds = SafeAirspaceBounds.new(
+			0.0, 3840.0, 610.0 - hover_alt, 960.0 - hover_alt, 960.0, false
+		)
+		var target_ground: Vector2 = Vector2(1100.0, 920.0)
+		session.flight_state.position = Vector2(target_ground.x, target_ground.y - hover_alt)
+		var factors: ScaleEvolutionTransition.ScaleFactors = (
+			session.scale_transition.get_current_factors()
+		)
+		session.beam_state.apply_scale_factors(
+			factors.ufo_visual_scale,
+			factors.beam_width_mult,
+			factors.framing_scale,
+			1.0,
+			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			session.airspace_bounds.min_y,
+			session.ground_z_max
+		)
+
+		var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+		cfg.species_id = &"cow_shadow_test"
+		cfg.is_organic = true
+		cfg.base_biomass = BigNumber.from_non_negative(10.0)
+		cfg.weight_ratio = 1.0
+		var entity: TerrainEntityState = TerrainEntityState.new()
+		entity.reset(
+			&"cow_s%d" % scale_level, cfg, target_ground, target_ground.y, 400.0, 2000.0, 1.0
+		)
+		session.abduction_controller.register_entity(entity)
+
+		var _prime: Array[StringName] = session.step_frame(
+			0.016, session.flight_state.position, Vector2.ZERO, false
+		)
+		for _i: int in range(10):
+			var _rel: Array[StringName] = session.step_frame(
+				0.02, session.flight_state.position, Vector2.ZERO, true
+			)
+		assert_almost_eq(
+			session.beam_state.ground_contact_point.y,
+			target_ground.y,
+			1.0,
+			(
+				"Scale %d: projected shadow/beam ground_contact_point.y must match entity ground_y"
+				% scale_level
+			)
+		)
+		assert_eq(
+			entity.cycle_state,
+			TerrainEntityState.CycleState.ABDUCTING,
+			"Scale %d: entity under UFO projected shadow must be abductable" % scale_level
+		)
