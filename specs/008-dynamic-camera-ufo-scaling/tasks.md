@@ -122,7 +122,7 @@
 
 ### Tests for User Story 4 (Red) ⚠️
 
-- [ ] T027 [P] [US4] Expand failing GUT unit tests in `tests/unit/simulation/test_tractor_beam_state.gd` for multiplicative `effective_width = base_width * beam_width_mult * upgrade_width_mult` and reduced relative weight traction (`suction_capacity_mult` / entity mass in `AbductionLoopController`) on prior-scale entities
+- [x] T027 [P] [US4] Expand failing GUT unit tests in `tests/unit/simulation/test_tractor_beam_state.gd` for multiplicative `effective_width = base_width * beam_width_mult * upgrade_width_mult` and reduced relative weight traction (`suction_capacity_mult` / entity mass in `AbductionLoopController`) on prior-scale entities
 - [ ] T028 [P] [US4] Expand failing GUT unit tests in `tests/unit/simulation/test_incursion_session.gd` for mid-round evolution threat reclassification (`on_scale_level_changed`), Zone 1/Zone 2 catalog isolation, and preserving `GameState.upgrade_levels`
 - [ ] T029 [P] [US4] Expand failing facade contract tests in `tests/unit/services/test_game_session_contract.gd` for read-only getters `get_current_scale_level()`, `get_active_scale_factors()`, `get_active_drone_scale_mult()`, `get_effective_beam_width()`, and `get_effective_suction_capacity_mult()`
 
