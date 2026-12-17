@@ -152,7 +152,7 @@
 
 ### Implementation for User Story 5 (Green → Refactor)
 
-- [ ] T038 [US5] Update `src/core/simulation/game_state.gd` citing `data-model.md` (`GameState.scale_level`, `GameState.irreversible_scrap_floor`, `GameState.upgrade_levels`) to lower `MAX_SCALE_LEVEL` to `4`, enforce `[1, 4]` bounds, `BigNumber` monotonicity, and clean New Game / Prestige reset
+- [x] T038 [US5] Update `src/core/simulation/game_state.gd` citing `data-model.md` (`GameState.scale_level`, `GameState.irreversible_scrap_floor`, `GameState.upgrade_levels`) to lower `MAX_SCALE_LEVEL` to `4`, enforce `[1, 4]` bounds, `BigNumber` monotonicity, and clean New Game / Prestige reset
 - [ ] T039 [US5] Update `src/core/simulation/incursion_session.gd` for direct `snap_to_scale` initialization when deploying at `Escala 2+`, `Escala 4` cap enforcement, and Pause propagation
 - [ ] T040 [US5] Update `src/services/game_session.gd` to preserve atomic `SaveStore` persistence (`user://saves/`) of `scale_level` and `irreversible_scrap_floor` without touching `SettingsStore` (`user://settings.cfg`), and instant scale reset on New Game / Prestige
 - [ ] T041 [US5] Update `src/ui/mothership/mothership.gd` (pure UI `Control` reflecting `GameSession.get_current_scale_level()` and `GameSession.get_active_scale_factors()` without transition animation) and `src/ui/incursion/incursion_zone_1.gd` so replayed Zone 1 starts directly in active 2.5D framing without transition animation, and `incursion_pause_changed` freezes/resumes transition, delta-driven hull flash, and dedicated evolution SFX (`stream_paused`) at the exact instant

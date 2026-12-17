@@ -4,7 +4,7 @@ extends RefCounted
 const ZONE_1_MICRO_GARDEN: StringName = &"zone_1_micro_garden"
 const ZONE_2_FARM: StringName = &"zone_2_farm"
 const MIN_SCALE_LEVEL: int = 1
-const MAX_SCALE_LEVEL: int = 10
+const MAX_SCALE_LEVEL: int = 4
 
 var biomass: BigNumber = BigNumber.zero()
 var scrap: BigNumber = BigNumber.zero()
@@ -81,7 +81,9 @@ func apply_incursion_liquidation(incursion: IncursionSession, now_utc: int) -> G
 		next.biomass = next.biomass.add(incursion.pending_biomass)
 		next.scrap = next.scrap.add(incursion.pending_scrap)
 		next.irreversible_scrap_floor = BigNumber.max_val(next.irreversible_scrap_floor, next.scrap)
-		next.scale_level = maxi(next.scale_level, incursion.current_scale_level)
+		next.scale_level = clampi(
+			maxi(next.scale_level, incursion.current_scale_level), MIN_SCALE_LEVEL, MAX_SCALE_LEVEL
+		)
 	next.last_saved_utc = maxi(now_utc, 0)
 	return next
 
@@ -94,7 +96,11 @@ func liquidate_incursion(
 	if reason == IncursionSession.FinishReason.ABORTO_EMERGENCIA:
 		var aborted: GameState = duplicate_state()
 		if incursion != null:
-			aborted.scale_level = maxi(aborted.scale_level, incursion.current_scale_level)
+			aborted.scale_level = clampi(
+				maxi(aborted.scale_level, incursion.current_scale_level),
+				MIN_SCALE_LEVEL,
+				MAX_SCALE_LEVEL
+			)
 		if now_utc > 0:
 			aborted.last_saved_utc = now_utc
 		return aborted
