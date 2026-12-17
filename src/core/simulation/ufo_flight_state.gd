@@ -121,10 +121,9 @@ func _apply_movement_physics(
 	input_direction: Vector2,
 	bounds: SafeAirspaceBounds,
 ) -> void:
-	var scale_inv: float = 1.0 / framing_scale
-	var max_speed: float = BASE_KEYBOARD_MAX_SPEED * scale_inv * speed_multiplier
-	var accel: float = BASE_KEYBOARD_ACCEL * scale_inv * speed_multiplier
-	var decel: float = BASE_KEYBOARD_DECEL * scale_inv
+	var max_speed: float = BASE_KEYBOARD_MAX_SPEED * framing_scale * speed_multiplier
+	var accel: float = BASE_KEYBOARD_ACCEL * framing_scale * speed_multiplier
+	var decel: float = BASE_KEYBOARD_DECEL * framing_scale
 
 	var input_len: float = input_direction.length()
 	if input_len > 0.0:

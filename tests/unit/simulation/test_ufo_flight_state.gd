@@ -126,8 +126,8 @@ func test_framing_scale_scales_keyboard_speed_proportionally_and_clamps_tilt() -
 	var bounds_1x: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
 		Vector2(1920.0, 1080.0), 1.0, 820.0
 	)
-	var bounds_half: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
-		Vector2(1920.0, 1080.0), 0.5, 820.0
+	var bounds_2x: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 2.0, 820.0
 	)
 
 	var flight_1x: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
@@ -135,16 +135,16 @@ func test_framing_scale_scales_keyboard_speed_proportionally_and_clamps_tilt() -
 	for _i: int in range(30):
 		flight_1x.step(0.05, Vector2(960.0, 300.0), Vector2(1.0, 0.0), bounds_1x)
 
-	var flight_half: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
-	flight_half.set_framing_scale(0.5)
+	var flight_2x: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
+	flight_2x.set_framing_scale(2.0)
 	for _i: int in range(30):
-		flight_half.step(0.05, Vector2(960.0, 300.0), Vector2(1.0, 0.0), bounds_half)
+		flight_2x.step(0.05, Vector2(960.0, 300.0), Vector2(1.0, 0.0), bounds_2x)
 
 	assert_almost_eq(
-		flight_half.velocity.length(),
+		flight_2x.velocity.length(),
 		flight_1x.velocity.length() * 2.0,
 		1.0,
-		"Halving framing_scale must double world keyboard speed to keep crossing time constant"
+		"Doubling framing_scale must double world keyboard speed to keep crossing time constant"
 	)
 
 	flight_1x.set_tilt_angle(1.5)

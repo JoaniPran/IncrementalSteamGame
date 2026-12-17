@@ -106,7 +106,7 @@
 ### Implementation for User Story 3 (Green → Refactor)
 
 - [x] T023 [US3] Fix and extend `SafeAirspaceBounds.from_viewport(...)` in `src/core/simulation/safe_airspace_bounds.gd` citing `data-model.md` (`SafeAirspaceBounds.min_x`, `SafeAirspaceBounds.max_x`, `SafeAirspaceBounds.min_y`, `SafeAirspaceBounds.max_y`, `SafeAirspaceBounds.ground_y`)
-- [ ] T024 [US3] Update `UfoFlightState` in `src/core/simulation/ufo_flight_state.gd` to scale movement physics proportionally with `framing_scale` and clamp `dt` with `SimulationEngine.MAX_FRAME_DELTA`
+- [x] T024 [US3] Update `UfoFlightState` in `src/core/simulation/ufo_flight_state.gd` to scale movement physics proportionally with `framing_scale` and clamp `dt` with `SimulationEngine.MAX_FRAME_DELTA`
 - [ ] T025 [US3] Implement `screen_to_world(...)` in `src/core/simulation/camera_framing_policy.gd` and wire per-frame pointer projection and proportional airspace bounds into `src/ui/incursion/incursion_zone_1.gd`
 - [ ] T026 [US3] Verify US3 GUT tests, `gdlint`, and `gdformat --check`, and commit atomically on `008-dynamic-camera-ufo-scaling`
 
