@@ -668,4 +668,8 @@ func test_us4_reduced_relative_weight_traction_with_suction_capacity_mult() -> v
 
 func test_compute_effective_width_multiplicative_and_sanitized() -> void:
 	assert_almost_eq(TractorBeamState.compute_effective_width(140.0, 1.5, 2.0), 420.0, 1e-4)
-	assert_almost_eq(TractorBeamState.compute_effective_width(NAN, -1.0, INF), 140.0, 1e-4)
+	assert_almost_eq(
+		TractorBeamState.compute_effective_width(NAN, -1.0, INF),
+		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+		1e-4
+	)
