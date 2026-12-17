@@ -100,7 +100,7 @@
 ### Tests for User Story 3 (Red) ⚠️
 
 - [x] T020 [P] [US3] Expand failing GUT unit tests in `tests/unit/simulation/test_safe_airspace_bounds.gd` covering `visible_size = viewport * framing_scale`, scaled `min_y` ceiling, `max_y` hull clearance with `ufo_visual_scale`, and world-edge clamping
-- [ ] T021 [P] [US3] Expand failing GUT unit tests in `tests/unit/simulation/test_ufo_flight_state.gd` covering proportional speed/accel/decel with `framing_scale`, `MAX_FRAME_DELTA` clamping, and `30` vs `144 FPS` equivalence (`< 2%` deviation)
+- [x] T021 [P] [US3] Expand failing GUT unit tests in `tests/unit/simulation/test_ufo_flight_state.gd` covering proportional speed/accel/decel with `framing_scale`, `MAX_FRAME_DELTA` clamping, and `30` vs `144 FPS` equivalence (`< 2%` deviation)
 - [ ] T022 [P] [US3] Add failing `screen_to_world(...)` unit tests during mid-transition zoom expansion in `tests/unit/simulation/test_camera_framing_policy.gd`
 
 ### Implementation for User Story 3 (Green → Refactor)

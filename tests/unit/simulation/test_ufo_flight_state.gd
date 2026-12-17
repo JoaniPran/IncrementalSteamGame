@@ -326,3 +326,101 @@ func test_step_tilt_leveling_converges_to_zero_without_moving_position() -> void
 	assert_almost_eq(flight.tilt_angle_rad, 0.0, 1e-3, "leveling must converge tilt to 0")
 	assert_eq(flight.position, start_pos, "leveling must not move position")
 	assert_eq(flight.velocity, Vector2(200.0, 0.0), "leveling must not touch velocity")
+
+
+func test_framing_scale_gt_one_scales_speed_accel_decel_proportionally() -> void:
+	var wide_bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		-10000.0, 10000.0, -2000.0, 660.0, 820.0, true
+	)
+	var start_pos: Vector2 = Vector2(960.0, 300.0)
+
+	# Single-step acceleration comparison
+	var accel_1x: UfoFlightState = UfoFlightState.new(start_pos)
+	accel_1x.set_framing_scale(1.0)
+	accel_1x.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+
+	var accel_scale4: UfoFlightState = UfoFlightState.new(start_pos)
+	accel_scale4.set_framing_scale(2.1)
+	accel_scale4.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+
+	assert_almost_eq(
+		accel_scale4.velocity.x,
+		accel_1x.velocity.x * 2.1,
+		1.0,
+		"Acceleration must scale proportionally with framing_scale = 2.1"
+	)
+
+	# Steady-state max speed comparison
+	for _i: int in range(30):
+		accel_1x.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+		accel_scale4.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+
+	assert_almost_eq(
+		accel_scale4.velocity.x,
+		accel_1x.velocity.x * 2.1,
+		1.0,
+		"Max speed must scale proportionally with framing_scale = 2.1"
+	)
+
+	# Single-step deceleration comparison from steady-state speed
+	var speed_1x_before: float = accel_1x.velocity.x
+	var speed_s4_before: float = accel_scale4.velocity.x
+	accel_1x.step(0.05, start_pos, Vector2.ZERO, wide_bounds)
+	accel_scale4.step(0.05, start_pos, Vector2.ZERO, wide_bounds)
+	var decel_1x_drop: float = speed_1x_before - accel_1x.velocity.x
+	var decel_s4_drop: float = speed_s4_before - accel_scale4.velocity.x
+	assert_almost_eq(
+		decel_s4_drop,
+		decel_1x_drop * 2.1,
+		1.0,
+		"Deceleration must scale proportionally with framing_scale = 2.1"
+	)
+
+
+func test_scaled_flight_clamps_delta_with_max_frame_delta() -> void:
+	var wide_bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		-10000.0, 10000.0, -2000.0, 660.0, 820.0, true
+	)
+	var start_pos: Vector2 = Vector2(960.0, 300.0)
+
+	var spike_flight: UfoFlightState = UfoFlightState.new(start_pos)
+	spike_flight.set_framing_scale(1.6)
+	spike_flight.step(5.0, start_pos, Vector2.RIGHT, wide_bounds)
+
+	var clamped_flight: UfoFlightState = UfoFlightState.new(start_pos)
+	clamped_flight.set_framing_scale(1.6)
+	clamped_flight.step(SimulationEngine.MAX_FRAME_DELTA, start_pos, Vector2.RIGHT, wide_bounds)
+
+	assert_almost_eq(spike_flight.position.x, clamped_flight.position.x, 1e-4)
+	assert_almost_eq(spike_flight.velocity.x, clamped_flight.velocity.x, 1e-4)
+
+
+func test_scaled_flight_30_vs_144_fps_equivalence_under_two_percent() -> void:
+	var wide_bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		-10000.0, 10000.0, -2000.0, 660.0, 820.0, true
+	)
+	var start_pos: Vector2 = Vector2(400.0, 200.0)
+	var target_pos: Vector2 = Vector2(2800.0, 500.0)
+
+	var flight_30: UfoFlightState = UfoFlightState.new(start_pos)
+	flight_30.set_framing_scale(2.1)
+	for _i: int in range(15):
+		flight_30.step(1.0 / 30.0, target_pos, Vector2.ZERO, wide_bounds)
+
+	var flight_144: UfoFlightState = UfoFlightState.new(start_pos)
+	flight_144.set_framing_scale(2.1)
+	for _i: int in range(72):
+		flight_144.step(1.0 / 144.0, target_pos, Vector2.ZERO, wide_bounds)
+
+	var total_distance: float = start_pos.distance_to(target_pos)
+	var deviation: float = flight_30.position.distance_to(flight_144.position)
+	assert_lt(
+		deviation / total_distance,
+		0.02,
+		"30 FPS vs 144 FPS scaled trajectory deviation must be < 2%"
+	)
+	assert_gt(
+		flight_144.position.x - start_pos.x,
+		500.0,
+		"framing_scale = 2.1 must cover scaled distance proportionally"
+	)
