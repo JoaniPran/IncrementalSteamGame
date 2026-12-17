@@ -185,10 +185,15 @@ var _retreating: bool = false
 var _invulnerable: bool = false
 var _invulnerable_pulse_phase: float = 0.0
 var _camera_follow: CameraHorizontalFollow = null
+var _camera_framing_policy: CameraFramingPolicy = null
 var _horizontal_tiler: HorizontalTiler = null
 var _tiled_layers: Array[TiledLayer] = []
 var _mouse_guide_active: bool = false
 var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
+var _active_framing_scale: float = 1.0
+var _scale_flash_active: bool = false
+var _scale_flash_elapsed: float = 0.0
+var _scale_evolution_sfx: AudioStreamPlayer = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
@@ -219,6 +224,16 @@ func _ready() -> void:
 	_camera_follow = CameraHorizontalFollow.new(
 		CAMERA_VIEWPORT_HALF_WIDTH, CAMERA_FOLLOW_SMOOTHNESS, WORLD_MIN_X, WORLD_MAX_X, false
 	)
+	_camera_framing_policy = CameraFramingPolicy.new(
+		Vector2(CAMERA_VIEWPORT_HALF_WIDTH * 2.0, 1080.0),
+		GROUND_Y,
+		WORLD_MIN_X,
+		WORLD_MAX_X,
+		-1600.0,
+		1400.0,
+		false,
+	)
+	_camera_framing_policy.smoothness = CAMERA_FOLLOW_SMOOTHNESS
 	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)
 	_setup_tiled_layers()
 	_tractor_beam.visible = false
@@ -226,6 +241,11 @@ func _ready() -> void:
 	_tractor_beam_sfx.bus = GameSession.BUS_SFX
 	if _tractor_beam_sfx.stream == null:
 		_tractor_beam_sfx.stream = _create_beam_loop_stream()
+	_scale_evolution_sfx = AudioStreamPlayer.new()
+	_scale_evolution_sfx.name = "ScaleEvolutionSfx"
+	_scale_evolution_sfx.bus = GameSession.BUS_SFX
+	_scale_evolution_sfx.stream = _create_scale_evolution_stream()
+	add_child(_scale_evolution_sfx)
 	_setup_audio_pool()
 	_apply_zone_visual_profile()
 	BioUiPalette.apply_progress_bar_style(_integrity_bar, BioUiPalette.BIOMASS_NEON)
@@ -332,6 +352,7 @@ func _process(delta: float) -> void:
 		_overload_pulse_phase = 0.0
 	if incursion == null or not incursion.is_paused:
 		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
+		_update_scale_flash(delta)
 	_sync_from_session()
 	_update_camera_follow(delta)
 	_update_tiled_layers()
@@ -346,6 +367,13 @@ func _update_camera_follow(delta: float) -> void:
 		if incursion.beam_state != null
 		else _ufo_node.position.x
 	)
+	if _camera_framing_policy != null:
+		var framing: CameraFramingPolicy.FramingResult = _camera_framing_policy.compute_framing(
+			target_x, _zone_camera.position.x, _active_framing_scale, delta
+		)
+		_zone_camera.position = framing.camera_position
+		_zone_camera.zoom = framing.zoom
+		return
 	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
 	_camera_follow.viewport_half_width = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
 	var result: CameraHorizontalFollow.StepResult = _camera_follow.step(
@@ -354,16 +382,41 @@ func _update_camera_follow(delta: float) -> void:
 	_zone_camera.position.x = result.camera_x
 
 
+func _trigger_scale_evolution_feedback() -> void:
+	_scale_flash_active = true
+	_scale_flash_elapsed = 0.0
+	if _scale_evolution_sfx != null and _scale_evolution_sfx.stream != null:
+		if _scale_evolution_sfx.playing:
+			_scale_evolution_sfx.stop()
+		_scale_evolution_sfx.play()
+
+
+func _update_scale_flash(delta: float) -> void:
+	if not _scale_flash_active or _ufo_hull_sprite == null:
+		return
+	const PEAK_SEC: float = 0.15
+	const TOTAL_SEC: float = 0.60
+	const FLASH_COLOR: Color = Color(1.8, 2.0, 2.2, 1.0)
+	_scale_flash_elapsed += maxf(delta, 0.0)
+	if _scale_flash_elapsed <= PEAK_SEC:
+		var t_in: float = clampf(_scale_flash_elapsed / PEAK_SEC, 0.0, 1.0)
+		_ufo_hull_sprite.modulate = Color.WHITE.lerp(FLASH_COLOR, t_in)
+	elif _scale_flash_elapsed < TOTAL_SEC:
+		var t_out: float = clampf(
+			(_scale_flash_elapsed - PEAK_SEC) / (TOTAL_SEC - PEAK_SEC), 0.0, 1.0
+		)
+		_ufo_hull_sprite.modulate = FLASH_COLOR.lerp(Color.WHITE, t_out)
+	else:
+		_scale_flash_active = false
+		_ufo_hull_sprite.modulate = Color.WHITE
+
+
 func _on_scale_evolution_started(_from_scale: int, _to_scale: int) -> void:
-	if _ufo_hull_sprite != null:
-		var tween: Tween = create_tween()
-		@warning_ignore("return_value_discarded")
-		tween.tween_property(_ufo_hull_sprite, "modulate", Color(1.8, 2.0, 2.2, 1.0), 0.15)
-		@warning_ignore("return_value_discarded")
-		tween.tween_property(_ufo_hull_sprite, "modulate", Color.WHITE, 0.45)
-	if _tractor_beam_sfx != null and _tractor_beam_sfx.stream != null:
-		_tractor_beam_sfx.pitch_scale = 0.72
-		_tractor_beam_sfx.play()
+	_trigger_scale_evolution_feedback()
+
+
+func _on_scale_evolution_reanchored(_from_scale: int, _to_scale: int) -> void:
+	_trigger_scale_evolution_feedback()
 
 
 func _on_scale_evolution_progressed(
@@ -375,12 +428,13 @@ func _on_scale_evolution_progressed(
 		_ufo_ground_shadow.scale = Vector2.ONE * visual_scale
 	if _tractor_beam != null:
 		_tractor_beam.scale.x = beam_width_mult
-	var cam: Camera2D = get_viewport().get_camera_2d() if is_inside_tree() else null
-	if cam != null and framing_scale > 0.0:
-		cam.zoom = Vector2.ONE * (1.0 / framing_scale)
+	if framing_scale > 0.0:
+		_active_framing_scale = framing_scale
+		_zone_camera.zoom = Vector2.ONE * (1.0 / framing_scale)
 
 
 func _on_scale_evolution_completed(_new_scale: int) -> void:
+	_scale_flash_active = false
 	if _ufo_hull_sprite != null:
 		_ufo_hull_sprite.modulate = Color.WHITE
 
@@ -418,6 +472,11 @@ func _connect_session_signals() -> void:
 	if not GameSession.scale_evolution_started.is_connected(_on_scale_evolution_started):
 		var err_ss: Error = GameSession.scale_evolution_started.connect(_on_scale_evolution_started)
 		assert(err_ss == OK)
+	if not GameSession.scale_evolution_reanchored.is_connected(_on_scale_evolution_reanchored):
+		var err_sr: Error = GameSession.scale_evolution_reanchored.connect(
+			_on_scale_evolution_reanchored
+		)
+		assert(err_sr == OK)
 	if not GameSession.scale_evolution_progressed.is_connected(_on_scale_evolution_progressed):
 		var err_sp: Error = GameSession.scale_evolution_progressed.connect(
 			_on_scale_evolution_progressed
@@ -468,6 +527,14 @@ func _disconnect_session_signals() -> void:
 		GameSession.tractor_beam_overload_changed.disconnect(_on_tractor_beam_overload_changed)
 	if GameSession.incursion_retreat_started.is_connected(_on_incursion_retreat_started):
 		GameSession.incursion_retreat_started.disconnect(_on_incursion_retreat_started)
+	if GameSession.scale_evolution_started.is_connected(_on_scale_evolution_started):
+		GameSession.scale_evolution_started.disconnect(_on_scale_evolution_started)
+	if GameSession.scale_evolution_reanchored.is_connected(_on_scale_evolution_reanchored):
+		GameSession.scale_evolution_reanchored.disconnect(_on_scale_evolution_reanchored)
+	if GameSession.scale_evolution_progressed.is_connected(_on_scale_evolution_progressed):
+		GameSession.scale_evolution_progressed.disconnect(_on_scale_evolution_progressed)
+	if GameSession.scale_evolution_completed.is_connected(_on_scale_evolution_completed):
+		GameSession.scale_evolution_completed.disconnect(_on_scale_evolution_completed)
 	if GameSession.incursion_invulnerability_changed.is_connected(
 		_on_incursion_invulnerability_changed
 	):
@@ -653,6 +720,10 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 
 
 func _setup_tiled_layers() -> void:
+	_orbital_sky_layer.z_index = -30
+	_far_horizon_parallax.z_index = -20
+	_midground_parallax.z_index = -10
+	_ground_layer.z_index = 0
 	_register_tiled_layer(_orbital_sky_layer, 0.0)
 	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)
 	_register_tiled_layer(_midground_parallax, PARALLAX_MID_SCROLL_FACTOR)
@@ -679,11 +750,10 @@ func _register_tiled_layer(layer: Node2D, factor: float) -> void:
 
 func _update_tiled_layers() -> void:
 	var camera_x: float = _zone_camera.position.x
-	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1)
-	var half_view: float = CAMERA_VIEWPORT_HALF_WIDTH / zoom_x
+	var viewport_width: float = CAMERA_VIEWPORT_HALF_WIDTH * 2.0
 	for tiled: TiledLayer in _tiled_layers:
-		var positions: Array[float] = _horizontal_tiler.tile_positions(
-			tiled.factor, camera_x, PARALLAX_CENTER_X, half_view
+		var positions: Array[float] = _horizontal_tiler.tile_positions_for_framing(
+			tiled.factor, camera_x, PARALLAX_CENTER_X, viewport_width, _active_framing_scale
 		)
 		for i: int in range(positions.size()):
 			if i >= tiled.copies.size():
@@ -1564,6 +1634,34 @@ func _create_blender_burst_stream() -> AudioStreamWAV:
 			* 0.16
 			* env
 		)
+		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
+		pcm_data[i * 2] = pcm_i16 & 0xFF
+		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = BEAM_SFX_SAMPLE_RATE
+	wav.stereo = false
+	wav.loop_mode = AudioStreamWAV.LOOP_DISABLED
+	wav.data = pcm_data
+	return wav
+
+
+func _create_scale_evolution_stream() -> AudioStreamWAV:
+	const DURATION_SEC: float = 0.65
+	const START_FREQ_HZ: float = 220.0
+	const END_FREQ_HZ: float = 660.0
+	var sample_count: int = int(roundf(float(BEAM_SFX_SAMPLE_RATE) * DURATION_SEC))
+	var pcm_data: PackedByteArray = PackedByteArray()
+	var resize_err: int = pcm_data.resize(sample_count * 2)
+	if resize_err != OK:
+		return AudioStreamWAV.new()
+	var phase: float = 0.0
+	for i: int in range(sample_count):
+		var progress: float = float(i) / float(maxi(sample_count - 1, 1))
+		var freq: float = lerpf(START_FREQ_HZ, END_FREQ_HZ, progress)
+		phase += TAU * freq / float(BEAM_SFX_SAMPLE_RATE)
+		var env: float = sin(PI * progress)
+		var sample_val: float = (sin(phase) + 0.35 * sin(phase * 2.0)) * 0.18 * env
 		var pcm_i16: int = clampi(int(roundf(sample_val * 32767.0)), -32768, 32767)
 		pcm_data[i * 2] = pcm_i16 & 0xFF
 		pcm_data[i * 2 + 1] = (pcm_i16 >> 8) & 0xFF
