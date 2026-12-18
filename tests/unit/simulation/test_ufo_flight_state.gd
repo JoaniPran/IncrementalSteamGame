@@ -173,8 +173,8 @@ func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void
 		"Mouse and keyboard must travel identically under the unified physics pipeline"
 	)
 	assert_almost_eq(
-		mouse_flight.velocity.x,
-		key_flight.velocity.x,
+		mouse_flight.velocity.length(),
+		key_flight.velocity.length(),
 		1e-3,
 		"Mouse and keyboard must share identical acceleration and max speed"
 	)

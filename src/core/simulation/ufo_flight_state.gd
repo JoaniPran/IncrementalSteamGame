@@ -15,6 +15,9 @@ const BASE_KEYBOARD_DECEL: float = 4200.0
 const MAX_TILT_ANGLE_RAD: float = 0.35
 const TILT_PER_SPEED: float = 0.00045
 const TILT_SMOOTHNESS: float = 8.0
+const DRIFT_ACTIVATION_FRACTION: float = 0.25
+const DRIFT_REST_FRACTION: float = 0.05
+const DRIFT_ANGLE_GATE_RAD: float = deg_to_rad(10.0)
 
 var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var velocity: Vector2 = Vector2.ZERO
@@ -24,6 +27,9 @@ var keyboard_entry_mouse_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var tilt_angle_rad: float = 0.0
 var framing_scale: float = 1.0
 var speed_multiplier: float = 1.0
+var drift: UfoDriftState = UfoDriftState.new()
+var drift_activation_fraction: float = 0.25
+var drift_rest_fraction: float = 0.05
 
 
 func _init(initial_position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR) -> void:
@@ -101,6 +107,7 @@ func step(
 		input_direction = keyboard_dir.normalized()
 
 	_apply_movement_physics(safe_dt, input_direction, bounds)
+	_apply_drift(safe_dt, bounds)
 
 	if control_mode == ControlMode.KEYBOARD:
 		target_world_pos = position
@@ -146,3 +153,26 @@ func _update_tilt(dt: float) -> void:
 func _update_tilt_to_target(dt: float, target: float) -> void:
 	var k: float = 1.0 - exp(-TILT_SMOOTHNESS * dt)
 	tilt_angle_rad = lerpf(tilt_angle_rad, target, k)
+
+
+func configure_drift(visible_width_px: float, airspace_span_px: float) -> void:
+	drift.configure(visible_width_px, airspace_span_px)
+
+
+func _apply_drift(safe_dt: float, bounds: SafeAirspaceBounds) -> void:
+	var max_h_speed: float = BASE_KEYBOARD_MAX_SPEED * framing_scale
+	var activated: bool = (
+		absf(velocity.x) > DRIFT_ACTIVATION_FRACTION * max_h_speed
+		and absf(tilt_angle_rad) > DRIFT_ANGLE_GATE_RAD
+	)
+	var target: Vector2 = drift.compute_target(tilt_angle_rad) if activated else Vector2.ZERO
+	drift.step(target, safe_dt)
+	position = bounds.clamp_position(position + drift.drift_velocity * safe_dt)
+
+
+func step_drift_leveling(dt: float) -> void:
+	drift.level_to_zero(dt)
+
+
+func reset_drift() -> void:
+	drift.reset()
