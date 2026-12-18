@@ -109,7 +109,9 @@ func test_compute_target_saturates_at_max_tilt() -> void:
 
 	var negative: Vector2 = drift.compute_target(-UfoDriftState.MAX_TILT_ANGLE_RAD)
 	assert_almost_eq(negative.x, -max_lateral, 1e-6)
-	assert_almost_eq(negative.y, -max_lift, 1e-6, "lift must stay upward (negative) for negative tilt")
+	assert_almost_eq(
+		negative.y, -max_lift, 1e-6, "lift must stay upward (negative) for negative tilt"
+	)
 
 
 func test_compute_target_matches_contract_formula() -> void:
@@ -171,17 +173,23 @@ func test_step_clamps_target_to_bounds() -> void:
 	over_x.step(Vector2(500.0, 0.0), 0.1)
 	var at_max_x: UfoDriftState = _make_state()
 	at_max_x.step(Vector2(_max_lateral(at_max_x), 0.0), 0.1)
-	assert_almost_eq(over_x.drift_offset.x, at_max_x.drift_offset.x, 1e-9, "target.x clamps to +5% width")
+	assert_almost_eq(
+		over_x.drift_offset.x, at_max_x.drift_offset.x, 1e-9, "target.x clamps to +5% width"
+	)
 
 	var over_y: UfoDriftState = _make_state()
 	over_y.step(Vector2(0.0, 100.0), 0.1)
-	assert_almost_eq(over_y.drift_offset.y, 0.0, 1e-9, "positive target.y clamps to 0 (lift is upward-only)")
+	assert_almost_eq(
+		over_y.drift_offset.y, 0.0, 1e-9, "positive target.y clamps to 0 (lift is upward-only)"
+	)
 
 	var under_y: UfoDriftState = _make_state()
 	under_y.step(Vector2(0.0, -500.0), 0.1)
 	var at_min_y: UfoDriftState = _make_state()
 	at_min_y.step(Vector2(0.0, -_max_lift(at_min_y)), 0.1)
-	assert_almost_eq(under_y.drift_offset.y, at_min_y.drift_offset.y, 1e-9, "target.y clamps to -10% span")
+	assert_almost_eq(
+		under_y.drift_offset.y, at_min_y.drift_offset.y, 1e-9, "target.y clamps to -10% span"
+	)
 
 
 func test_step_matches_closed_form_analytical_solution() -> void:
@@ -196,8 +204,12 @@ func test_step_matches_closed_form_analytical_solution() -> void:
 
 	var expected_x: float = _closed_form_component(target.x, dt, min_lateral, max_lateral)
 	var expected_y: float = _closed_form_component(target.y, dt, min_lift, 0.0)
-	assert_almost_eq(drift.drift_offset.x, expected_x, 1e-4, "step must use closed-form solution (x)")
-	assert_almost_eq(drift.drift_offset.y, expected_y, 1e-4, "step must use closed-form solution (y)")
+	assert_almost_eq(
+		drift.drift_offset.x, expected_x, 1e-4, "step must use closed-form solution (x)"
+	)
+	assert_almost_eq(
+		drift.drift_offset.y, expected_y, 1e-4, "step must use closed-form solution (y)"
+	)
 
 
 func test_step_hard_clamp_pins_offset_and_zeroes_velocity_per_axis() -> void:
@@ -207,7 +219,9 @@ func test_step_hard_clamp_pins_offset_and_zeroes_velocity_per_axis() -> void:
 	var lateral: UfoDriftState = _make_state()
 	for _i: int in range(120):
 		lateral.step(Vector2(max_lateral, 0.0), 0.005)
-	assert_almost_eq(lateral.drift_offset.x, max_lateral, 1e-6, "lateral clamp pins exact +5% width")
+	assert_almost_eq(
+		lateral.drift_offset.x, max_lateral, 1e-6, "lateral clamp pins exact +5% width"
+	)
 	assert_almost_eq(lateral.drift_velocity.x, 0.0, 1e-6, "clamped lateral axis must zero velocity")
 
 	var lift: UfoDriftState = _make_state()

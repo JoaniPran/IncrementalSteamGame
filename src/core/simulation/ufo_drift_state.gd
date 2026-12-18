@@ -31,20 +31,17 @@ func compute_target(tilt_angle_rad: float) -> Vector2:
 	var max_lateral_px: float = MAX_DRIFT_LATERAL_FRACTION * visible_width_px
 	var max_lift_px: float = MAX_DRIFT_LIFT_FRACTION * airspace_span_px
 	var lateral_frac: float = clampf(
-		(abs_tilt - DRIFT_ANGLE_GATE_RAD) / (MAX_TILT_ANGLE_RAD - DRIFT_ANGLE_GATE_RAD),
-		0.0,
-		1.0
+		(abs_tilt - DRIFT_ANGLE_GATE_RAD) / (MAX_TILT_ANGLE_RAD - DRIFT_ANGLE_GATE_RAD), 0.0, 1.0
 	)
 	var lift_frac: float = clampf(
-		(sin(abs_tilt) - sin(DRIFT_ANGLE_GATE_RAD))
-		/ (sin(MAX_TILT_ANGLE_RAD) - sin(DRIFT_ANGLE_GATE_RAD)),
+		(
+			(sin(abs_tilt) - sin(DRIFT_ANGLE_GATE_RAD))
+			/ (sin(MAX_TILT_ANGLE_RAD) - sin(DRIFT_ANGLE_GATE_RAD))
+		),
 		0.0,
 		1.0
 	)
-	return Vector2(
-		signf(tilt_angle_rad) * max_lateral_px * lateral_frac,
-		-max_lift_px * lift_frac
-	)
+	return Vector2(signf(tilt_angle_rad) * max_lateral_px * lateral_frac, -max_lift_px * lift_frac)
 
 
 func step(target: Vector2, dt: float) -> void:

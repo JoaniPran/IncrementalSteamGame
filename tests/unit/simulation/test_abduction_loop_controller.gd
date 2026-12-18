@@ -468,9 +468,7 @@ func test_us3_suction_lift_speed_scales_with_level_and_is_fps_independent() -> v
 		SuctionPenalty.lift_speed_multiplier(0.25, level_1.max_weight_capacity)
 		/ SuctionPenalty.lift_speed_multiplier(0.25, level_0.max_weight_capacity)
 	)
-	var expected_ratio: float = (
-		(level_1.suction_power / level_0.suction_power) * penalty_recovery
-	)
+	var expected_ratio: float = (level_1.suction_power / level_0.suction_power) * penalty_recovery
 	assert_almost_eq(
 		lift_ratio,
 		expected_ratio,

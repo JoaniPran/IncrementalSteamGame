@@ -62,7 +62,10 @@ func test_lift_speed_multiplier_canonical_curve() -> void:
 
 func test_lift_speed_multiplier_floor_guaranteed_at_ratio_one() -> void:
 	assert_almost_eq(
-		SuctionPenalty.lift_speed_multiplier(1.0, 1.0), 0.10, 1e-6, "ratio == 1.0 => exact 10% floor"
+		SuctionPenalty.lift_speed_multiplier(1.0, 1.0),
+		0.10,
+		1e-6,
+		"ratio == 1.0 => exact 10% floor"
 	)
 	assert_gte(
 		SuctionPenalty.lift_speed_multiplier(1.001, 1.0),

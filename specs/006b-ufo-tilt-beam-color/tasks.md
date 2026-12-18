@@ -66,7 +66,7 @@ description: "Task list for feature implementation — Deriva Inercial por Tilt 
 
 - [x] T010 [US1] Modificar `src/core/simulation/incursion_session.gd` (+`.uid`) según `data-model.md §5` y `contracts/ufo-drift-weight-penalty-contract.md §5–§6` (depende de T006, T008): añadir `_configure_drift()` privado que invoca `flight_state.configure_drift(SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x·framing_scale, airspace_bounds.max_y − airspace_bounds.min_y)`; llamarlo en `_init`, al final de `set_framing_scale(scale)` y cuando la UI reescriba `airspace_bounds`/`framing_scale` (belt-scroller `_configure_belt_scroller_session` y `_update_camera_follow` mutan `airspace_bounds` directamente: exponer `reconfigure_drift()` público o enrutar por `set_framing_scale` para que `airspace_span_px`/`visible_width_px` no queden desactualizados); en `finish(reason)` añadir `flight_state.reset_drift()` (FR-008/G4). Sin cambios de firma en la API pública. — Issue #299
 
-- [ ] T011 Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` (gdtoolkit) y resolver todos los hallazgos en los archivos nuevos/modificados de esta iteración (Principio II). (requiere T006–T010) — Issue #300
+- [x] T011 Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` (gdtoolkit) y resolver todos los hallazgos en los archivos nuevos/modificados de esta iteración (Principio II). (requiere T006–T010) — Issue #300
 
 - [ ] T012 Ejecutar `godot --headless -s tests/tools/verify_core_coverage.gd` y confirmar PASS `100.0% coverage & purity` para `res://src/core/` (Principio III). (requiere T006–T010; paralelo con T011) — Issue #301
 
