@@ -1210,6 +1210,30 @@ func test_set_framing_scale_reconfigures_drift_dimensions() -> void:
 	)
 
 
+func test_reconfigure_drift_refreshes_dimensions_after_airspace_mutation() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+
+	# Simulate the belt-scroller rewriting airspace_bounds and framing_scale directly.
+	session.airspace_bounds = SafeAirspaceBounds.new(0.0, 3840.0, 100.0, 700.0, 820.0, false)
+	session.framing_scale = 0.5
+
+	session.reconfigure_drift()
+
+	assert_almost_eq(
+		flight.drift.visible_width_px,
+		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * 0.5,
+		1e-6,
+		"reconfigure_drift must refresh visible_width_px from the current framing_scale"
+	)
+	assert_almost_eq(
+		flight.drift.airspace_span_px,
+		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
+		1e-6,
+		"reconfigure_drift must refresh airspace_span_px from the current airspace_bounds"
+	)
+
+
 func test_new_incursion_starts_with_zero_drift() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	assert_eq(

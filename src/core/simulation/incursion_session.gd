@@ -71,6 +71,7 @@ func _init(
 	airspace_bounds = SafeAirspaceBounds.new()
 	flight_state = UfoFlightState.new(ufo_spawn_anchor)
 	flight_state.set_framing_scale(framing_scale)
+	_configure_drift()
 	beam_state = TractorBeamState.new()
 	abduction_controller = AbductionLoopController.new()
 	last_abduction_events = AbductionFrameEvents.new()
@@ -190,6 +191,18 @@ func set_framing_scale(scale: float) -> void:
 		airspace_bounds.horizontal_bounded
 	)
 	flight_state.position = airspace_bounds.clamp_position(flight_state.position)
+	_configure_drift()
+
+
+func _configure_drift() -> void:
+	flight_state.configure_drift(
+		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * framing_scale,
+		airspace_bounds.max_y - airspace_bounds.min_y
+	)
+
+
+func reconfigure_drift() -> void:
+	_configure_drift()
 
 
 func step_frame(
@@ -456,6 +469,7 @@ func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void
 	is_retreating = true
 	is_invulnerable = true
 	flight_state.velocity = Vector2.ZERO
+	flight_state.reset_drift()
 	@warning_ignore("return_value_discarded")
 	beam_state.force_off()
 	tractor_beam_active = false
