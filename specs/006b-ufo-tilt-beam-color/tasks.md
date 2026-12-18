@@ -68,7 +68,7 @@ description: "Task list for feature implementation — Deriva Inercial por Tilt 
 
 - [x] T011 Ejecutar `gdlint src/ tests/` y `gdformat --check src/ tests/` (gdtoolkit) y resolver todos los hallazgos en los archivos nuevos/modificados de esta iteración (Principio II). (requiere T006–T010) — Issue #300
 
-- [ ] T012 Ejecutar `godot --headless -s tests/tools/verify_core_coverage.gd` y confirmar PASS `100.0% coverage & purity` para `res://src/core/` (Principio III). (requiere T006–T010; paralelo con T011) — Issue #301
+- [x] T012 Ejecutar `godot --headless -s tests/tools/verify_core_coverage.gd` y confirmar PASS `100.0% coverage & purity` para `res://src/core/` (Principio III). (requiere T006–T010; paralelo con T011) — Issue #301
 
 **Checkpoint**: dominio puro implementado, en verde, 100% cubierto y con lint/formato limpios.
 
