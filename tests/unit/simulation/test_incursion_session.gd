@@ -1022,8 +1022,10 @@ func test_us4_mid_round_evolution_preserves_game_state_upgrade_levels() -> void:
 	state.scale_level = session.current_scale_level
 
 	assert_eq(state.scale_level, 2)
-	assert_eq(int(state.upgrade_levels.get(&"beam_width", -1)), 2)
-	assert_eq(int(state.upgrade_levels.get(&"suction_force", -1)), 3)
+	var beam_width_lvl: int = state.upgrade_levels.get(&"beam_width", -1)
+	assert_eq(beam_width_lvl, 2)
+	var suction_force_lvl: int = state.upgrade_levels.get(&"suction_force", -1)
+	assert_eq(suction_force_lvl, 3)
 	assert_eq(state.upgrade_levels.size(), 2)
 
 
@@ -1148,3 +1150,116 @@ func test_entity_under_ufo_shadow_is_abductable_across_scales_1_to_3() -> void:
 			TerrainEntityState.CycleState.ABDUCTING,
 			"Scale %d: entity under UFO projected shadow must be abductable" % scale_level
 		)
+
+
+## 006b — deriva: finish() anula, set_framing_scale reconfigura, reset y pausa (FR-008/G4/G5)
+
+
+func test_finish_annuls_drift_instantly_and_freezes_lateral_position() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+
+	flight.drift.drift_offset = Vector2(40.0, -20.0)
+	flight.drift.drift_velocity = Vector2(10.0, -5.0)
+	flight.position = Vector2(1100.0, 400.0)
+	flight.velocity = Vector2(120.0, -40.0)
+
+	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+
+	assert_eq(
+		flight.drift.drift_offset,
+		Vector2.ZERO,
+		"finish() must annul drift offset instantly (FR-008/G4)"
+	)
+	assert_eq(flight.drift.drift_velocity, Vector2.ZERO, "finish() must zero drift velocity")
+	assert_eq(flight.velocity, Vector2.ZERO, "finish() must zero flight velocity")
+	assert_eq(
+		flight.position,
+		Vector2(1100.0, 400.0),
+		"finish() must freeze lateral position (no residual drift slide)"
+	)
+
+
+func test_set_framing_scale_reconfigures_drift_dimensions() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+
+	assert_almost_eq(
+		flight.drift.visible_width_px,
+		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x,
+		1e-6,
+		"default drift width must equal 1920 at framing_scale 1.0 (G5)"
+	)
+	assert_almost_eq(
+		flight.drift.airspace_span_px,
+		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
+		1e-6,
+		"default drift span must equal airspace max_y - min_y"
+	)
+
+	session.set_framing_scale(0.5)
+	assert_almost_eq(
+		flight.drift.visible_width_px,
+		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * 0.5,
+		1e-6,
+		"drift width must follow framing_scale (G5)"
+	)
+	assert_almost_eq(
+		flight.drift.airspace_span_px,
+		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
+		1e-6,
+		"drift span must be recomputed from the rescaled airspace bounds"
+	)
+
+
+func test_reconfigure_drift_refreshes_dimensions_after_airspace_mutation() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+
+	# Simulate the belt-scroller rewriting airspace_bounds and framing_scale directly.
+	session.airspace_bounds = SafeAirspaceBounds.new(0.0, 3840.0, 100.0, 700.0, 820.0, false)
+	session.framing_scale = 0.5
+
+	session.reconfigure_drift()
+
+	assert_almost_eq(
+		flight.drift.visible_width_px,
+		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * 0.5,
+		1e-6,
+		"reconfigure_drift must refresh visible_width_px from the current framing_scale"
+	)
+	assert_almost_eq(
+		flight.drift.airspace_span_px,
+		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
+		1e-6,
+		"reconfigure_drift must refresh airspace_span_px from the current airspace_bounds"
+	)
+
+
+func test_new_incursion_starts_with_zero_drift() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	assert_eq(
+		session.flight_state.drift.drift_offset,
+		Vector2.ZERO,
+		"new incursion must start with zero drift offset (FR-008/G5)"
+	)
+	assert_eq(
+		session.flight_state.drift.drift_velocity,
+		Vector2.ZERO,
+		"new incursion must start with zero drift velocity"
+	)
+
+
+func test_pause_freezes_drift_exactly() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	var flight: UfoFlightState = session.flight_state
+	flight.drift.drift_offset = Vector2(30.0, -15.0)
+	flight.drift.drift_velocity = Vector2(5.0, -3.0)
+
+	var _d: Array[StringName] = session.set_paused(true)
+	var _e: Array[StringName] = session.step_frame(
+		0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false
+	)
+
+	assert_eq(flight.drift.drift_offset, Vector2(30.0, -15.0), "pause must freeze drift offset")
+	assert_eq(flight.drift.drift_velocity, Vector2(5.0, -3.0), "pause must freeze drift velocity")
