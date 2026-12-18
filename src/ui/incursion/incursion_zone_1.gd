@@ -92,8 +92,9 @@ const SCRAP_SCREW_TEXTURE: Texture2D = preload(
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
 
-const PARALLAX_FAR_SCROLL_FACTOR: float = 0.45
-const PARALLAX_MID_SCROLL_FACTOR: float = 0.22
+const PARALLAX_FAR_SCROLL_FACTOR: float = 0.82
+const PARALLAX_MID_SCROLL_FACTOR: float = 0.60
+const PARALLAX_TRANSITION_SCROLL_FACTOR: float = 0.0
 const PARALLAX_CENTER_X: float = 960.0
 const TILE_WIDTH: float = 3840.0
 const TILE_COPY_COUNT: int = 8
@@ -201,6 +202,7 @@ var _scale_evolution_sfx: AudioStreamPlayer = null
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
 @onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
 @onready var _midground_parallax: Node2D = %MidgroundParallax
+@onready var _horizon_transition_parallax: Node2D = %HorizonTransitionParallax
 @onready var _ground_layer: Node2D = %Ground25DLayer
 @onready var _ufo_ground_shadow: Sprite2D = %UfoGroundShadow
 @onready var _ufo_node: Node2D = %UfoNode
@@ -791,10 +793,12 @@ func _setup_tiled_layers() -> void:
 	_far_horizon_parallax.z_index = -20
 	_midground_parallax.z_index = -10
 	_ground_layer.z_index = 0
+	_horizon_transition_parallax.z_index = 10
 	_register_tiled_layer(_orbital_sky_layer, 0.0)
 	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)
 	_register_tiled_layer(_midground_parallax, PARALLAX_MID_SCROLL_FACTOR)
 	_register_tiled_layer(_ground_layer, 0.0)
+	_register_tiled_layer(_horizon_transition_parallax, PARALLAX_TRANSITION_SCROLL_FACTOR)
 
 
 func _register_tiled_layer(layer: Node2D, factor: float) -> void:

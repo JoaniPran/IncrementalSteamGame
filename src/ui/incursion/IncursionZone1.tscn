@@ -1,10 +1,14 @@
-[gd_scene load_steps=6 format=3 uid="uid://gy4ipwbgt07d"]
+[gd_scene load_steps=10 format=3 uid="uid://gy4ipwbgt07d"]
 
 [ext_resource type="Script" uid="uid://bld5u1pc4ihop" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
 [ext_resource type="PackedScene" uid="uid://tso8mvreq6g3" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" uid="uid://c0xxh5m85aajl" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/ufo_closed.png" id="4_ufo1"]
-[ext_resource type="Texture2D" uid="uid://jrslky6ah27t" path="res://assets/sprites/bio-harvest-2.5D/ufo_shadow.png" id="5_shadow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/ufo_shadow.png" id="5_shadow"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_tile.jpg" id="6_garden_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/midground_hills_tile.png" id="7_midground_hills"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/far_mountains_tile.png" id="8_far_mountains"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/horizon_transition_tile.png" id="9_horizon_transition"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")
@@ -18,7 +22,7 @@ limit_smoothed = true
 
 [node name="OrbitalSkyLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 1
+z_index = -30
 
 [node name="SkyRect" type="ColorRect" parent="OrbitalSkyLayer"]
 offset_left = -800.0
@@ -48,70 +52,42 @@ default_color = Color(0.06, 0.06, 0.08, 1)
 
 [node name="FarHorizonParallax" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 2
+z_index = -20
 
-[node name="FarMountains" type="Polygon2D" parent="FarHorizonParallax"]
-color = Color(0.29, 0.43, 0.62, 1)
-polygon = PackedVector2Array(-600, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2600, 460, 3000, 290, 3400, 450, 3820, 310, 4300, 540, 4300, 620, -600, 620)
-
-[node name="FarMountainsInk" type="Line2D" parent="FarHorizonParallax"]
-points = PackedVector2Array(-600, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2600, 460, 3000, 290, 3400, 450, 3820, 310, 4300, 540)
-width = 3.5
-default_color = Color(0.06, 0.06, 0.08, 1)
-joint_mode = 2
+[node name="FarMountainsSprite" type="Sprite2D" parent="FarHorizonParallax"]
+texture_repeat = 2
+position = Vector2(0, 90)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("8_far_mountains")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 500)
 
 [node name="MidgroundParallax" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 3
+z_index = -10
 
-[node name="MidHills" type="Polygon2D" parent="MidgroundParallax"]
-color = Color(0.27, 0.57, 0.31, 1)
-polygon = PackedVector2Array(-600, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 525, 2920, 430, 3420, 520, 3920, 435, 4420, 545, 4420, 620, -600, 620)
-
-[node name="MidHillsInk" type="Line2D" parent="MidgroundParallax"]
-points = PackedVector2Array(-600, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 525, 2920, 430, 3420, 520, 3920, 435, 4420, 545)
-width = 3.5
-default_color = Color(0.06, 0.06, 0.08, 1)
-joint_mode = 2
-
-[node name="BarnSilhouette" type="Polygon2D" parent="MidgroundParallax"]
-position = Vector2(360, 470)
-color = Color(0.76, 0.24, 0.22, 1)
-polygon = PackedVector2Array(-48, 70, -48, 0, 0, -34, 48, 0, 48, 70)
-
-[node name="BarnInk" type="Line2D" parent="MidgroundParallax"]
-position = Vector2(360, 470)
-points = PackedVector2Array(-48, 70, -48, 0, 0, -34, 48, 0, 48, 70)
-closed = true
-width = 3.0
-default_color = Color(0.06, 0.06, 0.08, 1)
+[node name="MidgroundHills" type="Sprite2D" parent="MidgroundParallax"]
+texture_repeat = 2
+position = Vector2(0, 80)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("7_midground_hills")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 500)
 
 [node name="Ground25DLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 4
+z_index = 0
 
-[node name="GroundDepthBand" type="Polygon2D" parent="Ground25DLayer"]
-color = Color(0.36, 0.72, 0.28, 1)
-polygon = PackedVector2Array(-200, 540, 4040, 540, 4040, 980, -200, 980)
-
-[node name="GroundMidStrip" type="Polygon2D" parent="Ground25DLayer"]
-color = Color(0.31, 0.64, 0.24, 1)
-polygon = PackedVector2Array(-200, 760, 4040, 760, 4040, 980, -200, 980)
-
-[node name="PerspectiveStripeLeft" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(640, 540, 640, 980)
-width = 3.0
-default_color = Color(0.24, 0.52, 0.19, 0.85)
-
-[node name="PerspectiveStripeCenter" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(1920, 540, 1920, 980)
-width = 3.0
-default_color = Color(0.24, 0.52, 0.19, 0.85)
-
-[node name="PerspectiveStripeRight" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(3200, 540, 3200, 980)
-width = 3.0
-default_color = Color(0.24, 0.52, 0.19, 0.85)
+[node name="GroundDepthBand" type="Sprite2D" parent="Ground25DLayer"]
+texture_repeat = 2
+position = Vector2(0, 540)
+scale = Vector2(0.46875, 0.46875)
+texture = ExtResource("6_garden_ground")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 8192, 938.667)
 
 [node name="GroundVolumeBase" type="ColorRect" parent="Ground25DLayer"]
 offset_left = -200.0
@@ -120,15 +96,23 @@ offset_right = 4040.0
 offset_bottom = 1280.0
 color = Color(0.36, 0.25, 0.16, 1)
 
-[node name="GroundHorizonInk" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(-200, 540, 4040, 540)
-width = 4.0
-default_color = Color(0.06, 0.06, 0.08, 1)
-
 [node name="GroundFrontEdgeInk" type="Line2D" parent="Ground25DLayer"]
 points = PackedVector2Array(-200, 980, 4040, 980)
 width = 4.0
 default_color = Color(0.06, 0.06, 0.08, 1)
+
+[node name="HorizonTransitionParallax" type="Node2D" parent="."]
+unique_name_in_owner = true
+z_index = 10
+
+[node name="HorizonTransitionStrip" type="Sprite2D" parent="HorizonTransitionParallax"]
+texture_repeat = 2
+position = Vector2(0, 345)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("9_horizon_transition")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 250)
 
 [node name="ShadowAndRingLayer" type="Node2D" parent="."]
 z_index = 5
