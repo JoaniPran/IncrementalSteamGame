@@ -108,7 +108,6 @@ func _step_substep(
 	var vocal_threshold: float = _sanitize_non_negative(params.liftoff_vocal_threshold_px)
 	var any_overloaded: bool = false
 	beam_state.has_overloaded_inorganic = false
-	var max_suction_bn: BigNumber = BigNumber.from_non_negative(params.max_weight_capacity)
 
 	for entity: TerrainEntityState in entities:
 		if entity == null or not entity.is_active or entity.config == null:
@@ -135,10 +134,8 @@ func _step_substep(
 			absf(entity.ground_y - beam_state.ground_contact_point.y) <= depth_radius
 		)
 		var in_beam: bool = suction_eff > 0.0 and in_depth
-		var is_heavy: bool = (
-			not entity.config.effective_mass.lte(max_suction_bn)
-			if is_inorganic
-			else entity.config.weight_ratio > params.max_weight_capacity
+		var is_heavy: bool = SuctionPenalty.is_overloaded(
+			entity.config.weight_ratio, params.max_weight_capacity
 		)
 
 		if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
@@ -192,8 +189,13 @@ func _step_substep(
 			var along: float = (entity.position - hatch_origin).dot(beam_dir)
 			var axis_point: Vector2 = hatch_origin + (beam_dir * along)
 			var lateral_offset: Vector2 = axis_point - entity.position
-			var resistance: float = maxf(entity.config.resistance_factor, 0.1)
-			var lift_speed: float = (params.suction_power * (0.5 + suction_eff)) / resistance
+			var lift_speed: float = (
+				params.suction_power
+				* (0.5 + suction_eff)
+				* SuctionPenalty.lift_speed_multiplier(
+					entity.config.weight_ratio, params.max_weight_capacity
+				)
+			)
 			if is_inorganic:
 				lift_speed *= INORGANIC_LIFT_SPEED_MULT
 			var target_vel: Vector2 = (

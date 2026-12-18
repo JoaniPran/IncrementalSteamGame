@@ -461,7 +461,22 @@ func test_us3_suction_lift_speed_scales_with_level_and_is_fps_independent() -> v
 
 	var y_level_0: float = _run_suction_lift(0, 1.0 / 60.0, 30)
 	var lift_ratio: float = (820.0 - y_30) / (820.0 - y_level_0)
-	assert_almost_eq(lift_ratio, 1.25, 0.01, "Lift speed must scale by 1 + 0.25 per internal level")
+	# 006b: level scaling is compound (FR-014). Upgrading suction raises both
+	# suction_power (×1.25) and max_weight_capacity (×1.25), which shrinks the
+	# weight_ratio penalty, so the effective lift-speed ratio exceeds the flat 1.25.
+	var penalty_recovery: float = (
+		SuctionPenalty.lift_speed_multiplier(0.25, level_1.max_weight_capacity)
+		/ SuctionPenalty.lift_speed_multiplier(0.25, level_0.max_weight_capacity)
+	)
+	var expected_ratio: float = (
+		(level_1.suction_power / level_0.suction_power) * penalty_recovery
+	)
+	assert_almost_eq(
+		lift_ratio,
+		expected_ratio,
+		0.01,
+		"Lift speed must scale by suction_power × weight-penalty recovery per level (FR-014)"
+	)
 
 
 func test_us3_suction_negative_levels_sanitize_to_base() -> void:
