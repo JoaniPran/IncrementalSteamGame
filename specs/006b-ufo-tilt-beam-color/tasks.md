@@ -82,7 +82,7 @@ description: "Task list for feature implementation — Deriva Inercial por Tilt 
 
 - [x] T014 Ejecutar la suite GUT completa headless: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit` y confirmar 0 fallos. — Issue #303
 
-- [ ] T015 Commit atómico (Conventional Commits) sobre la rama activa del spec (`develop/sprint-2-006b`, **sin sub-ramas por HU**): emparejar cada `.gd` nuevo/modificado con su `.uid` (`ufo_drift_state.gd`, `suction_penalty.gd`, `ufo_flight_state.gd`, `abduction_loop_controller.gd`, `incursion_session.gd`, y sus tests); si Godot reescribiera algún `.tscn`, commitarlo junto a su `.uid` (Principio VII). — Issue #304
+- [x] T015 Commit atómico (Conventional Commits) sobre la rama activa del spec (`develop/sprint-2-006b`, **sin sub-ramas por HU**): emparejar cada `.gd` nuevo/modificado con su `.uid` (`ufo_drift_state.gd`, `suction_penalty.gd`, `ufo_flight_state.gd`, `abduction_loop_controller.gd`, `incursion_session.gd`, y sus tests); si Godot reescribiera algún `.tscn`, commitarlo junto a su `.uid` (Principio VII). — Issue #304
 
 **Checkpoint**: feature integrada, `.uid` comprometidos, suite GUT completa en verde.
 
