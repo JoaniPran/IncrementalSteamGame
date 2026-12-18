@@ -1022,8 +1022,10 @@ func test_us4_mid_round_evolution_preserves_game_state_upgrade_levels() -> void:
 	state.scale_level = session.current_scale_level
 
 	assert_eq(state.scale_level, 2)
-	assert_eq(int(state.upgrade_levels.get(&"beam_width", -1)), 2)
-	assert_eq(int(state.upgrade_levels.get(&"suction_force", -1)), 3)
+	var beam_width_lvl: int = state.upgrade_levels.get(&"beam_width", -1)
+	assert_eq(beam_width_lvl, 2)
+	var suction_force_lvl: int = state.upgrade_levels.get(&"suction_force", -1)
+	assert_eq(suction_force_lvl, 3)
 	assert_eq(state.upgrade_levels.size(), 2)
 
 

@@ -78,7 +78,7 @@ description: "Task list for feature implementation — Deriva Inercial por Tilt 
 
 **Propósito**: Validar que el dominio modificado compila e integra sin romper la escena/fachada existentes (sin cambios de `.tscn`), generar/emparejar los `.uid`, y correr la suite completa como gate final.
 
-- [ ] T013 Ejecutar `godot --headless --import` y luego `godot --headless --quit` para compilar estrictamente (warnings de tipado en ERROR), validar el grafo de escenas y generar los `.uid` de los archivos nuevos (`src/core/simulation/ufo_drift_state.gd.uid`, `src/core/simulation/suction_penalty.gd.uid`, `tests/unit/simulation/test_ufo_drift_state.gd.uid`, `tests/unit/simulation/test_suction_penalty.gd.uid`). — Issue #302
+- [x] T013 Ejecutar `godot --headless --import` y luego `godot --headless --quit` para compilar estrictamente (warnings de tipado en ERROR), validar el grafo de escenas y generar los `.uid` de los archivos nuevos (`src/core/simulation/ufo_drift_state.gd.uid`, `src/core/simulation/suction_penalty.gd.uid`, `tests/unit/simulation/test_ufo_drift_state.gd.uid`, `tests/unit/simulation/test_suction_penalty.gd.uid`). — Issue #302
 
 - [ ] T014 Ejecutar la suite GUT completa headless: `godot --headless -s addons/gut/gut_cmdln.gd -gdir=res://tests/unit -ginclude_subdirs -gexit` y confirmar 0 fallos. — Issue #303
 

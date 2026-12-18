@@ -11,6 +11,7 @@ func _make_active_beam(ufo_pos: Vector2) -> TractorBeamState:
 	var beam: TractorBeamState = TractorBeamState.new()
 	beam.require_fresh_press = false
 	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
 	return beam
 
@@ -217,6 +218,7 @@ func test_us3_ground_patrol_stays_within_bounds_and_clamps_to_ground() -> void:
 	var controller: AbductionLoopController = _create_controller()
 	var ufo_pos: Vector2 = Vector2(200.0, 200.0)
 	var beam: TractorBeamState = TractorBeamState.new()
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 
 	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_patrol", 5.0, 1.0, 0.25)
@@ -226,6 +228,7 @@ func test_us3_ground_patrol_stays_within_bounds_and_clamps_to_ground() -> void:
 	controller.register_entity(ent)
 
 	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
 		assert_gte(ent.position.x, 900.0)
@@ -248,6 +251,7 @@ func test_us3_beam_detection_lifting_and_soft_centering() -> void:
 	controller.register_entity(ent)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -326,6 +330,7 @@ func test_us3_free_fall_on_beam_off_clamps_to_ground_and_resets_streak() -> void
 	controller.register_entity(ent)
 
 	# Turn beam off -> transitions to FREE_FALL and resets manual_streak to 0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	var release_events: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.FREE_FALL)
@@ -334,6 +339,7 @@ func test_us3_free_fall_on_beam_off_clamps_to_ground_and_resets_streak() -> void
 
 	# Simulate falling until landing on ground_y = 820.0 with zero ground penetration
 	for _i: int in range(180):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		assert_lte(ent.position.y, 820.0, "Free fall must never penetrate below ground_y")
 
@@ -353,6 +359,7 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	ent_30.reset(&"ant_30", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	ctrl_30.register_entity(ent_30)
 	for _i: int in range(90):
+		@warning_ignore("return_value_discarded")
 		ctrl_30.step(1.0 / 30.0, ufo_pos, beam_30, false)
 		assert_lte(ent_30.position.y, 820.0)
 
@@ -363,6 +370,7 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	ent_144.reset(&"ant_144", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	ctrl_144.register_entity(ent_144)
 	for _i: int in range(432):
+		@warning_ignore("return_value_discarded")
 		ctrl_144.step(1.0 / 144.0, ufo_pos, beam_144, false)
 		assert_lte(ent_144.position.y, 820.0)
 
@@ -373,6 +381,7 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	ent_spike.reset(&"ant_spike", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	ctrl_spike.register_entity(ent_spike)
 	for _i: int in range(40):
+		@warning_ignore("return_value_discarded")
 		ctrl_spike.step(0.25, ufo_pos, beam_spike, false)
 		assert_lte(ent_spike.position.y, 820.0)
 
@@ -406,6 +415,7 @@ func _run_suction_lift(level: int, frame_dt: float, steps: int) -> float:
 	)
 	controller.register_entity(ent)
 	for _i: int in range(steps):
+		@warning_ignore("return_value_discarded")
 		controller.step(frame_dt, ufo_pos, beam, false)
 	return ent.position.y
 
@@ -423,6 +433,7 @@ func test_us3_suction_upgrade_unlocks_boulder_beast_heavy() -> void:
 	)
 	anchored.register_entity(anchored_ent)
 	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
 		anchored.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(anchored_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
@@ -437,6 +448,7 @@ func test_us3_suction_upgrade_unlocks_boulder_beast_heavy() -> void:
 	)
 	lifted.register_entity(lifted_ent)
 	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
 		lifted.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(lifted_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -583,6 +595,7 @@ func test_us3_has_active_abduction_flag_reflects_abducting_entities() -> void:
 	ent.reset(&"ant_flag_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	controller.register_entity(ent)
 
+	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
 	assert_true(controller.has_active_abduction(), "Abducting prey must set the flag")
@@ -609,6 +622,7 @@ func test_us3_radial_force_center_lifts_faster_than_edge() -> void:
 	controller.register_entity(edge)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(center.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -636,6 +650,7 @@ func test_us3_retention_damps_lateral_velocity_when_ship_moves() -> void:
 	var max_lateral_speed: float = 0.0
 	for _i: int in range(60):
 		ufo_pos = Vector2(ufo_pos.x + 30.0, ufo_pos.y)
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		var perp: Vector2 = Vector2(-beam.beam_direction.y, beam.beam_direction.x)
 		var lateral_speed: float = absf(ent.velocity.dot(perp))
@@ -667,6 +682,7 @@ func test_us3_beam_color_reflects_min_radial_efficiency_and_prey_stay_white() ->
 	controller.register_entity(edge)
 
 	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	# Beam color reflects the minimum radial efficiency across ABDUCTING prey (edge prey).
@@ -690,6 +706,7 @@ func test_us3_overload_red_beam_without_active_prey_tint() -> void:
 	heavy.reset(&"heavy_color_01", heavy_cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	controller.register_entity(heavy)
 
+	@warning_ignore("return_value_discarded")
 	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
@@ -719,8 +736,10 @@ func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> v
 
 	# Beam off -> prey ejected laterally, falls and lands.
 	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	for _i: int in range(400):
+		@warning_ignore("return_value_discarded")
 		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
@@ -740,7 +759,7 @@ func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> v
 func _make_us2_inorganic_config(
 	id_val: StringName, weight_val: float, scrap_val: float = 10.0, capture_radius_val: float = 16.0
 ) -> EntitySpeciesConfig:
-	var cfg := EntitySpeciesConfig.new()
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
 	cfg.species_id = id_val
 	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.INORGANIC_SCRAP
 	cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
@@ -775,6 +794,7 @@ func test_us2_inorganic_weight_boundary_1_0_lifts_vs_1_0001_anchored() -> void:
 	controller.register_entity(heavy_ent)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
@@ -819,6 +839,7 @@ func test_us2_mixed_beam_light_inorganic_lifts_while_heavy_overloads() -> void:
 
 	for _i: int in range(15):
 		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(light_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -847,6 +868,7 @@ func test_us2_inorganic_heavy_inertia_sway_keeps_visual_scale_one() -> void:
 
 	for _i: int in range(30):
 		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -873,9 +895,11 @@ func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut
 
 	for _i: int in range(30):
 		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_lt(ent.position.y, 820.0)
 
+	@warning_ignore("return_value_discarded")
 	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	var release_events: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
@@ -892,7 +916,9 @@ func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut
 		var ev: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
 			landed = true
-			assert_eq(ev.captures.size(), 0, "Early release fall must grant 0 M.I. / 0 captures")
+			assert_eq(
+				ev.captured_events.size(), 0, "Early release fall must grant 0 M.I. / 0 captures"
+			)
 			break
 	assert_true(landed)
 	assert_almost_eq(ent.position.y, 820.0, 1e-4)
@@ -981,11 +1007,13 @@ func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause(
 
 	var ev_light: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
 	assert_eq(ev_light.captured_events.size(), 1)
-	assert_true(ev_light.captured_events[0].get("is_inorganic", false))
+	var light_is_inorganic: bool = ev_light.captured_events[0].get("is_inorganic", false)
+	assert_true(light_is_inorganic)
 	var shake_after_light: float = controller.get_shake_amplitude()
 	assert_gt(shake_after_light, 0.0)
 
 	# Pause must freeze shake decay
+	@warning_ignore("return_value_discarded")
 	@warning_ignore("return_value_discarded")
 	controller.step(0.5, ufo_pos, beam, true)
 	assert_almost_eq(
@@ -996,6 +1024,7 @@ func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause(
 	)
 
 	# Unpause decays shake
+	@warning_ignore("return_value_discarded")
 	@warning_ignore("return_value_discarded")
 	controller.step(0.5, ufo_pos, beam, false)
 	assert_lt(controller.get_shake_amplitude(), shake_after_light)
@@ -1031,6 +1060,7 @@ func _run_weighted_lift(
 	ent.reset(&"weighted_lift", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	controller.register_entity(ent)
 	for _i: int in range(steps):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	return ent.position.y
 
@@ -1062,6 +1092,7 @@ func test_unified_is_heavy_inorganic_keys_off_weight_ratio_not_effective_mass() 
 	controller.register_entity(heavy_ent)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(
@@ -1112,12 +1143,15 @@ func test_ratio_one_floor_entity_releases_and_falls_on_beam_off() -> void:
 	controller.register_entity(ent)
 
 	for _i: int in range(40):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_lt(ent.position.y, 820.0, "ratio 1.0 must lift at the guaranteed floor")
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
 
 	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_eq(
 		ent.cycle_state,
@@ -1126,6 +1160,7 @@ func test_ratio_one_floor_entity_releases_and_falls_on_beam_off() -> void:
 	)
 
 	for _i: int in range(200):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
 			break
@@ -1145,11 +1180,13 @@ func test_weight_penalized_lift_freezes_exactly_on_pause() -> void:
 	controller.register_entity(ent)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_lt(ent.position.y, 820.0)
 
 	var frozen_pos: Vector2 = ent.position
 	var frozen_vel: Vector2 = ent.velocity
+	@warning_ignore("return_value_discarded")
 	controller.step(0.5, ufo_pos, beam, true)
 	assert_eq(ent.position, frozen_pos, "pause must freeze weighted lift position")
 	assert_eq(ent.velocity, frozen_vel, "pause must freeze weighted lift velocity")
