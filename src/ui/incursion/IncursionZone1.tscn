@@ -5,10 +5,10 @@
 [ext_resource type="PackedScene" uid="uid://c0xxh5m85aajl" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/ufo_closed.png" id="4_ufo1"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/ufo_shadow.png" id="5_shadow"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_tile.jpg" id="6_garden_ground"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/midground_hills_tile.png" id="7_midground_hills"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/far_mountains_tile.png" id="8_far_mountains"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/horizon_transition_tile.png" id="9_horizon_transition"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg" id="6_garden_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png" id="7_midground_hills"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png" id="8_far_mountains"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_horizon_transition_tile.png" id="9_horizon_transition"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")

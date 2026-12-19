@@ -49,6 +49,30 @@ const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/
 const UFO_CLOSED_TEXTURE: Texture2D = preload(
 	"res://assets/sprites/bio-harvest-2.5D/ufo_closed.png"
 )
+const GARDEN_FAR_MOUNTAINS_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png"
+)
+const GARDEN_MIDGROUND_HILLS_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png"
+)
+const GARDEN_GROUND_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg"
+)
+const GARDEN_HORIZON_TRANSITION_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/garden_horizon_transition_tile.png"
+)
+const FARM_FAR_MOUNTAINS_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/far_mountains_tile.png"
+)
+const FARM_MIDGROUND_HILLS_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/midground_hills_tile.png"
+)
+const FARM_GROUND_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/garden_ground_tile.jpg"
+)
+const FARM_HORIZON_TRANSITION_TEXTURE: Texture2D = preload(
+	"res://assets/sprites/bio-harvest-2.5D/horizon_transition_tile.png"
+)
 const UFO_OPEN_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ufo_open.png")
 const UFO_BASE_WIDTH_PX: float = 200.0
 const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant.png")
@@ -242,6 +266,7 @@ func _ready() -> void:
 	)
 	_camera_framing_policy.smoothness = CAMERA_FOLLOW_SMOOTHNESS
 	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)
+	_apply_zone_background_textures()
 	_setup_tiled_layers()
 	_tractor_beam.visible = false
 	_beam_ground_ring.visible = false
@@ -270,6 +295,31 @@ func _ready() -> void:
 func _is_zone_2_active() -> bool:
 	var state: GameState = GameSession.get_game_state()
 	return state != null and state.active_zone == GameState.ZONE_2_FARM
+
+
+func _apply_zone_background_textures() -> void:
+	var is_farm: bool = _is_zone_2_active()
+	var far_sprite: Sprite2D = (
+		_far_horizon_parallax.get_node_or_null("FarMountainsSprite") as Sprite2D
+	)
+	if far_sprite != null:
+		far_sprite.texture = FARM_FAR_MOUNTAINS_TEXTURE if is_farm else GARDEN_FAR_MOUNTAINS_TEXTURE
+	var mid_sprite: Sprite2D = _midground_parallax.get_node_or_null("MidgroundHills") as Sprite2D
+	if mid_sprite != null:
+		mid_sprite.texture = (
+			FARM_MIDGROUND_HILLS_TEXTURE if is_farm else GARDEN_MIDGROUND_HILLS_TEXTURE
+		)
+	var ground_sprite: Sprite2D = _ground_layer.get_node_or_null("GroundDepthBand") as Sprite2D
+	if ground_sprite != null:
+		ground_sprite.texture = FARM_GROUND_TEXTURE if is_farm else GARDEN_GROUND_TEXTURE
+	var transition_sprite: Sprite2D = (
+		_horizon_transition_parallax.get_node_or_null("HorizonTransitionStrip") as Sprite2D
+	)
+	if transition_sprite != null:
+		transition_sprite.texture = (
+			FARM_HORIZON_TRANSITION_TEXTURE if is_farm else GARDEN_HORIZON_TRANSITION_TEXTURE
+		)
+	_horizon_transition_parallax.visible = true
 
 
 func _apply_zone_visual_profile() -> void:
