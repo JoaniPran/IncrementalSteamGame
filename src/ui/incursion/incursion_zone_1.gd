@@ -978,7 +978,15 @@ func _beam_surface_color(
 	if is_ov:
 		return overload_col
 	if beam.has_active_prey:
-		var gradient: Color = TractorBeamState.suction_color(beam.active_radial_efficiency)
+		if beam.has_only_residual_prey:
+			var green: Color = TractorBeamState.SUCTION_COLOR_GREEN
+			return Color(green.r, green.g, green.b, rest_col.a)
+		var efficiency: float = (
+			beam.active_radial_efficiency
+			if beam.heaviest_abducting_weight_ratio > 0.0
+			else 1.0
+		)
+		var gradient: Color = TractorBeamState.suction_color(efficiency)
 		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)
 	return rest_col
 
