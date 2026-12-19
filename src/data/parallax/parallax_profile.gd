@@ -85,7 +85,13 @@ static func _default_factor_for(slot_index: int, scale: int) -> float:
 	if slot_index >= 0 and slot_index < table.size():
 		var slot_map: Dictionary = table[slot_index]
 		if slot_map.has(scale):
-			return float(slot_map[scale])
+			var raw: Variant = slot_map[scale]
+			if raw is float:
+				var f: float = raw
+				return f
+			if raw is int:
+				var i: int = raw
+				return float(i)
 	return clampf(0.15 + float(slot_index) * 0.15 + float(scale - 1) * 0.10, MIN_FACTOR, MAX_FACTOR)
 
 
