@@ -6,6 +6,7 @@ enum CycleState {
 	ABDUCTING = 1,
 	FREE_FALL = 2,
 	PROCESSED = 3,
+	PURGED = 4,
 }
 
 var entity_id: StringName = &""
@@ -25,6 +26,9 @@ var visual_rotation_rad: float = 0.0
 var visual_scale: Vector2 = Vector2.ONE
 var active_voice_slot: int = -1
 var active_tension_slot: int = -1
+var origin_scale_tier: int = 1
+var is_residual: bool = false
+var residual_visual_ratio: float = 1.0
 
 
 func reset(
@@ -59,10 +63,28 @@ func reset(
 	visual_scale = Vector2.ONE
 	active_voice_slot = -1
 	active_tension_slot = -1
+	origin_scale_tier = 1
+	is_residual = false
+	residual_visual_ratio = 1.0
+
+
+func effective_visual_size() -> Vector2:
+	var base_size: Vector2 = config.visual_size if config != null else Vector2.ZERO
+	return base_size * _sanitized_visual_ratio()
+
+
+func effective_visual_scale() -> Vector2:
+	return visual_scale * _sanitized_visual_ratio()
 
 
 func is_inorganic() -> bool:
 	return config != null and config.kind == EntitySpeciesConfig.EntityKind.INORGANIC
+
+
+func _sanitized_visual_ratio() -> float:
+	if _is_finite(residual_visual_ratio) and residual_visual_ratio > 0.0:
+		return clampf(residual_visual_ratio, 0.0, 1.0)
+	return 1.0
 
 
 static func _is_finite(value: float) -> bool:
