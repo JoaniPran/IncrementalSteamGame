@@ -49,30 +49,6 @@ const SCRAP_SPECIES: EntitySpeciesDefinition = preload("res://src/data/entities/
 const UFO_CLOSED_TEXTURE: Texture2D = preload(
 	"res://assets/sprites/bio-harvest-2.5D/ufo_closed.png"
 )
-const GARDEN_FAR_MOUNTAINS_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png"
-)
-const GARDEN_MIDGROUND_HILLS_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png"
-)
-const GARDEN_GROUND_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg"
-)
-const GARDEN_HORIZON_TRANSITION_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/garden_horizon_transition_tile.png"
-)
-const FARM_FAR_MOUNTAINS_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/far_mountains_tile.png"
-)
-const FARM_MIDGROUND_HILLS_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/midground_hills_tile.png"
-)
-const FARM_GROUND_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/garden_ground_tile.jpg"
-)
-const FARM_HORIZON_TRANSITION_TEXTURE: Texture2D = preload(
-	"res://assets/sprites/bio-harvest-2.5D/horizon_transition_tile.png"
-)
 const UFO_OPEN_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ufo_open.png")
 const UFO_BASE_WIDTH_PX: float = 200.0
 const ANT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/ant.png")
@@ -221,6 +197,7 @@ var _active_beam_width_mult: float = 1.0
 var _scale_flash_active: bool = false
 var _scale_flash_elapsed: float = 0.0
 var _scale_evolution_sfx: AudioStreamPlayer = null
+var _custom_backdrop_instance: Node = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
@@ -292,49 +269,64 @@ func _ready() -> void:
 	_mouse_guide_active = false
 
 
-func _is_zone_2_active() -> bool:
+func _get_active_zone_definition() -> ZoneDefinition:
 	var state: GameState = GameSession.get_game_state()
-	return state != null and state.active_zone == GameState.ZONE_2_FARM
+	var active_zone_id: StringName = (
+		state.active_zone if state != null else GameState.ZONE_1_MICRO_GARDEN
+	)
+	if active_zone_id == ZONE_2_DEFINITION.zone_id:
+		return ZONE_2_DEFINITION
+	return ZONE_1_DEFINITION
 
 
 func _apply_zone_background_textures() -> void:
-	var is_farm: bool = _is_zone_2_active()
+	var zone_def: ZoneDefinition = _get_active_zone_definition()
+	if _custom_backdrop_instance != null and is_instance_valid(_custom_backdrop_instance):
+		_custom_backdrop_instance.queue_free()
+		_custom_backdrop_instance = null
+
+	var has_custom_backdrop: bool = zone_def.backdrop_scene != null
+	_orbital_sky_layer.visible = not has_custom_backdrop
+	_far_horizon_parallax.visible = not has_custom_backdrop
+	_midground_parallax.visible = not has_custom_backdrop
+	_ground_layer.visible = not has_custom_backdrop
+	_horizon_transition_parallax.visible = (
+		not has_custom_backdrop and zone_def.horizon_texture != null
+	)
+
+	if has_custom_backdrop:
+		_custom_backdrop_instance = zone_def.backdrop_scene.instantiate()
+		if _custom_backdrop_instance != null:
+			add_child(_custom_backdrop_instance)
+			move_child(_custom_backdrop_instance, 0)
+		return
+
 	var far_sprite: Sprite2D = (
 		_far_horizon_parallax.get_node_or_null("FarMountainsSprite") as Sprite2D
 	)
-	if far_sprite != null:
-		far_sprite.texture = FARM_FAR_MOUNTAINS_TEXTURE if is_farm else GARDEN_FAR_MOUNTAINS_TEXTURE
+	if far_sprite != null and zone_def.far_texture != null:
+		far_sprite.texture = zone_def.far_texture
 	var mid_sprite: Sprite2D = _midground_parallax.get_node_or_null("MidgroundHills") as Sprite2D
-	if mid_sprite != null:
-		mid_sprite.texture = (
-			FARM_MIDGROUND_HILLS_TEXTURE if is_farm else GARDEN_MIDGROUND_HILLS_TEXTURE
-		)
+	if mid_sprite != null and zone_def.mid_texture != null:
+		mid_sprite.texture = zone_def.mid_texture
 	var ground_sprite: Sprite2D = _ground_layer.get_node_or_null("GroundDepthBand") as Sprite2D
-	if ground_sprite != null:
-		ground_sprite.texture = FARM_GROUND_TEXTURE if is_farm else GARDEN_GROUND_TEXTURE
+	if ground_sprite != null and zone_def.ground_texture != null:
+		ground_sprite.texture = zone_def.ground_texture
 	var transition_sprite: Sprite2D = (
 		_horizon_transition_parallax.get_node_or_null("HorizonTransitionStrip") as Sprite2D
 	)
-	if transition_sprite != null:
-		transition_sprite.texture = (
-			FARM_HORIZON_TRANSITION_TEXTURE if is_farm else GARDEN_HORIZON_TRANSITION_TEXTURE
-		)
-	_horizon_transition_parallax.visible = true
+	if transition_sprite != null and zone_def.horizon_texture != null:
+		transition_sprite.texture = zone_def.horizon_texture
 
 
 func _apply_zone_visual_profile() -> void:
-	if _is_zone_2_active():
-		_orbital_sky_layer.modulate = Color(1.0, 0.88, 0.72, 1.0)
-		_far_horizon_parallax.modulate = Color(0.96, 0.84, 0.68, 1.0)
-		_midground_parallax.modulate = Color(1.02, 0.94, 0.76, 1.0)
-		_ground_layer.modulate = Color(1.04, 0.94, 0.74, 1.0)
-		_zone_camera.zoom = Vector2(0.85, 0.85)
-	else:
-		_orbital_sky_layer.modulate = Color.WHITE
-		_far_horizon_parallax.modulate = Color.WHITE
-		_midground_parallax.modulate = Color.WHITE
-		_ground_layer.modulate = Color.WHITE
-		_zone_camera.zoom = Vector2.ONE
+	var zone_def: ZoneDefinition = _get_active_zone_definition()
+	_orbital_sky_layer.modulate = zone_def.sky_modulate
+	_far_horizon_parallax.modulate = zone_def.far_modulate
+	_midground_parallax.modulate = zone_def.mid_modulate
+	_ground_layer.modulate = zone_def.ground_modulate
+	_horizon_transition_parallax.modulate = zone_def.horizon_modulate
+	_zone_camera.zoom = Vector2(0.85, 0.85) if zone_def.framing_scale > 1.0 else Vector2.ONE
 
 
 func _configure_belt_scroller_session() -> void:
@@ -1379,7 +1371,7 @@ func _spawn_initial_ground_entities() -> void:
 	var incursion: IncursionSession = GameSession.get_active_incursion()
 	if incursion == null or incursion.is_finished:
 		return
-	var zone_def: ZoneDefinition = ZONE_2_DEFINITION if _is_zone_2_active() else ZONE_1_DEFINITION
+	var zone_def: ZoneDefinition = _get_active_zone_definition()
 	var zone_config: ZoneConfig = zone_def.to_config()
 	var slot_offset: int = 0
 	for species_cfg: EntitySpeciesConfig in zone_config.organic_configs:

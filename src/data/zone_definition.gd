@@ -10,6 +10,18 @@ extends Resource
 @export var inorganic_catalog: InorganicZoneCatalog = null
 @export var threat_entries: Array[EntitySpeciesDefinition] = []
 
+@export_group("Visual Backdrop")
+@export var backdrop_scene: PackedScene = null
+@export var far_texture: Texture2D = null
+@export var mid_texture: Texture2D = null
+@export var ground_texture: Texture2D = null
+@export var horizon_texture: Texture2D = null
+@export var sky_modulate: Color = Color.WHITE
+@export var far_modulate: Color = Color.WHITE
+@export var mid_modulate: Color = Color.WHITE
+@export var ground_modulate: Color = Color.WHITE
+@export var horizon_modulate: Color = Color.WHITE
+
 
 func to_config() -> ZoneConfig:
 	var config: ZoneConfig = ZoneConfig.new()

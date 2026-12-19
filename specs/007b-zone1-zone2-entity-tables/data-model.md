@@ -17,6 +17,18 @@
 | `organic_entries` | `Array[EntitySpeciesDefinition]` | Non-empty | Organic prey & inherited passive prey table |
 | `inorganic_catalog` | `InorganicZoneCatalog` | Non-null | Scrap catalog for the zone |
 | `threat_entries` | `Array[EntitySpeciesDefinition]` | Optional | Active ground threat definitions for the zone |
+| `backdrop_scene` | `PackedScene` | Optional (`null`) | Optional zone-specific visual backdrop sub-scene; when `null`, uses the `.tres` textures and tints below |
+| `far_texture` | `Texture2D` | Optional (`null`) | Far parallax horizon texture (`FarMountainsSprite`) |
+| `mid_texture` | `Texture2D` | Optional (`null`) | Midground parallax texture (`MidgroundHills`) |
+| `ground_texture` | `Texture2D` | Optional (`null`) | Ground 2.5D depth band texture (`GroundDepthBand`) |
+| `horizon_texture` | `Texture2D` | Optional (`null`) | Horizon transition strip texture (`HorizonTransitionStrip`) |
+| `sky_modulate` | `Color` | `Color.WHITE` | Modulate tint for `OrbitalSkyLayer` |
+| `far_modulate` | `Color` | `Color.WHITE` | Modulate tint for `FarHorizonParallax` |
+| `mid_modulate` | `Color` | `Color.WHITE` | Modulate tint for `MidgroundParallax` |
+| `ground_modulate` | `Color` | `Color.WHITE` | Modulate tint for `Ground25DLayer` |
+| `horizon_modulate` | `Color` | `Color.WHITE` | Modulate tint for `HorizonTransitionParallax` |
+
+> **Pureza del núcleo (`ZoneConfig`)**: `backdrop_scene`, las `Texture2D` y los `Color` de presentación viven únicamente en `ZoneDefinition` (`src/data/`, consumido por `IncursionZone1`), sin trasladarse a `ZoneConfig` (`src/core/`).
 
 ### Zone 1 (`zone_1_micro_garden`) Entity Table
 - **Organic Prey**:
