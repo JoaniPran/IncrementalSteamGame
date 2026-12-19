@@ -12,8 +12,9 @@ func _load_script(path: String) -> GDScript:
 
 func _make_zone_config(max_inorganics: int = 4, respawn_interval: float = 5.0) -> ZoneConfig:
 	var zone: ZoneConfig = ZoneConfig.new()
-	zone.max_simultaneous_inorganics = max_inorganics
-	zone.inorganic_respawn_interval_seconds = respawn_interval
+	var catalog: InorganicZoneCatalog = InorganicZoneCatalog.new()
+	catalog.max_simultaneous_inorganics = max_inorganics
+	catalog.respawn_interval_seconds = respawn_interval
 
 	var org_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
 	org_cfg.species_id = &"ant"
@@ -21,14 +22,14 @@ func _make_zone_config(max_inorganics: int = 4, respawn_interval: float = 5.0) -
 	org_cfg.is_organic = true
 	org_cfg.visual_size = Vector2(20.0, 12.0)
 
-	var inorg_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
-	inorg_cfg.species_id = &"bottle_cap"
-	inorg_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
-	inorg_cfg.is_organic = false
-	inorg_cfg.visual_size = Vector2(18.0, 10.0)
+	var inorg_def: EntitySpeciesDefinition = EntitySpeciesDefinition.new()
+	inorg_def.species_id = &"bottle_cap"
+	inorg_def.is_organic = false
+	inorg_def.visual_size = Vector2(18.0, 10.0)
+	catalog.entries = [inorg_def]
 
-	zone.organic_species = [org_cfg]
-	zone.inorganic_species = [inorg_cfg]
+	zone.organic_configs = [org_cfg]
+	zone.inorganic_catalog = catalog
 	return zone
 
 
@@ -137,9 +138,9 @@ func test_spatial_recycling_and_purge_older_than() -> void:
 
 	# Retain two entities from scale 1
 	var e1: TerrainEntityState = TerrainEntityState.new()
-	e1.reset(&"res_far", zone.organic_species[0], Vector2(100.0, 820.0))
+	e1.reset(&"res_far", zone.organic_configs[0], Vector2(100.0, 820.0))
 	var e2: TerrainEntityState = TerrainEntityState.new()
-	e2.reset(&"res_near", zone.organic_species[0], Vector2(960.0, 820.0))
+	e2.reset(&"res_near", zone.organic_configs[0], Vector2(960.0, 820.0))
 	var marked: int = int(ctrl.call("retain_as_residual", [e1, e2]))
 	assert_eq(marked, 2)
 
