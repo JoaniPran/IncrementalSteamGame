@@ -39,12 +39,12 @@ var inorganic_spawn_controller: InorganicSpawnController = null
 var pending_inorganic_spawns: int = 0
 var residual_batch_controller: ResidualBatchController = null
 var last_residual_events: ResidualFrameEvents = null
-var _residual_configured: bool = false
-var _residual_spawn_seq: int = 0
 var scale_transition: ScaleEvolutionTransition = null
 var scale_progression_config: ScaleProgressionConfig = null
 var current_scale_level: int = GameState.MIN_SCALE_LEVEL
 var base_scrap_floor: BigNumber = null
+var _residual_configured: bool = false
+var _residual_spawn_seq: int = 0
 
 
 func _init(

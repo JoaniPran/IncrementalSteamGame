@@ -220,9 +220,7 @@ func _count_active_tracked() -> int:
 	return count
 
 
-static func _append_species_configs(
-	target: Array[EntitySpeciesConfig], source: Array
-) -> void:
+static func _append_species_configs(target: Array[EntitySpeciesConfig], source: Array) -> void:
 	for item: Variant in source:
 		if item is EntitySpeciesConfig:
 			var cfg: EntitySpeciesConfig = item

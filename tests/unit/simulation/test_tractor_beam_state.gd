@@ -682,17 +682,12 @@ func test_residual_beam_color_fields_defaults_and_force_off_reset() -> void:
 	var only_residual: Variant = beam.get("has_only_residual_prey")
 	var heaviest_ratio: Variant = beam.get("heaviest_abducting_weight_ratio")
 	assert_not_null(only_residual, "TractorBeamState must expose has_only_residual_prey")
-	assert_not_null(
-		heaviest_ratio, "TractorBeamState must expose heaviest_abducting_weight_ratio"
-	)
+	assert_not_null(heaviest_ratio, "TractorBeamState must expose heaviest_abducting_weight_ratio")
 	if only_residual == null or heaviest_ratio == null:
 		return
 	assert_false(bool(only_residual), "has_only_residual_prey must default to false")
 	assert_almost_eq(
-		float(heaviest_ratio),
-		0.0,
-		1e-6,
-		"heaviest_abducting_weight_ratio must default to 0.0"
+		float(heaviest_ratio), 0.0, 1e-6, "heaviest_abducting_weight_ratio must default to 0.0"
 	)
 
 	beam.set("has_only_residual_prey", true)
@@ -774,9 +769,7 @@ func test_fr006_beam_color_only_residual_mixed_and_empty_states() -> void:
 	main_cfg.effective_mass = BigNumber.from_non_negative(8.5)
 
 	var main_ent: TerrainEntityState = TerrainEntityState.new()
-	main_ent.reset(
-		&"main_1", main_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0
-	)
+	main_ent.reset(&"main_1", main_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0)
 	ctrl_res.register_entity(main_ent)
 	var _ev_mix: AbductionFrameEvents = ctrl_res.step(0.05, ufo_pos, beam, false)
 	assert_false(

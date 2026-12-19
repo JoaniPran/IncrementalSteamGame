@@ -76,7 +76,9 @@ func test_active_layers_retention_promotion_and_retirement() -> void:
 
 	# Scale 1: origin 1 in slots {0, 1, 2}
 	var s1_layers: Array = hierarchy.call("active_layers", 1, profile)
-	var s1_active: Array = s1_layers.filter(func(l: RefCounted) -> bool: return not bool(l.get(&"retired")))
+	var s1_active: Array = s1_layers.filter(
+		func(l: RefCounted) -> bool: return not bool(l.get(&"retired"))
+	)
 	assert_eq(s1_active.size(), 3, "Scale 1 must have 3 active layers (origin 1 slots 0,1,2)")
 
 	# Scale 2: origin 1 promoted {1, 2} + origin 2 {0, 1, 2}; origin 1 past near is retired
@@ -95,7 +97,10 @@ func test_active_layers_retention_promotion_and_retirement() -> void:
 		if origin == 1 and retired:
 			has_retired_s1 = true
 	assert_true(has_new_bg_s2, "Scale 2 must add new background origin=2 at slot 0")
-	assert_true(promoted_s1_slots.has(1) and promoted_s1_slots.has(2), "Origin 1 must promote to slots 1 and 2")
+	assert_true(
+		promoted_s1_slots.has(1) and promoted_s1_slots.has(2),
+		"Origin 1 must promote to slots 1 and 2"
+	)
 	assert_true(has_retired_s1, "Origin 1 layer promoted past near must be retired=true")
 
 	# Scale 3: retains {2, 3}, retires <= 1

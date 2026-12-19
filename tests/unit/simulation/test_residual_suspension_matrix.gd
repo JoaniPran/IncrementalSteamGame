@@ -59,7 +59,8 @@ func test_pause_freezes_residual_position_velocity_ascent_and_audio_and_resumes(
 	assert_false(session.is_paused, "Session must resume cleanly after unpause")
 
 
-func test_orbital_retreat_stops_abduction_drops_ascending_residuals_to_free_fall_and_cuts_audio() -> void:
+func test_orbital_retreat_stops_abduction_drops_ascending_residuals_to_free_fall_and_cuts_audio(
+) -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var ctrl: Variant = session.get("residual_batch_controller")
 	assert_not_null(ctrl, "IncursionSession must expose residual_batch_controller")
@@ -105,13 +106,14 @@ func test_mothership_return_purges_residuals_and_redeployment_regenerates_from_s
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 	for _i: int in range(6):
 		var _r: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, false)
-	assert_not_null(_find_first_residual(session), "Residuals must exist prior to mothership return")
+	assert_not_null(
+		_find_first_residual(session), "Residuals must exist prior to mothership return"
+	)
 
 	# Returning to Mothership cleans residuals and audio
 	session.on_scale_level_changed(99)
 	assert_null(
-		_find_first_residual(session),
-		"Mothership return cleanup must purge all residual entities"
+		_find_first_residual(session), "Mothership return cleanup must purge all residual entities"
 	)
 	assert_eq(
 		session.abduction_controller.polyphony.get_active_voice_count(),

@@ -351,9 +351,7 @@ func _update_beam_color_state(beam_state: TractorBeamState) -> void:
 			if not entity.is_residual:
 				any_non_residual = true
 			var w_ratio: float = (
-				_sanitize_non_negative(entity.config.weight_ratio)
-				if entity.config != null
-				else 0.0
+				_sanitize_non_negative(entity.config.weight_ratio) if entity.config != null else 0.0
 			)
 			if w_ratio > heaviest_ratio:
 				heaviest_ratio = w_ratio

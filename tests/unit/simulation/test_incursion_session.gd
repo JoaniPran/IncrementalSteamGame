@@ -1331,7 +1331,8 @@ func test_incursion_session_on_scale_level_changed_purges_older_residuals() -> v
 	)
 
 
-func test_incursion_session_step_frame_registers_and_removes_residuals_in_abduction_controller() -> void:
+func test_incursion_session_step_frame_registers_and_removes_residuals_in_abduction_controller(
+) -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var ctrl: Variant = session.get("residual_batch_controller")
 	assert_not_null(ctrl, "IncursionSession must expose residual_batch_controller")

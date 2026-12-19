@@ -404,15 +404,8 @@ func test_is_inorganic_matches_entity_kind() -> void:
 
 func test_residual_fields_defaults_and_invariants() -> void:
 	var entity: TerrainEntityState = TerrainEntityState.new()
-	assert_eq(
-		_get_int(entity, &"origin_scale_tier"),
-		1,
-		"origin_scale_tier must default to 1"
-	)
-	assert_false(
-		_get_bool(entity, &"is_residual"),
-		"is_residual must default to false"
-	)
+	assert_eq(_get_int(entity, &"origin_scale_tier"), 1, "origin_scale_tier must default to 1")
+	assert_false(_get_bool(entity, &"is_residual"), "is_residual must default to false")
 	assert_almost_eq(
 		_get_float(entity, &"residual_visual_ratio"),
 		1.0,
@@ -450,13 +443,18 @@ func test_effective_visual_size_and_scale_apply_ratio_and_sanitize() -> void:
 		entity.has_method("effective_visual_scale"),
 		"TerrainEntityState must define effective_visual_scale()"
 	)
-	if not entity.has_method("effective_visual_size") or not entity.has_method("effective_visual_scale"):
+	if (
+		not entity.has_method("effective_visual_size")
+		or not entity.has_method("effective_visual_scale")
+	):
 		return
 
 	var eff_size: Vector2 = entity.call("effective_visual_size")
 	var eff_scale: Vector2 = entity.call("effective_visual_scale")
 	assert_eq(eff_size, Vector2(10.0, 5.0), "effective_visual_size must scale visual_size by 0.25")
-	assert_eq(eff_scale, Vector2(0.5, 0.375), "effective_visual_scale must scale visual_scale by 0.25")
+	assert_eq(
+		eff_scale, Vector2(0.5, 0.375), "effective_visual_scale must scale visual_scale by 0.25"
+	)
 
 	# Original config economy and weight fields must remain completely intact
 	assert_true(cfg.base_biomass.eq(BigNumber.from_non_negative(25.0)))
@@ -490,11 +488,7 @@ func test_cycle_state_purged_is_terminal_without_reward_collision_or_voice() -> 
 	var constants: Dictionary = script.get_script_constant_map()
 	assert_true(constants.has("CycleState"))
 	var cycle_state_enum: Dictionary = constants.get("CycleState", {})
-	assert_eq(
-		_dict_int(cycle_state_enum, "PURGED"),
-		4,
-		"CycleState.PURGED must exist with value 4"
-	)
+	assert_eq(_dict_int(cycle_state_enum, "PURGED"), 4, "CycleState.PURGED must exist with value 4")
 	if _dict_int(cycle_state_enum, "PURGED") != 4:
 		return
 

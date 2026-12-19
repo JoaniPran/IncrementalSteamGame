@@ -77,36 +77,15 @@ static func _build_default_slots() -> Array[DepthSlotDefinition]:
 
 
 static func _default_factor_for(slot_index: int, scale: int) -> float:
-	if slot_index == 0:
-		match scale:
-			1:
-				return 0.15
-			2:
-				return 0.25
-			3:
-				return 0.35
-			4:
-				return 0.45
-	elif slot_index == 1:
-		match scale:
-			1:
-				return 0.30
-			2:
-				return 0.42
-			3:
-				return 0.55
-			4:
-				return 0.68
-	elif slot_index == 2:
-		match scale:
-			1:
-				return 0.50
-			2:
-				return 0.62
-			3:
-				return 0.75
-			4:
-				return 0.88
+	var table: Array = [
+		{1: 0.15, 2: 0.25, 3: 0.35, 4: 0.45},
+		{1: 0.30, 2: 0.42, 3: 0.55, 4: 0.68},
+		{1: 0.50, 2: 0.62, 3: 0.75, 4: 0.88},
+	]
+	if slot_index >= 0 and slot_index < table.size():
+		var slot_map: Dictionary = table[slot_index]
+		if slot_map.has(scale):
+			return float(slot_map[scale])
 	return clampf(0.15 + float(slot_index) * 0.15 + float(scale - 1) * 0.10, MIN_FACTOR, MAX_FACTOR)
 
 
