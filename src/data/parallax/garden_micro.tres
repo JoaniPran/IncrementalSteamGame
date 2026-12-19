@@ -1,0 +1,9 @@
+[gd_resource type="Resource" script_class="ParallaxProfile" load_steps=2 format=3 uid="uid://c8g2m4p6k9q1r"]
+
+[ext_resource type="Script" uid="uid://c3mfdn7n7l4pq" path="res://src/data/parallax/parallax_profile.gd" id="1_profile"]
+
+[resource]
+script = ExtResource("1_profile")
+profile_id = &"garden_micro"
+sun_factor = 0.0
+ground_factor = 1.0
