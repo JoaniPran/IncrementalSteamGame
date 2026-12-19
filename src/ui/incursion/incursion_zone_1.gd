@@ -832,7 +832,9 @@ func _setup_tiled_layers() -> void:
 		_foreground_parallax.z_index = PARALLAX_Z_NEAR
 	_ground_layer.z_index = PARALLAX_Z_GROUND
 	_horizon_transition_parallax.z_index = 10
-	_register_tiled_layer(_orbital_sky_layer, 0.0)
+	var sky_tiled: TiledLayer = _register_tiled_layer(_orbital_sky_layer, 0.0)
+	if sky_tiled == null:
+		return
 	var far_tiled: TiledLayer = _register_tiled_layer(
 		_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR
 	)
@@ -846,8 +848,12 @@ func _setup_tiled_layers() -> void:
 			_foreground_parallax, PARALLAX_NEAR_SCROLL_FACTOR
 		)
 		_parallax_slot_layers[2] = near_tiled
-	_register_tiled_layer(_ground_layer, 0.0)
-	_register_tiled_layer(_horizon_transition_parallax, PARALLAX_TRANSITION_SCROLL_FACTOR)
+	var ground_tiled: TiledLayer = _register_tiled_layer(_ground_layer, 0.0)
+	var transition_tiled: TiledLayer = _register_tiled_layer(
+		_horizon_transition_parallax, PARALLAX_TRANSITION_SCROLL_FACTOR
+	)
+	if ground_tiled == null or transition_tiled == null:
+		return
 	var initial_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = (
 		GameSession.get_active_parallax_layers()
 	)
@@ -902,7 +908,9 @@ func _apply_parallax_hierarchy(layers: Array[ParallaxHierarchy.DepthLayerSnapsho
 				tiled.layer.z_index = slot_z_indices[slot_idx]
 		assigned_slots[slot_idx] = true
 	for slot_idx_var: Variant in _parallax_slot_layers.keys():
-		var slot_idx: int = int(slot_idx_var)
+		if not (slot_idx_var is int):
+			continue
+		var slot_idx: int = slot_idx_var
 		if assigned_slots.has(slot_idx):
 			continue
 		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
@@ -982,9 +990,7 @@ func _beam_surface_color(
 			var green: Color = TractorBeamState.SUCTION_COLOR_GREEN
 			return Color(green.r, green.g, green.b, rest_col.a)
 		var efficiency: float = (
-			beam.active_radial_efficiency
-			if beam.heaviest_abducting_weight_ratio > 0.0
-			else 1.0
+			beam.active_radial_efficiency if beam.heaviest_abducting_weight_ratio > 0.0 else 1.0
 		)
 		var gradient: Color = TractorBeamState.suction_color(efficiency)
 		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)
@@ -1068,15 +1074,21 @@ func _release_entity_visual(entity_id: StringName) -> void:
 		if node_val is Node and is_instance_valid(node_val):
 			var node_ref: Node = node_val
 			node_ref.queue_free()
-		_entity_nodes.erase(entity_id)
+		var erased_node: bool = _entity_nodes.erase(entity_id)
+		if not erased_node:
+			return
 	if _entity_shadows.has(entity_id):
 		var shadow_val: Variant = _entity_shadows[entity_id]
 		if shadow_val is Node and is_instance_valid(shadow_val):
 			var shadow_ref: Node = shadow_val
 			shadow_ref.queue_free()
-		_entity_shadows.erase(entity_id)
-	_cow_rigs.erase(entity_id)
-	_ant_rigs.erase(entity_id)
+		var erased_shadow: bool = _entity_shadows.erase(entity_id)
+		if not erased_shadow:
+			return
+	var erased_cow: bool = _cow_rigs.erase(entity_id)
+	var erased_ant: bool = _ant_rigs.erase(entity_id)
+	if erased_cow and erased_ant:
+		pass
 
 
 func _sync_threats(incursion: IncursionSession) -> void:
@@ -1757,7 +1769,9 @@ func _reset_parallax_layers() -> void:
 	]
 	var default_z: Array[int] = [PARALLAX_Z_FAR, PARALLAX_Z_MID, PARALLAX_Z_NEAR]
 	for slot_idx_var: Variant in _parallax_slot_layers.keys():
-		var slot_idx: int = int(slot_idx_var)
+		if not (slot_idx_var is int):
+			continue
+		var slot_idx: int = slot_idx_var
 		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
 		if tiled_var is TiledLayer:
 			var tiled: TiledLayer = tiled_var

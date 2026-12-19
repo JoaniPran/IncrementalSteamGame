@@ -338,9 +338,7 @@ func test_009_residual_entities_persist_at_scale_2_and_purge_at_scale_3() -> voi
 	assert_not_null(residual_ctrl, "ResidualBatchController must be active at Escala 2")
 	if residual_ctrl != null:
 		assert_eq(
-			residual_ctrl.origin_scale_tier,
-			1,
-			"At Escala 2, residual origin_scale_tier must be 1"
+			residual_ctrl.origin_scale_tier, 1, "At Escala 2, residual origin_scale_tier must be 1"
 		)
 
 	var scale1_residuals_at_2: int = 0
@@ -348,14 +346,10 @@ func test_009_residual_entities_persist_at_scale_2_and_purge_at_scale_3() -> voi
 		if entity != null and entity.is_residual and entity.origin_scale_tier == 1:
 			scale1_residuals_at_2 += 1
 			assert_lte(
-				entity.residual_visual_ratio,
-				0.25,
-				"Residual entity visual ratio must be <= 0.25"
+				entity.residual_visual_ratio, 0.25, "Residual entity visual ratio must be <= 0.25"
 			)
 			assert_gt(
-				entity.residual_visual_ratio,
-				0.0,
-				"Residual entity visual ratio must be > 0.0"
+				entity.residual_visual_ratio, 0.0, "Residual entity visual ratio must be > 0.0"
 			)
 	assert_gt(
 		scale1_residuals_at_2,
