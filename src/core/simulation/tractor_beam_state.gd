@@ -99,6 +99,8 @@ static func radial_efficiency(effort: float) -> float:
 
 static func suction_color(efficiency: float) -> Color:
 	var e: float = clampf(_sanitize_effort(efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	if e >= 1.0:
+		return SUCTION_COLOR_GREEN
 	var mid: float = (RADIAL_EDGE_FLOOR + 1.0) * 0.5
 	if e <= mid:
 		var lower_t: float = (e - RADIAL_EDGE_FLOOR) / (mid - RADIAL_EDGE_FLOOR)
