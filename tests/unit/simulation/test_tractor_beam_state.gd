@@ -675,3 +675,117 @@ func test_compute_effective_width_multiplicative_and_sanitized() -> void:
 		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
 		1e-4
 	)
+
+
+func test_residual_beam_color_fields_defaults_and_force_off_reset() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var only_residual: Variant = beam.get("has_only_residual_prey")
+	var heaviest_ratio: Variant = beam.get("heaviest_abducting_weight_ratio")
+	assert_not_null(only_residual, "TractorBeamState must expose has_only_residual_prey")
+	assert_not_null(
+		heaviest_ratio, "TractorBeamState must expose heaviest_abducting_weight_ratio"
+	)
+	if only_residual == null or heaviest_ratio == null:
+		return
+	assert_false(bool(only_residual), "has_only_residual_prey must default to false")
+	assert_almost_eq(
+		float(heaviest_ratio),
+		0.0,
+		1e-6,
+		"heaviest_abducting_weight_ratio must default to 0.0"
+	)
+
+	beam.set("has_only_residual_prey", true)
+	beam.set("heaviest_abducting_weight_ratio", 0.85)
+	var _released: Array[StringName] = beam.force_off()
+	assert_false(
+		bool(beam.get("has_only_residual_prey")),
+		"force_off must reset has_only_residual_prey to false"
+	)
+	assert_almost_eq(
+		float(beam.get("heaviest_abducting_weight_ratio")),
+		0.0,
+		1e-6,
+		"force_off must reset heaviest_abducting_weight_ratio to 0.0"
+	)
+
+
+func test_fr006_beam_color_only_residual_mixed_and_empty_states() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var ground_y: float = 820.0
+	var _d1: Array[StringName] = beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	var _d2: Array[StringName] = beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+
+	# 1. No abducting prey -> off/inactive
+	var ctrl_empty: AbductionLoopController = AbductionLoopController.new()
+	var _ev_empty: AbductionFrameEvents = ctrl_empty.step(0.05, ufo_pos, beam, false)
+	assert_false(beam.has_active_prey, "Empty beam must report has_active_prey == false")
+	assert_not_null(
+		beam.get("has_only_residual_prey"), "TractorBeamState must expose has_only_residual_prey"
+	)
+	if beam.get("has_only_residual_prey") == null:
+		return
+	assert_false(bool(beam.get("has_only_residual_prey")))
+	assert_almost_eq(float(beam.get("heaviest_abducting_weight_ratio")), 0.0, 1e-6)
+
+	# 2. Only residual prey -> has_only_residual_prey == true -> SUCTION_COLOR_GREEN
+	var residual_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	residual_cfg.species_id = &"residual_ant"
+	residual_cfg.kind = EntitySpeciesConfig.EntityKind.ORGANIC
+	residual_cfg.is_organic = true
+	residual_cfg.weight_ratio = 0.25
+	residual_cfg.effective_mass = BigNumber.from_non_negative(0.25)
+
+	var residual_ent: TerrainEntityState = TerrainEntityState.new()
+	residual_ent.reset(
+		&"res_1", residual_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0
+	)
+	residual_ent.set("is_residual", true)
+	residual_ent.set("residual_visual_ratio", 0.25)
+
+	var ctrl_res: AbductionLoopController = AbductionLoopController.new()
+	ctrl_res.params.max_weight_capacity = 10.0
+	ctrl_res.register_entity(residual_ent)
+	var _ev_res: AbductionFrameEvents = ctrl_res.step(0.05, ufo_pos, beam, false)
+	assert_true(beam.has_active_prey, "Beam with residual prey must report has_active_prey == true")
+	assert_true(
+		bool(beam.get("has_only_residual_prey")),
+		"Beam with only residual prey must set has_only_residual_prey == true"
+	)
+	assert_almost_eq(
+		float(beam.get("heaviest_abducting_weight_ratio")),
+		0.25,
+		1e-6,
+		"heaviest_abducting_weight_ratio must match residual weight_ratio"
+	)
+	assert_eq(
+		TractorBeamState.suction_color(beam.active_radial_efficiency),
+		TractorBeamState.SUCTION_COLOR_GREEN,
+		"FR-006: only residual prey must render SUCTION_COLOR_GREEN"
+	)
+
+	# 3. Mixed (residual + heavier main prey) -> color follows heaviest main prey
+	var main_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	main_cfg.species_id = &"main_heavy"
+	main_cfg.kind = EntitySpeciesConfig.EntityKind.ORGANIC
+	main_cfg.is_organic = true
+	main_cfg.weight_ratio = 8.5
+	main_cfg.effective_mass = BigNumber.from_non_negative(8.5)
+
+	var main_ent: TerrainEntityState = TerrainEntityState.new()
+	main_ent.reset(
+		&"main_1", main_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0
+	)
+	ctrl_res.register_entity(main_ent)
+	var _ev_mix: AbductionFrameEvents = ctrl_res.step(0.05, ufo_pos, beam, false)
+	assert_false(
+		bool(beam.get("has_only_residual_prey")),
+		"Mixed residual + main prey must set has_only_residual_prey == false"
+	)
+	assert_almost_eq(
+		float(beam.get("heaviest_abducting_weight_ratio")),
+		8.5,
+		1e-6,
+		"heaviest_abducting_weight_ratio must equal the heaviest abducting prey weight_ratio"
+	)
