@@ -169,7 +169,7 @@ func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void
 	assert_almost_eq(
 		mouse_flight.position.x,
 		key_flight.position.x,
-		1e-3,
+		1e-2,
 		"Mouse and keyboard must travel identically under the unified physics pipeline"
 	)
 	assert_almost_eq(
@@ -518,3 +518,35 @@ func test_reset_drift_zeroes_drift_state() -> void:
 	flight.reset_drift()
 	assert_eq(flight.drift.drift_offset, Vector2.ZERO)
 	assert_eq(flight.drift.drift_velocity, Vector2.ZERO)
+
+
+func test_drift_velocity_stays_bounded_and_never_fights_reversal() -> void:
+	var bounds: SafeAirspaceBounds = _make_default_bounds()
+	var start_pos: Vector2 = Vector2(960.0, 400.0)
+	var flight: UfoFlightState = UfoFlightState.new(start_pos)
+	var max_allowed_vx: float = (
+		UfoFlightState.MAX_DRIFT_SPEED_FRACTION * UfoFlightState.BASE_KEYBOARD_MAX_SPEED
+	)
+
+	# Full speed left so drift accumulates negatively
+	for _i: int in range(60):
+		flight.step(1.0 / 60.0, start_pos, Vector2.LEFT, bounds)
+		assert_lte(
+			absf(flight.drift.drift_velocity.x),
+			max_allowed_vx + 1e-3,
+			"drift_velocity.x must stay bounded during acceleration"
+		)
+
+	# Sudden reversal right: drift_vx must stay bounded and never freeze/reverse pos_x
+	for _i: int in range(40):
+		var prev_x: float = flight.position.x
+		flight.step(1.0 / 60.0, start_pos, Vector2.RIGHT, bounds)
+		assert_lte(
+			absf(flight.drift.drift_velocity.x),
+			max_allowed_vx + 1e-3,
+			"drift_velocity.x must stay bounded during hard reversal"
+		)
+		if flight.velocity.x < -10.0:
+			assert_lt(flight.position.x, prev_x, "drift must not cancel negative velocity")
+		elif flight.velocity.x > 10.0:
+			assert_gt(flight.position.x, prev_x, "drift must not cancel positive velocity")

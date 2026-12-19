@@ -14,15 +14,15 @@ func _make_follow() -> CameraHorizontalFollow:
 
 func test_deadzone_half_width_is_one_sixth_of_visible_width() -> void:
 	var follow: CameraHorizontalFollow = _make_follow()
-	# visible width = 2 * 960 = 1920; deadzone = central third = 640; half = 320.
-	assert_almost_eq(follow.get_deadzone_half_width(), 320.0, 1e-6)
+	# visible width = 2 * 960 = 1920; deadzone half = 960 * 0.15 = 144.
+	assert_almost_eq(follow.get_deadzone_half_width(), 144.0, 1e-6)
 
 
 func test_central_third_keeps_camera_immobile_and_no_scroll() -> void:
 	var follow: CameraHorizontalFollow = _make_follow()
 	var camera_x: float = 1920.0
-	# Deadzone is [1600, 2240]; boundaries are inclusive.
-	var targets: Array[float] = [1920.0, 1600.0, 2240.0, 1700.0, 2100.0]
+	# Deadzone is [1776, 2064]; boundaries are inclusive.
+	var targets: Array[float] = [1920.0, 1776.0, 2064.0, 1820.0, 2020.0]
 	for target_x: float in targets:
 		assert_true(follow.is_within_deadzone(target_x, camera_x))
 		var result: CameraHorizontalFollow.StepResult = follow.step(target_x, camera_x, 0.016)
@@ -33,9 +33,9 @@ func test_central_third_keeps_camera_immobile_and_no_scroll() -> void:
 func test_crossing_left_edge_scrolls_and_moves_camera_left() -> void:
 	var follow: CameraHorizontalFollow = _make_follow()
 	var camera_x: float = 1920.0
-	var target_x: float = 1500.0  # < 1600 (left threshold)
+	var target_x: float = 1500.0  # < 1776 (left threshold)
 	assert_false(follow.is_within_deadzone(target_x, camera_x))
-	assert_almost_eq(follow.get_scroll_target_x(target_x, camera_x), 1820.0, 1e-6)
+	assert_almost_eq(follow.get_scroll_target_x(target_x, camera_x), 1644.0, 1e-6)
 	var result: CameraHorizontalFollow.StepResult = follow.step(target_x, camera_x, 0.016)
 	assert_true(result.scroll_active, "crossing left threshold must trigger terrain generation")
 	assert_lt(result.camera_x, camera_x, "camera must move left past the left threshold")
@@ -44,9 +44,9 @@ func test_crossing_left_edge_scrolls_and_moves_camera_left() -> void:
 func test_crossing_right_edge_scrolls_and_moves_camera_right() -> void:
 	var follow: CameraHorizontalFollow = _make_follow()
 	var camera_x: float = 1920.0
-	var target_x: float = 2400.0  # > 2240 (right threshold)
+	var target_x: float = 2400.0  # > 2064 (right threshold)
 	assert_false(follow.is_within_deadzone(target_x, camera_x))
-	assert_almost_eq(follow.get_scroll_target_x(target_x, camera_x), 2080.0, 1e-6)
+	assert_almost_eq(follow.get_scroll_target_x(target_x, camera_x), 2256.0, 1e-6)
 	var result: CameraHorizontalFollow.StepResult = follow.step(target_x, camera_x, 0.016)
 	assert_true(result.scroll_active, "crossing right threshold must trigger terrain generation")
 	assert_gt(result.camera_x, camera_x, "camera must move right past the right threshold")
@@ -91,7 +91,7 @@ func test_repeated_steps_converge_to_scroll_target() -> void:
 	var expected: float = follow.get_clamped_camera_x(
 		follow.get_scroll_target_x(target_x, camera_x)
 	)
-	assert_almost_eq(expected, 2080.0, 1e-6)
+	assert_almost_eq(expected, 2256.0, 1e-6)
 
 	var iterations: int = 0
 	while iterations < 120:

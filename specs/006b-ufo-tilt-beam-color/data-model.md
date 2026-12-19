@@ -127,7 +127,7 @@ Estado espacial y cinemático del OVNI. La física unificada (mouse+teclado) y e
 | `drift_activation_fraction` | `float` | `0.25` | `umbral_deriva = 25%` de la velocidad máxima (FR-002) |
 | `drift_rest_fraction` | `float` | `0.05` | `umbral_reposo = 5%` de la velocidad máxima (FR-007) |
 
-**Constantes nuevas**: `DRIFT_ACTIVATION_FRACTION = 0.25`, `DRIFT_REST_FRACTION = 0.05`, `DRIFT_ANGLE_GATE_RAD = deg_to_rad(10.0)` (espejo de `UfoDriftState`).
+**Constantes nuevas**: `DRIFT_ACTIVATION_FRACTION = 0.25`, `DRIFT_REST_FRACTION = 0.05`, `DRIFT_ANGLE_GATE_RAD = deg_to_rad(10.0)` (espejo de `UfoDriftState`), `MAX_DRIFT_SPEED_FRACTION = 0.15` (tope de velocidad lateral de deriva, `±114 px/s` en Escala 1).
 
 **Operaciones**:
 
@@ -136,12 +136,21 @@ Estado espacial y cinemático del OVNI. La física unificada (mouse+teclado) y e
 - `_apply_drift(safe_dt: float, bounds: SafeAirspaceBounds) -> void` (**NUEVO**):
 
 ```text
-max_h_speed = BASE_KEYBOARD_MAX_SPEED · framing_scale        # 760 · escala (ignora speed_multiplier)
-activado = |velocity.x| > DRIFT_ACTIVATION_FRACTION · max_h_speed   # umbral_deriva
-            Y  |tilt_angle_rad| > DRIFT_ANGLE_GATE_RAD              # compuerta de ángulo
-target = drift.compute_target(tilt_angle_rad) si activado, si no Vector2.ZERO
+max_h_speed = BASE_KEYBOARD_MAX_SPEED · framing_scale · max(speed_multiplier, 1.0)
+activation_speed = DRIFT_ACTIVATION_FRACTION · max_h_speed
+speed_blend = smoothstep(activation_speed, max_h_speed, |velocity.x|)
+tilt_blend  = smoothstep(DRIFT_ANGLE_GATE_RAD, MAX_TILT_ANGLE_RAD, |tilt_angle_rad|)
+target = drift.compute_target(tilt_angle_rad) · (speed_blend · tilt_blend)
 drift.step(target, safe_dt)
-position = bounds.clamp_position(position + drift.drift_velocity · safe_dt)
+
+max_drift_vx = MAX_DRIFT_SPEED_FRACTION · max_h_speed               # ±114 px/s en Escala 1
+drift.drift_velocity.x = clampf(drift.drift_velocity.x, -max_drift_vx, max_drift_vx)
+applied_vx = drift.drift_velocity.x
+si applied_vx · velocity.x < 0.0:
+    applied_vx = 0.0                                                # no-oposición en contra-giro
+si no y |velocity.x| < DRIFT_REST_FRACTION · max_h_speed:
+    applied_vx *= |velocity.x| / (DRIFT_REST_FRACTION · max_h_speed) # atenuación lineal en reposo
+position = bounds.clamp_position(position + Vector2(applied_vx, drift.drift_velocity.y) · safe_dt)
 ```
 
 - `step_drift_leveling(dt: float) -> void` (**NUEVO**): `drift.level_to_zero(dt)` (Retirada orbital; aunque la deriva se anula instantáneamente en `finish()`, se conserva por simetría con `step_tilt_leveling`).

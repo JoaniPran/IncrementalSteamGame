@@ -46,7 +46,7 @@ Estado espacial y cinemático del OVNI durante una incursión activa.
 - `MOUSE_RETAKE_THRESHOLD_PX: float = 4.5` (umbral anti-vibración para retomar modo mouse)
 - `CURSOR_RESPONSIVENESS: float = 14.0` (tasa exponencial independiente de FPS)
 - `BASE_KEYBOARD_MAX_SPEED: float = 760.0` (px/s en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
-- `BASE_KEYBOARD_ACCEL: float = 3800.0` (px/s² en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
+- `BASE_KEYBOARD_ACCEL: float = 6000.0` (px/s² en `framing_scale = 1.0`, escalada por `framing_scale`; en contra-giro horizontal usa `decel + accel · 0.5`)
 - `BASE_KEYBOARD_DECEL: float = 4200.0` (px/s² en `framing_scale = 1.0`, escalada por `1.0 / framing_scale`)
 - `TILT_PER_SPEED: float = 0.00045` (rad por px/s de `velocity.x`)
 - `MAX_DERIVED_TILT_RAD: float = 0.35` (tope del tilt auto-derivado)
@@ -128,13 +128,13 @@ Política pura de seguimiento horizontal de cámara con **deadzone del tercio ce
 | Campo | Tipo | Valor Inicial | Invariante |
 |-------|------|---------------|------------|
 | `viewport_half_width` | `float` | `960.0` | `> 0.0` (medio ancho visible en unidades de mundo, ya ajustado por `zoom`) |
-| `smoothness` | `float` | `8.0` | `> 0.0` (tasa del suavizado exponencial `1 − exp(−smoothness·dt)`) |
+| `smoothness` | `float` | `11.0` | `> 0.0` (tasa del suavizado exponencial `1 − exp(−smoothness·dt)`; espejo de `CAMERA_FOLLOW_SMOOTHNESS = 11.0` en `IncursionZone1`) |
 | `world_min_x` | `float` | `0.0` | `<= world_max_x` |
 | `world_max_x` | `float` | `3840.0` | `>= world_min_x` |
 | `world_bounded` | `bool` | `true` | Cuando es `false`, `get_clamped_camera_x` devuelve `x` sin acotar (cámara horizontal ilimitada de **FR-015**) |
 
 **Constantes de tuning**:
-- `DEADZONE_CENTER_FRACTION: float = 1.0 / 3.0` (el tercio central libre; media zona muerta = `viewport_half_width / 3` = `ancho_visible / 6`).
+- `DEADZONE_CENTER_FRACTION: float = 0.15` (zona muerta central reducida; media zona muerta = `viewport_half_width · 0.15` = `±144 px` en 1920 px).
 - `MAX_STEP_DELTA: float = 0.1` (techo por frame para el suavizado, igual al clamp original de cámara).
 
 **Resultado por paso (`StepResult`, clase interna)**:
@@ -144,7 +144,7 @@ Política pura de seguimiento horizontal de cámara con **deadzone del tercio ce
 | `scroll_active` | `bool` | `true` cuando la nave abandonó el tercio central (gate de generación procedural de terreno) |
 
 **Operaciones clave**:
-- `get_deadzone_half_width() -> float`: retorna `viewport_half_width / 3` (media zona muerta horizontal).
+- `get_deadzone_half_width() -> float`: retorna `viewport_half_width · DEADZONE_CENTER_FRACTION` (`144 px` en Escala 1).
 - `is_within_deadzone(target_x: float, camera_x: float) -> bool`: `abs(target_x − camera_x) <= deadzone_half` (umbrales inclusivos); entradas `NaN`/`INF` se tratan como *dentro* de la zona muerta (sin scroll).
 - `get_scroll_target_x(target_x: float, camera_x: float) -> float`: objetivo «rubber-band» — si la nave excede el borde derecho retorna `target_x − deadzone_half`; si excede el izquierdo retorna `target_x + deadzone_half`; en caso contrario retorna `camera_x` (sin desplazamiento).
 - `get_clamped_camera_x(x: float) -> float`: acota a `[world_min_x + viewport_half_width, world_max_x − viewport_half_width]` (con `max >= min` garantizado) solo si `world_bounded`; en caso contrario devuelve `x` (saneado ante `NaN`/`INF`).

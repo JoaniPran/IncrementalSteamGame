@@ -81,7 +81,7 @@ Estado espacial y cinemático del OVNI. La física unificada (mouse+teclado → 
 | `CURSOR_SOFT_ZONE_PX` | `float` | `64.0` | rampa suave `2px→64px` (FR-003) |
 | `MOUSE_RETAKE_THRESHOLD_PX` | `float` | `4.5` | umbral para retomar modo mouse (FR-005) |
 | `BASE_KEYBOARD_MAX_SPEED` | `float` | `760.0` | px/s en `framing_scale=1`, escalada por `1/framing_scale` (FR-006) |
-| `BASE_KEYBOARD_ACCEL` | `float` | `3800.0` | px/s² |
+| `BASE_KEYBOARD_ACCEL` | `float` | `6000.0` | px/s² (contra-giro en X cuando `desired_velocity.x · velocity.x < 0` usa `decel + accel · 0.5`) |
 | `BASE_KEYBOARD_DECEL` | `float` | `4200.0` | px/s² |
 | `TILT_PER_SPEED` | `float` | `0.00045` | rad por px/s de `velocity.x` |
 | `MAX_TILT_ANGLE_RAD` | `float` | `0.35` | **unificado** (reemplaza a `MAX_DERIVED_TILT_RAD` y elimina el clamp `0.6`) |

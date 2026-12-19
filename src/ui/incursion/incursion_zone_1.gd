@@ -16,7 +16,7 @@ const PLAYFIELD_MAX_X: float = 3760.0
 const WORLD_MIN_X: float = 0.0
 const WORLD_MAX_X: float = 3840.0
 const CAMERA_VIEWPORT_HALF_WIDTH: float = 960.0
-const CAMERA_FOLLOW_SMOOTHNESS: float = 8.0
+const CAMERA_FOLLOW_SMOOTHNESS: float = 11.0
 
 const ZONE_1_DEFINITION: ZoneDefinition = preload("res://src/data/zones/zone_1_micro_garden.tres")
 const ZONE_2_DEFINITION: ZoneDefinition = preload("res://src/data/zones/zone_2_farm.tres")
