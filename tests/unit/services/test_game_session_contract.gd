@@ -1,3 +1,4 @@
+# gdlint:disable=max-file-lines
 extends GutTest
 
 const GameSessionScript = preload("res://src/services/game_session.gd")

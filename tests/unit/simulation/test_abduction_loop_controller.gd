@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods,max-file-lines
 extends GutTest
 
 const CONTROLLER_PATH: String = "res://src/core/simulation/abduction_loop_controller.gd"
