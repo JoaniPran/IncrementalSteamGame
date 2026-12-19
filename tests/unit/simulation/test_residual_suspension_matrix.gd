@@ -4,7 +4,6 @@ extends GutTest
 func _make_residual_zone() -> ZoneConfig:
 	var zone: ZoneConfig = ZoneConfig.new()
 	zone.zone_id = &"zone_1_micro_garden"
-	zone.max_simultaneous_entities = 4
 	var sp: EntitySpeciesConfig = EntitySpeciesConfig.new()
 	sp.species_id = &"garden_ant"
 	sp.kind = EntitySpeciesConfig.EntityKind.ORGANIC
@@ -13,7 +12,7 @@ func _make_residual_zone() -> ZoneConfig:
 	sp.effective_mass = BigNumber.from_non_negative(0.2)
 	sp.base_biomass = BigNumber.from_non_negative(5.0)
 	sp.visual_size = Vector2(32.0, 32.0)
-	zone.organic_species = [sp]
+	zone.organic_configs = [sp]
 	return zone
 
 
