@@ -146,3 +146,38 @@ func test_getters_sanitize_nan_inf_and_negative_values() -> void:
 	assert_almost_eq(config.get_beam_width_mult(2), 1.0, 1e-6)
 	assert_almost_eq(config.get_suction_capacity_mult(2), 1.0, 1e-6)
 	assert_almost_eq(config.get_drone_scale_mult(2), 1.0, 1e-6)
+
+
+func test_suction_capacity_mult_guarantees_residual_ratio_le_0_10_for_sc003() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var base_max_weight_capacity: float = 1.0
+	var heaviest_scale_1_residuals: Array[float] = [1.1, 0.85]  # crushed_can, cat
+
+	for scale_level: int in range(2, ScaleProgressionConfig.MAX_SCALE + 1):
+		var effective_cap: float = (
+			base_max_weight_capacity * config.get_suction_capacity_mult(scale_level)
+		)
+		for weight_ratio: float in heaviest_scale_1_residuals:
+			var ratio: float = weight_ratio / effective_cap
+			assert_lte(
+				ratio,
+				0.10 + 1e-6,
+				(
+					"Scale %d suction_capacity_mult must keep residual ratio <= 0.10 for weight %.2f"
+					% [scale_level, weight_ratio]
+				)
+			)
+			assert_false(
+				SuctionPenalty.is_overloaded(weight_ratio, effective_cap),
+				"Residual prey must never be overloaded at Scale %d" % scale_level
+			)
+			assert_lte(
+				SuctionPenalty.compute_penalty_fraction(weight_ratio, effective_cap),
+				0.09 + 1e-6,
+				"SC-003: residual suction penalty must be <= 9%% at Scale %d" % scale_level
+			)
+			assert_gte(
+				SuctionPenalty.lift_speed_multiplier(weight_ratio, effective_cap),
+				0.91 - 1e-6,
+				"SC-003: residual lift speed must be >= 91%% at Scale %d" % scale_level
+			)
