@@ -87,11 +87,11 @@ población residual sin instanciar/destruir por frame.
 
 ## 3. `ParallaxProfile` (nuevo Resource, `src/data/parallax/parallax_profile.gd`)
 
-Datos estáticos inmutables de la jerarquía de profundidad por zona.
+Datos estáticos inmutables de la jerarquía de profundidad por zona, referenciados directamente desde `ZoneDefinition.parallax_profile` (`@export var parallax_profile: ParallaxProfile = null`, con fallback seguro a `parallax_profile_id` / defaults si es `null`). Las propiedades de runtime de los 3 slots (`visible` y `z_index`) no se serializan en los `.tres` de zona: las controla exclusivamente `ParallaxHierarchy`.
 
 | Campo | Tipo | Default | Descripción |
 |---|---|---|---|
-| `profile_id` | `StringName` | `&"garden_micro"` | Identificador único (referenciado por `ZoneDefinition.parallax_profile_id`) |
+| `profile_id` | `StringName` | `&"garden_micro"` | Identificador único (referenciado desde `ZoneDefinition.parallax_profile` / `parallax_profile_id`) |
 | `sun_factor` | `float` | `0.0` | Sol fijo (sin paralaje) |
 | `ground_factor` | `float` | `1.0` | Plano de acción (referencia 1:1; no es capa de paralaje) |
 | `depth_slots` | `Array[DepthSlotDefinition]` | `[]` | Slots decorativos ordenados `lejano → primer plano` |

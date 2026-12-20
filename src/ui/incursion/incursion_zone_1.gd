@@ -325,7 +325,7 @@ func _apply_zone_background_textures() -> void:
 	var transition_sprite: Sprite2D = (
 		_horizon_transition_parallax.get_node_or_null("HorizonTransitionStrip") as Sprite2D
 	)
-	if transition_sprite != null and zone_def.horizon_texture != null:
+	if transition_sprite != null:
 		transition_sprite.texture = zone_def.horizon_texture
 	if _foreground_parallax != null:
 		var foreground_sprite: Sprite2D = (
@@ -905,6 +905,13 @@ func _setup_tiled_layers() -> void:
 	var initial_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = (
 		GameSession.get_active_parallax_layers()
 	)
+	if initial_layers.is_empty():
+		var zone_def: ZoneDefinition = _get_active_zone_definition()
+		if zone_def != null and zone_def.parallax_profile != null:
+			var fallback_hierarchy: ParallaxHierarchy = ParallaxHierarchy.new()
+			initial_layers = fallback_hierarchy.active_layers(
+				maxi(zone_def.required_scale, 1), zone_def.parallax_profile
+			)
 	if not initial_layers.is_empty():
 		_apply_parallax_hierarchy(initial_layers)
 

@@ -1032,6 +1032,17 @@ func get_active_parallax_layers() -> Array[ParallaxHierarchy.DepthLayerSnapshot]
 
 
 func _resolve_parallax_profile(zone_id: StringName) -> ParallaxProfile:
+	var zone_path: String = (
+		ZONE_2_DEFINITION_PATH if zone_id == GameState.ZONE_2_FARM else ZONE_1_DEFINITION_PATH
+	)
+	var zone_res: Resource = ResourceLoader.load(zone_path)
+	if zone_res is ZoneDefinition:
+		var zone_def: ZoneDefinition = zone_res
+		if zone_def.parallax_profile != null:
+			var linked: ParallaxProfile = zone_def.parallax_profile
+			if linked.depth_slots.is_empty():
+				linked.sanitize()
+			return linked
 	var path: String = (
 		PARALLAX_PROFILE_FARM_PATH
 		if zone_id == GameState.ZONE_2_FARM
