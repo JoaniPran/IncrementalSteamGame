@@ -2,23 +2,23 @@ extends GutTest
 
 
 func test_to_config_converts_fields_and_entries() -> void:
-	var def := ZoneDefinition.new()
+	var def: ZoneDefinition = ZoneDefinition.new()
 	def.zone_id = &"zone_2_farm"
 	def.display_name = "Farm (Small)"
 	def.required_scale = 2
 	def.framing_scale = 1.5
 	def.parallax_profile_id = &"farm_small"
 
-	var chicken := EntitySpeciesDefinition.new()
+	var chicken: EntitySpeciesDefinition = EntitySpeciesDefinition.new()
 	chicken.species_id = &"chicken"
 	chicken.base_biomass = 25.0
 	def.organic_entries = [chicken]
 
-	var farmer := EntitySpeciesDefinition.new()
+	var farmer: EntitySpeciesDefinition = EntitySpeciesDefinition.new()
 	farmer.species_id = &"farmer_shotgun"
 	def.threat_entries = [farmer]
 
-	var catalog := InorganicZoneCatalog.new()
+	var catalog: InorganicZoneCatalog = InorganicZoneCatalog.new()
 	catalog.zone_id = &"zone_2_farm"
 	def.inorganic_catalog = catalog
 
@@ -37,7 +37,7 @@ func test_to_config_converts_fields_and_entries() -> void:
 
 
 func test_to_config_enforces_data_model_constraints() -> void:
-	var def := ZoneDefinition.new()
+	var def: ZoneDefinition = ZoneDefinition.new()
 	def.zone_id = &""
 	def.display_name = "   "
 	def.required_scale = 0
