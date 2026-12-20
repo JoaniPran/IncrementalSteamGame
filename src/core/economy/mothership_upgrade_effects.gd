@@ -33,19 +33,35 @@ static func population_density_multiplier(level: int) -> float:
 
 
 static func resolve_params(
-	base: IncursionAbductionParams, suction_level: int, metabolism_level: int
+	base: IncursionAbductionParams,
+	suction_level: int,
+	metabolism_level: int,
+	scale_capacity_mult: float = 1.0,
 ) -> IncursionAbductionParams:
 	var resolved: IncursionAbductionParams = IncursionAbductionParams.new()
 	if base == null:
 		return resolved
 
+	var safe_scale_mult: float = (
+		scale_capacity_mult
+		if (
+			not is_nan(scale_capacity_mult)
+			and not is_inf(scale_capacity_mult)
+			and scale_capacity_mult > 0.0
+		)
+		else 1.0
+	)
 	resolved.suction_power = (
-		IncursionAbductionParams.BASE_SUCTION_POWER * suction_velocity_factor(suction_level)
+		IncursionAbductionParams.BASE_SUCTION_POWER
+		* suction_velocity_factor(suction_level)
+		* safe_scale_mult
 	)
 	resolved.min_suction_effectiveness = base.min_suction_effectiveness
 	resolved.metabolism_multiplier = float(metabolism_factor(metabolism_level))
 	resolved.max_weight_capacity = (
-		IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY * weight_capacity_factor(suction_level)
+		IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY
+		* weight_capacity_factor(suction_level)
+		* safe_scale_mult
 	)
 	resolved.centering_stiffness = base.centering_stiffness
 	resolved.gravity_accel = base.gravity_accel

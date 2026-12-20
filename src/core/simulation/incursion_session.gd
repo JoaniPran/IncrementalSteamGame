@@ -37,10 +37,14 @@ var threat_controller: ThreatController = null
 var last_threat_events: ThreatFrameEvents = null
 var inorganic_spawn_controller: InorganicSpawnController = null
 var pending_inorganic_spawns: int = 0
+var residual_batch_controller: ResidualBatchController = null
+var last_residual_events: ResidualFrameEvents = null
 var scale_transition: ScaleEvolutionTransition = null
 var scale_progression_config: ScaleProgressionConfig = null
 var current_scale_level: int = GameState.MIN_SCALE_LEVEL
 var base_scrap_floor: BigNumber = null
+var _residual_configured: bool = false
+var _residual_spawn_seq: int = 0
 
 
 func _init(
@@ -80,6 +84,10 @@ func _init(
 	inorganic_spawn_controller = InorganicSpawnController.new()
 	inorganic_spawn_controller.zone_id = zone_id
 	pending_inorganic_spawns = 0
+	residual_batch_controller = ResidualBatchController.new()
+	last_residual_events = ResidualFrameEvents.new()
+	_residual_configured = false
+	_residual_spawn_seq = 0
 	scale_transition = ScaleEvolutionTransition.new()
 	scale_progression_config = ScaleProgressionConfig.new()
 	current_scale_level = GameState.MIN_SCALE_LEVEL
@@ -260,6 +268,18 @@ func step_frame(
 		var spawned: int = inorganic_spawn_controller.step(safe_dt, is_paused, not is_finished)
 		if spawned > 0:
 			pending_inorganic_spawns += spawned
+	if residual_batch_controller != null:
+		var visible_half_width: float = (
+			SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * framing_scale * 0.5
+		)
+		last_residual_events = residual_batch_controller.step(
+			safe_dt,
+			is_paused,
+			flight_state.position.x,
+			visible_half_width,
+			not is_finished and _residual_configured
+		)
+		_apply_residual_frame_events(last_residual_events)
 	if is_finished:
 		# After finish(), only the controller-driven ABDUCTING -> FREE_FALL release
 		# matters: the beam stays force_off and no loot may be credited.
@@ -293,7 +313,111 @@ func get_last_threat_events() -> ThreatFrameEvents:
 	return last_threat_events
 
 
+func configure_residual_scale(prev_scale: int, prev_zone: ZoneConfig) -> void:
+	if residual_batch_controller == null:
+		residual_batch_controller = ResidualBatchController.new()
+	var active_scale: int = maxi(current_scale_level, prev_scale + 1)
+	residual_batch_controller.configure(prev_scale, prev_zone, active_scale)
+	if abduction_controller != null:
+		@warning_ignore("return_value_discarded")
+		residual_batch_controller.retain_as_residual(abduction_controller.entities)
+	residual_batch_controller._respawn_timer = residual_batch_controller.respawn_interval_seconds
+	_residual_configured = true
+
+
+func _apply_residual_frame_events(events: ResidualFrameEvents) -> void:
+	if events == null or abduction_controller == null:
+		return
+	for entry: Dictionary in events.spawn_batch:
+		var cfg_var: Variant = entry.get("config", null)
+		if not (cfg_var is EntitySpeciesConfig):
+			continue
+		var cfg: EntitySpeciesConfig = cfg_var
+		_residual_spawn_seq += 1
+		var world_x: float = _dict_float(entry, "world_x", flight_state.position.x)
+		var g_y: float = _dict_float(entry, "ground_y", airspace_bounds.ground_y)
+		var p_min_x: float = _dict_float(entry, "patrol_min_x", world_x - 120.0)
+		var p_max_x: float = _dict_float(entry, "patrol_max_x", world_x + 120.0)
+		var ent_id: StringName = StringName(
+			"residual_%s_%d" % [String(cfg.species_id), _residual_spawn_seq]
+		)
+		var ent: TerrainEntityState = TerrainEntityState.new()
+		ent.reset(ent_id, cfg, Vector2(world_x, g_y), g_y, p_min_x, p_max_x, 1.0)
+		ent.is_residual = true
+		ent.origin_scale_tier = _dict_int(
+			entry, "origin_scale_tier", residual_batch_controller.origin_scale_tier
+		)
+		ent.residual_visual_ratio = _dict_float(
+			entry, "residual_visual_ratio", ResidualBatchController.DEFAULT_RESIDUAL_VISUAL_RATIO
+		)
+		abduction_controller.register_entity(ent)
+	if not events.purged.is_empty():
+		_remove_entities_by_ids(events.purged)
+
+
+static func _dict_float(d: Dictionary, key: String, fallback: float) -> float:
+	var val: Variant = d.get(key, fallback)
+	if val is float:
+		return val
+	if val is int:
+		var iv: int = val
+		return float(iv)
+	return fallback
+
+
+static func _dict_int(d: Dictionary, key: String, fallback: int) -> int:
+	var val: Variant = d.get(key, fallback)
+	if val is int:
+		return val
+	return fallback
+
+
+func _purge_residuals_older_than(new_scale: int) -> void:
+	var purged_ids: Array[StringName] = []
+	if residual_batch_controller != null:
+		purged_ids = residual_batch_controller.purge_older_than(new_scale)
+	if abduction_controller == null:
+		return
+	var threshold: int = new_scale - 2
+	var remaining: Array[TerrainEntityState] = []
+	for entity: TerrainEntityState in abduction_controller.entities:
+		if entity == null:
+			continue
+		var should_purge: bool = (
+			(entity.is_residual and entity.origin_scale_tier <= threshold)
+			or purged_ids.has(entity.entity_id)
+		)
+		if should_purge:
+			entity.cycle_state = TerrainEntityState.CycleState.PURGED
+			entity.is_active = false
+			if entity.active_voice_slot != -1:
+				@warning_ignore("return_value_discarded")
+				abduction_controller.polyphony.release_voice(entity.entity_id)
+				entity.active_voice_slot = -1
+			if entity.active_tension_slot != -1:
+				@warning_ignore("return_value_discarded")
+				abduction_controller.polyphony.release_magnetic_tension(entity.entity_id)
+				entity.active_tension_slot = -1
+		else:
+			remaining.append(entity)
+	abduction_controller.entities = remaining
+
+
+func _remove_entities_by_ids(entity_ids: Array[StringName]) -> void:
+	if abduction_controller == null or entity_ids.is_empty():
+		return
+	var remaining: Array[TerrainEntityState] = []
+	for entity: TerrainEntityState in abduction_controller.entities:
+		if entity != null and entity_ids.has(entity.entity_id):
+			entity.cycle_state = TerrainEntityState.CycleState.PURGED
+			entity.is_active = false
+		elif entity != null:
+			remaining.append(entity)
+	abduction_controller.entities = remaining
+
+
 func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
+	_purge_residuals_older_than(new_scale)
 	if threat_controller == null:
 		return []
 	var reclassified: Array[ThreatState] = threat_controller.reclassify_for_scale(

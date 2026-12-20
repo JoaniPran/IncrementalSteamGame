@@ -76,6 +76,19 @@ centered = false
 region_enabled = true
 region_rect = Rect2(0, 0, 4000, 500)
 
+[node name="ForegroundParallax" type="Node2D" parent="."]
+unique_name_in_owner = true
+z_index = -5
+
+[node name="ForegroundStrip" type="Sprite2D" parent="ForegroundParallax"]
+texture_repeat = 2
+position = Vector2(0, 345)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("9_horizon_transition")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 250)
+
 [node name="Ground25DLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
 z_index = 0

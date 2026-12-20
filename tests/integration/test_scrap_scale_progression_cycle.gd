@@ -315,3 +315,71 @@ func test_us5_atomic_save_round_trip_preserves_scale_without_modifying_settings_
 			settings_before,
 			"SaveStore scale persistence must not modify user://settings.cfg"
 		)
+
+
+func test_009_residual_entities_persist_at_scale_2_and_purge_at_scale_3() -> void:
+	assert_true(_session.start_new_game(false), "Harness must start a clean cycle")
+	var incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		return
+
+	# Step briefly at Escala 1 so Zone 1 entities are active
+	for i: int in range(10):
+		_session.step_incursion_controls(0.05, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+
+	# Evolve 1 -> 2 (400 scrap) and complete transition + allow residual batch step
+	incursion.add_pending_loot(BigNumber.zero(), BigNumber.from_non_negative(400.0))
+	for i: int in range(30):
+		_session.step_incursion_controls(0.05, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+
+	assert_eq(_session.get_current_scale_level(), 2, "Must reach Escala 2")
+	var residual_ctrl: ResidualBatchController = _session.get_active_residual_batch_controller()
+	assert_not_null(residual_ctrl, "ResidualBatchController must be active at Escala 2")
+	if residual_ctrl != null:
+		assert_eq(
+			residual_ctrl.origin_scale_tier, 1, "At Escala 2, residual origin_scale_tier must be 1"
+		)
+
+	var scale1_residuals_at_2: int = 0
+	for entity: TerrainEntityState in _session.get_incursion_entities():
+		if entity != null and entity.is_residual and entity.origin_scale_tier == 1:
+			scale1_residuals_at_2 += 1
+			assert_lte(
+				entity.residual_visual_ratio, 0.25, "Residual entity visual ratio must be <= 0.25"
+			)
+			assert_gt(
+				entity.residual_visual_ratio, 0.0, "Residual entity visual ratio must be > 0.0"
+			)
+	assert_gt(
+		scale1_residuals_at_2,
+		0,
+		"Scale 1 residual entities must persist in reduced form at Escala 2"
+	)
+
+	# Evolve 2 -> 3 (3600 more scrap = 4000 total) and complete transition
+	incursion.add_pending_loot(BigNumber.zero(), BigNumber.from_non_negative(3600.0))
+	for i: int in range(30):
+		_session.step_incursion_controls(0.05, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+
+	assert_eq(_session.get_current_scale_level(), 3, "Must reach Escala 3")
+	if residual_ctrl != null:
+		assert_eq(
+			residual_ctrl.origin_scale_tier,
+			2,
+			"At Escala 3, residual origin_scale_tier must advance to 2"
+		)
+
+	var remaining_scale1_at_3: int = 0
+	for entity: TerrainEntityState in _session.get_incursion_entities():
+		if (
+			entity != null
+			and entity.origin_scale_tier == 1
+			and entity.cycle_state != TerrainEntityState.CycleState.PURGED
+		):
+			remaining_scale1_at_3 += 1
+	assert_eq(
+		remaining_scale1_at_3,
+		0,
+		"All Scale 1 residual entities must be purged upon reaching Escala 3"
+	)
