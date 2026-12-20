@@ -92,9 +92,15 @@ const SCRAP_SCREW_TEXTURE: Texture2D = preload(
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
 
-const PARALLAX_FAR_SCROLL_FACTOR: float = 0.82
-const PARALLAX_MID_SCROLL_FACTOR: float = 0.60
+const PARALLAX_FAR_SCROLL_FACTOR: float = 0.15
+const PARALLAX_MID_SCROLL_FACTOR: float = 0.30
+const PARALLAX_NEAR_SCROLL_FACTOR: float = 0.50
 const PARALLAX_TRANSITION_SCROLL_FACTOR: float = 0.0
+const PARALLAX_Z_SKY: int = -30
+const PARALLAX_Z_FAR: int = -20
+const PARALLAX_Z_MID: int = -10
+const PARALLAX_Z_NEAR: int = -5
+const PARALLAX_Z_GROUND: int = 0
 const PARALLAX_CENTER_X: float = 960.0
 const TILE_WIDTH: float = 3840.0
 const TILE_COPY_COUNT: int = 8
@@ -189,6 +195,7 @@ var _camera_follow: CameraHorizontalFollow = null
 var _camera_framing_policy: CameraFramingPolicy = null
 var _horizontal_tiler: HorizontalTiler = null
 var _tiled_layers: Array[TiledLayer] = []
+var _parallax_slot_layers: Dictionary = {}
 var _mouse_guide_active: bool = false
 var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
 var _active_framing_scale: float = 1.0
@@ -203,6 +210,7 @@ var _custom_backdrop_instance: Node = null
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
 @onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
 @onready var _midground_parallax: Node2D = %MidgroundParallax
+@onready var _foreground_parallax: Node2D = %ForegroundParallax
 @onready var _horizon_transition_parallax: Node2D = %HorizonTransitionParallax
 @onready var _ground_layer: Node2D = %Ground25DLayer
 @onready var _ufo_ground_shadow: Sprite2D = %UfoGroundShadow
@@ -315,7 +323,7 @@ func _apply_zone_background_textures() -> void:
 	var transition_sprite: Sprite2D = (
 		_horizon_transition_parallax.get_node_or_null("HorizonTransitionStrip") as Sprite2D
 	)
-	if transition_sprite != null and zone_def.horizon_texture != null:
+	if transition_sprite != null:
 		transition_sprite.texture = zone_def.horizon_texture
 
 
@@ -324,6 +332,8 @@ func _apply_zone_visual_profile() -> void:
 	_orbital_sky_layer.modulate = zone_def.sky_modulate
 	_far_horizon_parallax.modulate = zone_def.far_modulate
 	_midground_parallax.modulate = zone_def.mid_modulate
+	if _foreground_parallax != null:
+		_foreground_parallax.modulate = zone_def.mid_modulate
 	_ground_layer.modulate = zone_def.ground_modulate
 	_horizon_transition_parallax.modulate = zone_def.horizon_modulate
 	_zone_camera.zoom = Vector2(0.85, 0.85) if zone_def.framing_scale > 1.0 else Vector2.ONE
@@ -599,6 +609,20 @@ func _connect_session_signals() -> void:
 	if not GameSession.incursion_ended.is_connected(_on_incursion_ended):
 		var err_ie: Error = GameSession.incursion_ended.connect(_on_incursion_ended)
 		assert(err_ie == OK)
+	if not GameSession.parallax_hierarchy_changed.is_connected(_on_parallax_hierarchy_changed):
+		var err_ph: Error = GameSession.parallax_hierarchy_changed.connect(
+			_on_parallax_hierarchy_changed
+		)
+		assert(err_ph == OK)
+	if not GameSession.residual_batch_spawned.is_connected(_on_residual_batch_spawned):
+		var err_rbs: Error = GameSession.residual_batch_spawned.connect(_on_residual_batch_spawned)
+		assert(err_rbs == OK)
+	if not GameSession.residual_recycled.is_connected(_on_residual_recycled):
+		var err_rr: Error = GameSession.residual_recycled.connect(_on_residual_recycled)
+		assert(err_rr == OK)
+	if not GameSession.residual_purged.is_connected(_on_residual_purged):
+		var err_rp: Error = GameSession.residual_purged.connect(_on_residual_purged)
+		assert(err_rp == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -638,6 +662,14 @@ func _disconnect_session_signals() -> void:
 		GameSession.threat_reclassified_passive.disconnect(_on_threat_reclassified_passive)
 	if GameSession.incursion_ended.is_connected(_on_incursion_ended):
 		GameSession.incursion_ended.disconnect(_on_incursion_ended)
+	if GameSession.parallax_hierarchy_changed.is_connected(_on_parallax_hierarchy_changed):
+		GameSession.parallax_hierarchy_changed.disconnect(_on_parallax_hierarchy_changed)
+	if GameSession.residual_batch_spawned.is_connected(_on_residual_batch_spawned):
+		GameSession.residual_batch_spawned.disconnect(_on_residual_batch_spawned)
+	if GameSession.residual_recycled.is_connected(_on_residual_recycled):
+		GameSession.residual_recycled.disconnect(_on_residual_recycled)
+	if GameSession.residual_purged.is_connected(_on_residual_purged):
+		GameSession.residual_purged.disconnect(_on_residual_purged)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
@@ -831,19 +863,52 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 
 
 func _setup_tiled_layers() -> void:
-	_orbital_sky_layer.z_index = -30
-	_far_horizon_parallax.z_index = -20
-	_midground_parallax.z_index = -10
-	_ground_layer.z_index = 0
+	_tiled_layers.clear()
+	_parallax_slot_layers.clear()
+	_orbital_sky_layer.z_index = PARALLAX_Z_SKY
+	_far_horizon_parallax.z_index = PARALLAX_Z_FAR
+	_midground_parallax.z_index = PARALLAX_Z_MID
+	if _foreground_parallax != null:
+		_foreground_parallax.z_index = PARALLAX_Z_NEAR
+	_ground_layer.z_index = PARALLAX_Z_GROUND
 	_horizon_transition_parallax.z_index = 10
-	_register_tiled_layer(_orbital_sky_layer, 0.0)
-	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)
-	_register_tiled_layer(_midground_parallax, PARALLAX_MID_SCROLL_FACTOR)
-	_register_tiled_layer(_ground_layer, 0.0)
-	_register_tiled_layer(_horizon_transition_parallax, PARALLAX_TRANSITION_SCROLL_FACTOR)
+	var sky_tiled: TiledLayer = _register_tiled_layer(_orbital_sky_layer, 0.0)
+	if sky_tiled == null:
+		return
+	var far_tiled: TiledLayer = _register_tiled_layer(
+		_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR
+	)
+	var mid_tiled: TiledLayer = _register_tiled_layer(
+		_midground_parallax, PARALLAX_MID_SCROLL_FACTOR
+	)
+	_parallax_slot_layers[0] = far_tiled
+	_parallax_slot_layers[1] = mid_tiled
+	if _foreground_parallax != null:
+		var near_tiled: TiledLayer = _register_tiled_layer(
+			_foreground_parallax, PARALLAX_NEAR_SCROLL_FACTOR
+		)
+		_parallax_slot_layers[2] = near_tiled
+	var ground_tiled: TiledLayer = _register_tiled_layer(_ground_layer, 0.0)
+	var transition_tiled: TiledLayer = _register_tiled_layer(
+		_horizon_transition_parallax, PARALLAX_TRANSITION_SCROLL_FACTOR
+	)
+	if ground_tiled == null or transition_tiled == null:
+		return
+	var initial_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = (
+		GameSession.get_active_parallax_layers()
+	)
+	if initial_layers.is_empty():
+		var zone_def: ZoneDefinition = _get_active_zone_definition()
+		if zone_def != null and zone_def.parallax_profile != null:
+			var fallback_hierarchy: ParallaxHierarchy = ParallaxHierarchy.new()
+			initial_layers = fallback_hierarchy.active_layers(
+				maxi(zone_def.required_scale, 1), zone_def.parallax_profile
+			)
+	if not initial_layers.is_empty():
+		_apply_parallax_hierarchy(initial_layers)
 
 
-func _register_tiled_layer(layer: Node2D, factor: float) -> void:
+func _register_tiled_layer(layer: Node2D, factor: float) -> TiledLayer:
 	var tiled: TiledLayer = TiledLayer.new()
 	tiled.layer = layer
 	tiled.factor = factor
@@ -859,9 +924,55 @@ func _register_tiled_layer(layer: Node2D, factor: float) -> void:
 		layer.add_child(copy)
 		tiled.copies.append(copy)
 	_tiled_layers.append(tiled)
+	return tiled
+
+
+func _on_parallax_hierarchy_changed(
+	_active_scale: int, layers: Array[ParallaxHierarchy.DepthLayerSnapshot]
+) -> void:
+	_apply_parallax_hierarchy(layers)
+
+
+func _apply_parallax_hierarchy(layers: Array[ParallaxHierarchy.DepthLayerSnapshot]) -> void:
+	_orbital_sky_layer.z_index = PARALLAX_Z_SKY
+	_ground_layer.z_index = PARALLAX_Z_GROUND
+	var slot_z_indices: Array[int] = [PARALLAX_Z_FAR, PARALLAX_Z_MID, PARALLAX_Z_NEAR]
+	var assigned_slots: Dictionary = {}
+	for snapshot: ParallaxHierarchy.DepthLayerSnapshot in layers:
+		if snapshot == null or snapshot.retired:
+			continue
+		var slot_idx: int = snapshot.slot_index
+		if not _parallax_slot_layers.has(slot_idx):
+			continue
+		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
+		if not (tiled_var is TiledLayer):
+			continue
+		var tiled: TiledLayer = tiled_var
+		tiled.factor = clampf(snapshot.factor, 0.0, 1.0)
+		if tiled.layer != null:
+			tiled.layer.visible = true
+			if slot_idx >= 0 and slot_idx < slot_z_indices.size():
+				tiled.layer.z_index = slot_z_indices[slot_idx]
+		assigned_slots[slot_idx] = true
+	for slot_idx_var: Variant in _parallax_slot_layers.keys():
+		if not (slot_idx_var is int):
+			continue
+		var slot_idx: int = slot_idx_var
+		if assigned_slots.has(slot_idx):
+			continue
+		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
+		if tiled_var is TiledLayer:
+			var tiled: TiledLayer = tiled_var
+			if tiled.layer != null and slot_idx >= 0 and slot_idx < slot_z_indices.size():
+				tiled.layer.z_index = slot_z_indices[slot_idx]
 
 
 func _update_tiled_layers() -> void:
+	if _retreating:
+		return
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion != null and (incursion.is_paused or incursion.is_retreating):
+		return
 	var camera_x: float = _zone_camera.position.x
 	var viewport_width: float = CAMERA_VIEWPORT_HALF_WIDTH * 2.0
 	for tiled: TiledLayer in _tiled_layers:
@@ -922,7 +1033,13 @@ func _beam_surface_color(
 	if is_ov:
 		return overload_col
 	if beam.has_active_prey:
-		var gradient: Color = TractorBeamState.suction_color(beam.active_radial_efficiency)
+		if beam.has_only_residual_prey:
+			var green: Color = TractorBeamState.SUCTION_COLOR_GREEN
+			return Color(green.r, green.g, green.b, rest_col.a)
+		var efficiency: float = (
+			beam.active_radial_efficiency if beam.heaviest_abducting_weight_ratio > 0.0 else 1.0
+		)
+		var gradient: Color = TractorBeamState.suction_color(efficiency)
 		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)
 	return rest_col
 
@@ -932,10 +1049,19 @@ func _sync_ground_entities() -> void:
 	for entity: TerrainEntityState in entities:
 		if entity == null:
 			continue
+		if entity.cycle_state == TerrainEntityState.CycleState.PURGED:
+			_release_entity_visual(entity.entity_id)
+			continue
 		var visual: Node2D = _get_or_create_entity_visual(entity)
 		EntityShadowHelper.sync_shadow(
 			_entity_shadows, _ground_entities, entity, Y_SORT_BASE_Z_INDEX
 		)
+		if entity.is_residual:
+			var shadow_var: Variant = _entity_shadows.get(entity.entity_id)
+			if shadow_var is Polygon2D:
+				var shadow_poly: Polygon2D = shadow_var
+				var ratio: float = clampf(entity.residual_visual_ratio, 0.01, 1.0)
+				shadow_poly.scale *= ratio
 		visual.visible = entity.is_active
 		if entity.is_active:
 			var shake_x: float = (
@@ -945,18 +1071,71 @@ func _sync_ground_entities() -> void:
 			)
 			visual.position = entity.position + Vector2(shake_x, 0.0)
 			visual.rotation = entity.visual_rotation_rad
-			var emergence_scale: Vector2 = entity.visual_scale
+			var eff_scale: Vector2 = entity.effective_visual_scale()
+			var emergence_scale: Vector2 = eff_scale
 			if (
 				entity.config != null
 				and entity.config.emerges_from_terrain
 				and entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL
 			):
 				var emerge: float = 0.55 + (0.45 * absf(sin(entity.position.x * 0.025)))
-				emergence_scale = Vector2(entity.visual_scale.x, entity.visual_scale.y * emerge)
+				emergence_scale = Vector2(eff_scale.x, eff_scale.y * emerge)
 			visual.scale = emergence_scale
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
+
+
+func _on_residual_batch_spawned(spawn_batch: Array[Dictionary]) -> void:
+	if spawn_batch.is_empty():
+		return
+	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
+	var by_id: Dictionary = {}
+	for entity: TerrainEntityState in entities:
+		if entity != null:
+			by_id[entity.entity_id] = entity
+	for entry: Dictionary in spawn_batch:
+		var entity_id: StringName = entry.get("entity_id", &"")
+		if entity_id == &"":
+			continue
+		var entity_var: Variant = by_id.get(entity_id)
+		if entity_var is TerrainEntityState:
+			var entity: TerrainEntityState = entity_var
+			var visual: Node2D = _get_or_create_entity_visual(entity)
+			visual.scale = entity.effective_visual_scale()
+
+
+func _on_residual_recycled(entity_ids: Array[StringName]) -> void:
+	for entity_id: StringName in entity_ids:
+		_release_entity_visual(entity_id)
+
+
+func _on_residual_purged(entity_ids: Array[StringName]) -> void:
+	for entity_id: StringName in entity_ids:
+		_release_entity_visual(entity_id)
+
+
+func _release_entity_visual(entity_id: StringName) -> void:
+	if _entity_nodes.has(entity_id):
+		var node_val: Variant = _entity_nodes[entity_id]
+		if node_val is Node and is_instance_valid(node_val):
+			var node_ref: Node = node_val
+			node_ref.queue_free()
+		var erased_node: bool = _entity_nodes.erase(entity_id)
+		if not erased_node:
+			return
+	if _entity_shadows.has(entity_id):
+		var shadow_val: Variant = _entity_shadows[entity_id]
+		if shadow_val is Node and is_instance_valid(shadow_val):
+			var shadow_ref: Node = shadow_val
+			shadow_ref.queue_free()
+		var erased_shadow: bool = _entity_shadows.erase(entity_id)
+		if not erased_shadow:
+			return
+	var erased_cow: bool = _cow_rigs.erase(entity_id)
+	var erased_ant: bool = _ant_rigs.erase(entity_id)
+	if erased_cow and erased_ant:
+		pass
 
 
 func _sync_threats(incursion: IncursionSession) -> void:
@@ -1620,6 +1799,7 @@ func _on_incursion_ended(_was_aborted: bool) -> void:
 	_active_inorganic_catalog = null
 	_clear_threat_and_projectile_nodes()
 	_clear_ground_entity_nodes()
+	_reset_parallax_layers()
 	for sfx: AudioStreamPlayer in [
 		_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx, _cow_moo_sfx, _tractor_beam_sfx
 	]:
@@ -1628,6 +1808,25 @@ func _on_incursion_ended(_was_aborted: bool) -> void:
 	for player: AudioStreamPlayer in _panic_voice_players:
 		if player.playing:
 			player.stop()
+
+
+func _reset_parallax_layers() -> void:
+	var default_factors: Array[float] = [
+		PARALLAX_FAR_SCROLL_FACTOR, PARALLAX_MID_SCROLL_FACTOR, PARALLAX_NEAR_SCROLL_FACTOR
+	]
+	var default_z: Array[int] = [PARALLAX_Z_FAR, PARALLAX_Z_MID, PARALLAX_Z_NEAR]
+	for slot_idx_var: Variant in _parallax_slot_layers.keys():
+		if not (slot_idx_var is int):
+			continue
+		var slot_idx: int = slot_idx_var
+		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
+		if tiled_var is TiledLayer:
+			var tiled: TiledLayer = tiled_var
+			if slot_idx >= 0 and slot_idx < default_factors.size():
+				tiled.factor = default_factors[slot_idx]
+				if tiled.layer != null:
+					tiled.layer.z_index = default_z[slot_idx]
+					tiled.layer.visible = true
 
 
 func _clear_ground_entity_nodes() -> void:

@@ -39,6 +39,8 @@ var is_overloaded: bool = false
 var has_overloaded_inorganic: bool = false
 var has_active_prey: bool = false
 var active_radial_efficiency: float = 1.0
+var has_only_residual_prey: bool = false
+var heaviest_abducting_weight_ratio: float = 0.0
 
 
 func _init() -> void:
@@ -97,6 +99,8 @@ static func radial_efficiency(effort: float) -> float:
 
 static func suction_color(efficiency: float) -> Color:
 	var e: float = clampf(_sanitize_effort(efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	if e >= 1.0:
+		return SUCTION_COLOR_GREEN
 	var mid: float = (RADIAL_EDGE_FLOOR + 1.0) * 0.5
 	if e <= mid:
 		var lower_t: float = (e - RADIAL_EDGE_FLOOR) / (mid - RADIAL_EDGE_FLOOR)
@@ -114,7 +118,38 @@ func force_off() -> Array[StringName]:
 	phase_progress = 0.0
 	require_fresh_press = true
 	is_overloaded = false
+	has_only_residual_prey = false
+	heaviest_abducting_weight_ratio = 0.0
 	return _release_captured_entities()
+
+
+func update_beam_color_state(
+	p_has_active_prey: bool,
+	p_only_residual: bool,
+	p_heaviest_weight_ratio: float,
+	p_radial_efficiency: float
+) -> void:
+	has_active_prey = p_has_active_prey
+	if not p_has_active_prey:
+		has_only_residual_prey = false
+		heaviest_abducting_weight_ratio = 0.0
+		active_radial_efficiency = 1.0
+		return
+	has_only_residual_prey = p_only_residual
+	heaviest_abducting_weight_ratio = (
+		0.0
+		if (
+			is_nan(p_heaviest_weight_ratio)
+			or is_inf(p_heaviest_weight_ratio)
+			or p_heaviest_weight_ratio < 0.0
+		)
+		else p_heaviest_weight_ratio
+	)
+	active_radial_efficiency = (
+		1.0
+		if p_only_residual
+		else clampf(_sanitize_effort(p_radial_efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	)
 
 
 func register_detected_entities(entity_ids: Array[StringName]) -> void:

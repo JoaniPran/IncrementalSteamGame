@@ -252,3 +252,98 @@ func test_us5_new_game_and_prestige_reset_restore_scale_1_floor_zero_and_framing
 	)
 	remove_child(reloaded)
 	reloaded.free()
+
+
+func test_009_prestige_reset_restores_scale_1_proportions_and_parallax_hierarchy() -> void:
+	assert_true(_session.start_new_game(false), "Harness must start a clean cycle")
+	var incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		return
+
+	# Evolve to Escala 2 so residuals and promoted parallax layers are active
+	incursion.add_pending_loot(BigNumber.zero(), BigNumber.from_non_negative(450.0))
+	for i: int in range(30):
+		_session.step_incursion_controls(0.05, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+	assert_eq(_session.get_current_scale_level(), 2, "Must reach Escala 2 before prestige")
+	assert_gt(
+		_session.get_effective_suction_capacity_mult(),
+		1.0,
+		"Escala 2 must increase effective suction capacity multiplier"
+	)
+
+	# Finish round and apply Total Harvest (Prestige)
+	_harness.advance(400, SimulationEngine.FIXED_TICK_SECONDS)
+	_harness.advance(31, SimulationEngine.FIXED_TICK_SECONDS)
+	var pre_reset: GameState = _session.get_game_state()
+	assert_not_null(pre_reset)
+	if pre_reset == null:
+		return
+
+	var reset_state: GameState = pre_reset.apply_prestige_reset(
+		BigNumber.try_parse(2.5, 1), _build_catalog(), _harness.get_clock().now_utc()
+	)
+	assert_not_null(reset_state)
+	if reset_state == null:
+		return
+	var store: SaveStore = _harness.get_save_sandbox().make_store()
+	assert_eq(store.write_cycle_update(reset_state), OK)
+
+	# Reload session and deploy into Escala 1
+	var reloaded: GameSessionScript = _make_reloaded_session()
+	assert_eq(reloaded.get_current_scale_level(), 1, "Prestige must restore Escala 1")
+	assert_almost_eq(
+		reloaded.get_effective_suction_capacity_mult(),
+		1.0,
+		1e-4,
+		"Prestige must restore Scale 1 suction capacity multiplier (1.0)"
+	)
+
+	assert_true(reloaded.start_incursion(), "Reloaded session must start clean Escala 1 incursion")
+	var fresh_incursion: IncursionSession = reloaded.get_active_incursion()
+	assert_not_null(fresh_incursion)
+	if fresh_incursion != null:
+		for i: int in range(30):
+			reloaded.step_incursion_controls(
+				0.05, fresh_incursion.ufo_spawn_anchor, Vector2.ZERO, false
+			)
+
+	var entities: Array[TerrainEntityState] = reloaded.get_incursion_entities()
+	for entity: TerrainEntityState in entities:
+		if entity == null:
+			continue
+		assert_false(entity.is_residual, "Escala 1 entity after prestige must not be residual")
+		assert_almost_eq(
+			entity.residual_visual_ratio,
+			1.0,
+			1e-6,
+			"Escala 1 entity after prestige must have residual_visual_ratio == 1.0"
+		)
+
+	var fresh_entity: TerrainEntityState = TerrainEntityState.new()
+	fresh_entity.config.visual_size = Vector2(40.0, 24.0)
+	assert_false(fresh_entity.is_residual, "Fresh Escala 1 entity must have is_residual == false")
+	assert_almost_eq(
+		fresh_entity.residual_visual_ratio,
+		1.0,
+		1e-6,
+		"Fresh Escala 1 entity must have residual_visual_ratio == 1.0"
+	)
+	assert_eq(
+		fresh_entity.effective_visual_size(),
+		fresh_entity.config.visual_size,
+		"Fresh Escala 1 entity must restore original visual_size/hitbox"
+	)
+
+	var layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = reloaded.get_active_parallax_layers()
+	assert_gt(layers.size(), 0, "Escala 1 must have active parallax layers")
+	for layer: ParallaxHierarchy.DepthLayerSnapshot in layers:
+		assert_eq(
+			layer.origin_scale,
+			1,
+			"Prestige must restore Escala 1 parallax hierarchy (origin_scale == 1)"
+		)
+		assert_false(layer.retired, "Escala 1 parallax layers must not be retired")
+
+	remove_child(reloaded)
+	reloaded.free()

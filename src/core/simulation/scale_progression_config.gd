@@ -30,9 +30,9 @@ var beam_width_mult: Dictionary = {
 
 var suction_capacity_mult: Dictionary = {
 	1: 1.0,
-	2: 2.0,
-	3: 4.5,
-	4: 10.0,
+	2: 12.0,
+	3: 28.0,
+	4: 64.0,
 }
 
 var framing_scale: Dictionary = {
