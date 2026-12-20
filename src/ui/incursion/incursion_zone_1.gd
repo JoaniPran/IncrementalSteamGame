@@ -91,6 +91,13 @@ const SCRAP_SCREW_TEXTURE: Texture2D = preload(
 	"res://assets/sprites/bio-harvest-2.5D/scrap_screw.png"
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
+const CAT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cat_placeholder.png")
+const CAT_ANIM_FPS: float = 10.0
+const CAT_MIN_BASE_SCALE: float = (
+	SpriteScaleConfig2D.ANT_BASE_SCALE * SpriteScaleConfig2D.CAT_MIN_BASE_SCALE_FACTOR
+)
+const CAT_ZONE_REDUCTION_PCT: float = 10.0
+const CAT_WARMING_PULSE_SCALE: float = 1.08
 
 const PARALLAX_FAR_SCROLL_FACTOR: float = 0.15
 const PARALLAX_MID_SCROLL_FACTOR: float = 0.30
@@ -159,6 +166,12 @@ class CowRig:
 	var phase_offset: float = 0.0
 
 
+class CatVisual:
+	var sprite: Sprite2D
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new()
+	var phase_offset: float = 0.0
+
+
 class TiledLayer:
 	var layer: Node2D
 	var factor: float = 0.0
@@ -175,7 +188,10 @@ var _dynamic_inorganic_seq: int = 0
 var _inorganic_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
+var _cat_entity_visuals: Dictionary[StringName, CatVisual] = {}
+var _cat_threat_visuals: Dictionary[StringName, CatVisual] = {}
 var _cow_walk_phase: float = 0.0
+var _cat_anim_phase: float = 0.0
 var _blender_players: Array[AudioStreamPlayer] = []
 var _panic_voice_players: Array[AudioStreamPlayer] = []
 var _tension_players: Array[AudioStreamPlayer] = []
@@ -426,6 +442,7 @@ func _process(delta: float) -> void:
 		_overload_pulse_phase = 0.0
 	if incursion == null or not incursion.is_paused:
 		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
+		_cat_anim_phase = fmod(_cat_anim_phase + (delta * CAT_ANIM_FPS), 1000000.0)
 		_update_scale_flash(delta)
 	_sync_from_session()
 	_update_camera_follow(delta)
@@ -1092,6 +1109,7 @@ func _sync_ground_entities() -> void:
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
+			_animate_cat_entity(entity)
 
 
 func _on_residual_batch_spawned(spawn_batch: Array[Dictionary]) -> void:
@@ -1142,7 +1160,8 @@ func _release_entity_visual(entity_id: StringName) -> void:
 			return
 	var erased_cow: bool = _cow_rigs.erase(entity_id)
 	var erased_ant: bool = _ant_rigs.erase(entity_id)
-	if erased_cow and erased_ant:
+	var erased_cat: bool = _cat_entity_visuals.erase(entity_id)
+	if erased_cow and erased_ant and erased_cat:
 		pass
 
 
@@ -1171,6 +1190,20 @@ func _sync_threats(incursion: IncursionSession) -> void:
 			_:
 				node.scale = Vector2.ONE
 				node.modulate = Color.WHITE
+		if threat.threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER:
+			var facing: float = threat.patrol_direction
+			if threat.phase == ThreatState.Phase.ATTACKING:
+				facing = 1.0 if threat.velocity.x >= 0.0 else -1.0
+			var warming_pulse: float = (
+				CAT_WARMING_PULSE_SCALE if threat.phase == ThreatState.Phase.TELEGRAPH else 1.0
+			)
+			_update_cat_sprite(
+				_cat_threat_visuals,
+				threat.threat_id,
+				CatSpriteSheet.row_for_threat(threat.phase),
+				facing,
+				warming_pulse
+			)
 	var stale_ids: Array[Variant] = []
 	for existing_id: Variant in _threat_nodes.keys():
 		if not active_ids.has(existing_id):
@@ -1182,6 +1215,8 @@ func _sync_threats(incursion: IncursionSession) -> void:
 			stale_node.queue_free()
 		@warning_ignore("return_value_discarded")
 		_threat_nodes.erase(stale_id)
+		@warning_ignore("return_value_discarded")
+		_cat_threat_visuals.erase(stale_id)
 	_sync_projectiles(incursion)
 
 
@@ -1239,41 +1274,42 @@ func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
 	if threat.threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST:
 		_build_farmer_visual(container, size, body_color)
 	else:
-		_build_cat_visual(container, size, body_color)
+		_build_cat_visual(container, threat.threat_id, size, _cat_threat_visuals)
 	_threat_layer.add_child(container)
 	_threat_nodes[threat.threat_id] = container
 	return container
 
 
-func _build_cat_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
-	var hw: float = size.x * 0.5
-	var hh: float = size.y * 0.5
-	var body: Polygon2D = Polygon2D.new()
-	body.polygon = PackedVector2Array(
-		[Vector2(-hw, 0.0), Vector2(-hw, -size.y), Vector2(hw, -size.y), Vector2(hw, 0.0)]
+func _build_cat_visual(
+	holder: Node2D,
+	id: StringName,
+	size: Vector2,
+	registry: Dictionary[StringName, CatVisual],
+) -> void:
+	var tex_size: Vector2 = CAT_TEXTURE.get_size()
+	var frame_size: Vector2 = Vector2(
+		tex_size.x / float(CatSpriteSheet.COLS), tex_size.y / float(CatSpriteSheet.ROWS)
 	)
-	body.color = body_color
-	holder.add_child(body)
-	var ear_l: Polygon2D = Polygon2D.new()
-	ear_l.polygon = PackedVector2Array(
-		[
-			Vector2(-hw, -size.y),
-			Vector2(-hw + 8.0, -size.y - hh * 0.6),
-			Vector2(-hw + 14.0, -size.y),
-		]
+	var target_height: float = maxf(size.y, 1.0)
+	var uniform_scale: float = target_height / frame_size.y if frame_size.y > 0.0 else 1.0
+	uniform_scale = maxf(uniform_scale, CAT_MIN_BASE_SCALE)
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new(
+		Vector2(uniform_scale, uniform_scale), CAT_ZONE_REDUCTION_PCT
 	)
-	ear_l.color = body_color
-	holder.add_child(ear_l)
-	var ear_r: Polygon2D = Polygon2D.new()
-	ear_r.polygon = PackedVector2Array(
-		[
-			Vector2(hw - 14.0, -size.y),
-			Vector2(hw - 8.0, -size.y - hh * 0.6),
-			Vector2(hw, -size.y),
-		]
-	)
-	ear_r.color = body_color
-	holder.add_child(ear_r)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "CatSprite"
+	sprite.texture = CAT_TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = CatSpriteSheet.frame_rect(tex_size, CatSpriteSheet.Row.WALK, 0)
+	sprite.centered = false
+	sprite.offset = Vector2(frame_size.x * 0.5, frame_size.y)
+	sprite.scale = scale_config.compose_scale(1)
+	holder.add_child(sprite)
+	var cat_visual: CatVisual = CatVisual.new()
+	cat_visual.sprite = sprite
+	cat_visual.scale_config = scale_config
+	cat_visual.phase_offset = float(registry.size()) * 0.7
+	registry[id] = cat_visual
 
 
 func _build_farmer_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
@@ -1363,7 +1399,7 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 	elif String(entity.entity_id).begins_with("ant"):
 		_build_ant_rig(holder, entity.entity_id)
 	elif sp_id == &"cat_garden" or sp_id == &"cat_passive":
-		_build_cat_visual(holder, visual_size, disp_color)
+		_build_cat_visual(holder, entity.entity_id, visual_size, _cat_entity_visuals)
 	elif sp_id == &"farmer_shotgun":
 		_build_farmer_visual(holder, visual_size, disp_color)
 	else:
@@ -1539,6 +1575,45 @@ func _animate_ant_rig(entity: TerrainEntityState) -> void:
 	ant_rig.leg_back_far.rotation = -swing
 	ant_rig.leg_front_near.rotation = -swing
 	ant_rig.body.position.y = -210.0 - (absf(sin(phase)) * (14.0 if is_abducting else 8.0))
+
+
+func _animate_cat_entity(entity: TerrainEntityState) -> void:
+	if not _cat_entity_visuals.has(entity.entity_id):
+		return
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	_update_cat_sprite(
+		_cat_entity_visuals,
+		entity.entity_id,
+		CatSpriteSheet.row_for_ground_entity(entity.cycle_state),
+		facing
+	)
+
+
+func _update_cat_sprite(
+	registry: Dictionary[StringName, CatVisual],
+	id: StringName,
+	row: int,
+	facing: float,
+	pulse_scale: float = 1.0,
+) -> void:
+	var cat_var: Variant = registry.get(id)
+	if not (cat_var is CatVisual):
+		return
+	var cat: CatVisual = cat_var
+	var column: int = int(_cat_anim_phase + cat.phase_offset) % CatSpriteSheet.COLS
+	cat.sprite.region_rect = CatSpriteSheet.frame_rect(CAT_TEXTURE.get_size(), row, column)
+	cat.scale_config.set_flip_from_facing(facing)
+	cat.scale_config.set_pulse_warming_scale(pulse_scale)
+	var composed_scale: Vector2 = cat.scale_config.compose_scale(_current_cat_tier())
+	cat.sprite.flip_h = composed_scale.x < 0.0
+	cat.sprite.scale = Vector2(absf(composed_scale.x), composed_scale.y)
+
+
+func _current_cat_tier() -> int:
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null:
+		return 1
+	return maxi(incursion.current_scale_level, 1)
 
 
 func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
@@ -1850,6 +1925,7 @@ func _clear_ground_entity_nodes() -> void:
 	_entity_shadows.clear()
 	_cow_rigs.clear()
 	_ant_rigs.clear()
+	_cat_entity_visuals.clear()
 
 
 func _clear_threat_and_projectile_nodes() -> void:
@@ -1858,6 +1934,7 @@ func _clear_threat_and_projectile_nodes() -> void:
 			var node_ref: Node = node_val
 			node_ref.queue_free()
 	_threat_nodes.clear()
+	_cat_threat_visuals.clear()
 	for node_val: Variant in _projectile_nodes.values():
 		if node_val is Node and is_instance_valid(node_val):
 			var node_ref: Node = node_val
