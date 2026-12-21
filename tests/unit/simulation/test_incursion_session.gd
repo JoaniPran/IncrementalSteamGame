@@ -1165,6 +1165,41 @@ func test_finish_zeroes_velocity_and_freezes_position() -> void:
 	)
 
 
+func test_scale_altitude_keeps_shadow_anchored_at_ground_z_and_extends_beam() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.belt_scroller_hover_altitude = 220.0
+	session.ground_z_min = 560.0
+	session.ground_z_max = 960.0
+	session.airspace_bounds = SafeAirspaceBounds.new(0.0, 3840.0, 100.0, 740.0, 960.0, false)
+	var base_y: float = 540.0
+	session.flight_state.position = Vector2(960.0, base_y)
+	var expected_ground_z: float = base_y + 220.0
+
+	session.step_frame(0.05, session.flight_state.position, Vector2.ZERO, true)
+	var scale1_ground_y: float = session.beam_state.ground_contact_point.y
+	var scale1_beam_len: float = session.beam_state.beam_length
+	assert_almost_eq(scale1_ground_y, expected_ground_z, 1e-3)
+
+	session.on_scale_level_changed(2)
+	for _i: int in range(60):
+		session.step_frame(
+			0.05, Vector2(960.0, session.flight_state.position.y), Vector2.ZERO, true
+		)
+	assert_lt(session.flight_state.position.y, base_y, "UFO must rise at Scale 2")
+	assert_almost_eq(session.flight_state.position.x, 960.0, 1e-6, "X must remain unchanged")
+	assert_almost_eq(
+		session.beam_state.ground_contact_point.y,
+		expected_ground_z,
+		1e-3,
+		"shadow/ground anchor must stay on ground_z at Scale 2"
+	)
+	assert_gt(
+		session.beam_state.beam_length,
+		scale1_beam_len,
+		"tractor beam must extend from elevated UFO to ground_z"
+	)
+
+
 func _make_residual_test_zone() -> ZoneConfig:
 	var zone: ZoneConfig = ZoneConfig.new()
 	zone.zone_id = &"zone_1_micro_garden"

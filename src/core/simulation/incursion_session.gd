@@ -75,6 +75,7 @@ func _init(
 	airspace_bounds = SafeAirspaceBounds.new()
 	flight_state = UfoFlightState.new(ufo_spawn_anchor)
 	flight_state.set_framing_scale(framing_scale)
+	flight_state.set_scale_altitude(current_scale_level, true)
 	beam_state = TractorBeamState.new()
 	abduction_controller = AbductionLoopController.new()
 	last_abduction_events = AbductionFrameEvents.new()
@@ -226,7 +227,17 @@ func step_frame(
 		flight_state.speed_multiplier = (
 			abduction_controller.params.abduction_speed_multiplier if is_abducting else 1.0
 		)
+		var prev_alt_y: float = (
+			flight_state.current_altitude_offset_y if flight_state != null else 0.0
+		)
 		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
+		var alt_delta_y: float = (
+			flight_state.current_altitude_offset_y - prev_alt_y
+			if flight_state != null
+			else 0.0
+		)
+		if belt_scroller_hover_altitude > 0.0:
+			belt_scroller_hover_altitude -= alt_delta_y
 	var effective_ground_y: float = (
 		clampf(flight_state.position.y + belt_scroller_hover_altitude, ground_z_min, ground_z_max)
 		if belt_scroller_hover_altitude > 0.0
@@ -404,6 +415,8 @@ func _remove_entities_by_ids(entity_ids: Array[StringName]) -> void:
 
 
 func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
+	if flight_state != null:
+		flight_state.set_scale_altitude(new_scale, false)
 	_purge_residuals_older_than(new_scale)
 	if threat_controller == null:
 		return []
@@ -527,6 +540,8 @@ func configure_scale_progression(
 		scale_transition.snap_to_scale(current_scale_level, scale_progression_config)
 		if scale_transition.current_factors != null:
 			set_framing_scale(scale_transition.current_factors.framing_scale)
+	if flight_state != null:
+		flight_state.set_scale_altitude(current_scale_level, true)
 
 
 func get_effective_scrap() -> BigNumber:

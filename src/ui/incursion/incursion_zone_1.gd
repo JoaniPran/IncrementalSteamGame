@@ -373,7 +373,12 @@ func _configure_belt_scroller_session() -> void:
 		return
 	var state: GameState = GameSession.get_game_state()
 	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
-	var hover_alt: float = BASE_HOVER_ALTITUDE * (1.0 + (float(scale_level - 1) * 0.15))
+	var alt_offset: float = (
+		incursion.flight_state.current_altitude_offset_y
+		if incursion.flight_state != null
+		else 0.0
+	)
+	var hover_alt: float = BASE_HOVER_ALTITUDE - alt_offset
 	incursion.belt_scroller_hover_altitude = hover_alt
 	incursion.ground_z_min = GROUND_Z_MIN
 	incursion.ground_z_max = GROUND_Z_MAX

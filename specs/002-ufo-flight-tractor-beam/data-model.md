@@ -40,6 +40,8 @@ Estado espacial y cinemático del OVNI durante una incursión activa.
 | `tilt_angle_rad` | `float` | `0.0` | Inclinación lateral del casco, **derivada automáticamente** de `velocity.x` en `step()` (suavizado exponencial `k≈8`); `set_tilt_angle` conserva el clamp duro `[-0.6, 0.6]` rad |
 | `framing_scale` | `float` | `1.0` | Factor de escala/zoom vigente (`> 0.0`, contrato para US `3.2.4`) |
 | `speed_multiplier` | `float` | `1.0` | Multiplicador de velocidad aplicado durante abducción activa (`0.40` en `ABDUCTING`, `1.0` en reposo); lo fija `IncursionSession.step_frame` |
+| `current_altitude_offset_y` | `float` | `0.0` | Offset vertical actual por escala (Y negativo = más alto sobre el suelo), interpolado suavemente hacia `target_altitude_offset_y` en `step()` |
+| `target_altitude_offset_y` | `float` | `0.0` | Offset vertical objetivo según `SCALE_ALTITUDE_OFFSETS` (`1: 0.0`, `2: -40.0`, `3: -85.0`, `4: -135.0`); `snap` al iniciar incursión en Escala `>= 2` |
 
 **Constantes de tuning**:
 - `CURSOR_STOP_THRESHOLD_PX: float = 2.0` (zona muerta sin *jitter*)
@@ -51,6 +53,8 @@ Estado espacial y cinemático del OVNI durante una incursión activa.
 - `TILT_PER_SPEED: float = 0.00045` (rad por px/s de `velocity.x`)
 - `MAX_DERIVED_TILT_RAD: float = 0.35` (tope del tilt auto-derivado)
 - `TILT_SMOOTHNESS: float = 8.0` (tasa exponencial del suavizado de tilt)
+- `SCALE_ALTITUDE_OFFSETS: Dictionary = {1: 0.0, 2: -40.0, 3: -85.0, 4: -135.0}` (offset Y base por escala; negativo = mayor altura)
+- `ALTITUDE_SMOOTHNESS: float = 5.0` (tasa exponencial de transición suave de altura al subir de escala; la sombra del OVNI permanece siempre anclada en `(ufo.position.x, ground_z)`)
 
 ---
 

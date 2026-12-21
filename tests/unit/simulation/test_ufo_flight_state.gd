@@ -430,3 +430,34 @@ func test_scaled_flight_30_vs_144_fps_equivalence_under_two_percent() -> void:
 		500.0,
 		"framing_scale = 2.1 must cover scaled distance proportionally"
 	)
+
+
+func test_scale_altitude_offsets_increase_monotonically_and_interpolate_smoothly() -> void:
+	var alt_1: float = UfoFlightState.altitude_offset_for_scale(1)
+	var alt_2: float = UfoFlightState.altitude_offset_for_scale(2)
+	var alt_3: float = UfoFlightState.altitude_offset_for_scale(3)
+	var alt_4: float = UfoFlightState.altitude_offset_for_scale(4)
+	assert_gt(alt_1, alt_2, "Scale 2 must be higher (more negative Y) than Scale 1")
+	assert_gt(alt_2, alt_3, "Scale 3 must be higher (more negative Y) than Scale 2")
+	assert_gt(alt_3, alt_4, "Scale 4 must be higher (more negative Y) than Scale 3")
+
+	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(0.0, 1920.0, 0.0, 900.0, 960.0, false)
+	var start_pos: Vector2 = Vector2(960.0, 500.0)
+	var flight: UfoFlightState = UfoFlightState.new(start_pos)
+	flight.set_scale_altitude(2, false)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_1, 1e-6, "non-snap must not teleport")
+
+	flight.step(0.05, start_pos, Vector2.ZERO, bounds)
+	assert_lt(flight.current_altitude_offset_y, alt_1, "must interpolate upward (more negative)")
+	assert_gt(flight.current_altitude_offset_y, alt_2, "must not overshoot target in one step")
+	assert_almost_eq(flight.position.x, start_pos.x, 1e-6, "altitude change must not alter X")
+
+	for _i: int in range(60):
+		flight.step(0.05, Vector2(start_pos.x, flight.position.y), Vector2.ZERO, bounds)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_2, 1e-3)
+	assert_almost_eq(flight.position.y, start_pos.y + alt_2, 1e-2)
+	assert_almost_eq(flight.position.x, start_pos.x, 1e-6)
+
+	flight.set_scale_altitude(3, true)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_3, 1e-6)
+	assert_almost_eq(flight.position.y, start_pos.y + alt_3, 1e-2)
