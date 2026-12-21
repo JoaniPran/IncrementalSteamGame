@@ -347,8 +347,9 @@ func _apply_zone_background_textures() -> void:
 		var foreground_sprite: Sprite2D = (
 			_foreground_parallax.get_node_or_null("ForegroundStrip") as Sprite2D
 		)
-		if foreground_sprite != null and zone_def.horizon_texture != null:
-			foreground_sprite.texture = zone_def.horizon_texture
+		if foreground_sprite != null:
+			foreground_sprite.texture = null
+			foreground_sprite.visible = false
 
 
 func _apply_zone_visual_profile() -> void:

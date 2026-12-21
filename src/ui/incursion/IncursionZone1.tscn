@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3 uid="uid://gy4ipwbgt07d"]
+[gd_scene load_steps=9 format=3 uid="uid://gy4ipwbgt07d"]
 
 [ext_resource type="Script" uid="uid://bld5u1pc4ihop" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
 [ext_resource type="PackedScene" uid="uid://tso8mvreq6g3" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
@@ -8,7 +8,6 @@
 [ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg" id="6_garden_ground"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png" id="7_midground_hills"]
 [ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png" id="8_far_mountains"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_horizon_transition_tile.png" id="9_horizon_transition"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")
@@ -81,10 +80,10 @@ unique_name_in_owner = true
 z_index = -5
 
 [node name="ForegroundStrip" type="Sprite2D" parent="ForegroundParallax"]
+visible = false
 texture_repeat = 2
 position = Vector2(0, 345)
 scale = Vector2(0.96, 0.96)
-texture = ExtResource("9_horizon_transition")
 centered = false
 region_enabled = true
 region_rect = Rect2(0, 0, 4000, 250)
@@ -122,7 +121,6 @@ z_index = 10
 texture_repeat = 2
 position = Vector2(0, 345)
 scale = Vector2(0.96, 0.96)
-texture = ExtResource("9_horizon_transition")
 centered = false
 region_enabled = true
 region_rect = Rect2(0, 0, 4000, 250)
