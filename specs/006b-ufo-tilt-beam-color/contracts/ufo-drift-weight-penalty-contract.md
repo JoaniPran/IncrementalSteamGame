@@ -6,7 +6,10 @@ Este contrato fija las interfaces y los invariantes del dominio puro (`src/core/
 
 ---
 
-## 1. Contrato puro: `UfoDriftState` (`src/core/simulation/ufo_drift_state.gd`)
+## 1. Contrato puro: `UfoDriftState` *(ELIMINADO / DEPRECADO)*
+
+> [!NOTE]
+> El sistema de deriva lateral/vertical (`UfoDriftState`, `_apply_drift`, `MAX_DRIFT_SPEED_FRACTION`) fue **eliminado** del código. Se conserva únicamente el contrato de `SuctionPenalty` (§2) y las transiciones de sesión sin deriva.
 
 ```gdscript
 class_name UfoDriftState

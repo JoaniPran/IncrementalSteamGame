@@ -6,7 +6,10 @@ Todas las entidades residen en `res://src/core/simulation/` como clases puras `R
 
 ---
 
-## 1. `UfoDriftState` (NUEVO — `RefCounted`)
+## 1. `UfoDriftState` *(ELIMINADO / DEPRECADO)*
+
+> [!NOTE]
+> El sistema de deriva inercial (`UfoDriftState`, `_apply_drift`, `MAX_DRIFT_SPEED_FRACTION`) fue **eliminado** del proyecto. La física base unificada de aceleración/desaceleración, contra-giro en X y `tilt_angle_rad` en `UfoFlightState` opera directamente sin oscilador de deriva extra.
 
 Oscilador amortiguado de **2º orden** que modela la deriva inercial lateral (eje X) y la sustentación vertical (eje Y) del OVNI como respuesta al ángulo de inclinación del casco. Reside en `res://src/core/simulation/ufo_drift_state.gd` y es espejo estructural de `BeamPendulumState` (`006a`), pero en `Vector2` y con `target` derivado del tilt (no del acople del haz).
 
@@ -117,53 +120,16 @@ velocidad    = velocidad_base · (1 − 0.90 · ratio)        (suelo 10% en rati
 
 ## 3. `UfoFlightState` (MODIFICADO — `RefCounted`)
 
-Estado espacial y cinemático del OVNI. La física unificada (mouse+teclado) y el tilt derivado (`006a`) se conservan; se añade la integración de la deriva (G1).
+Estado espacial y cinemático del OVNI. Conserva la física unificada (mouse+teclado), `BASE_KEYBOARD_ACCEL = 6000.0`, el contra-giro en X y el tilt derivado (`006a`). El sistema de deriva (`UfoDriftState`, `drift`, `configure_drift`, `_apply_drift`, `step_drift_leveling`, `reset_drift`, `MAX_DRIFT_SPEED_FRACTION`) fue **eliminado**.
 
-**Campos nuevos**:
+**Semántica por estado de sesión** (FR-008/FR-013):
 
-| Campo | Tipo | Valor Inicial | Invariante |
-|-------|------|---------------|------------|
-| `drift` | `UfoDriftState` | `UfoDriftState.new()` | instancia propia; configurada por `configure_drift` |
-| `drift_activation_fraction` | `float` | `0.25` | `umbral_deriva = 25%` de la velocidad máxima (FR-002) |
-| `drift_rest_fraction` | `float` | `0.05` | `umbral_reposo = 5%` de la velocidad máxima (FR-007) |
-
-**Constantes nuevas**: `DRIFT_ACTIVATION_FRACTION = 0.25`, `DRIFT_REST_FRACTION = 0.05`, `DRIFT_ANGLE_GATE_RAD = deg_to_rad(10.0)` (espejo de `UfoDriftState`), `MAX_DRIFT_SPEED_FRACTION = 0.15` (tope de velocidad lateral de deriva, `±114 px/s` en Escala 1).
-
-**Operaciones**:
-
-- `configure_drift(visible_width_px: float, airspace_span_px: float) -> void` (**NUEVO**): delega en `drift.configure(...)`.
-- `step(dt, mouse_world_pos, keyboard_dir, bounds) -> void` (firma sin cambios): tras `_update_tilt`, ejecuta `_apply_drift(safe_dt, bounds)`.
-- `_apply_drift(safe_dt: float, bounds: SafeAirspaceBounds) -> void` (**NUEVO**):
-
-```text
-max_h_speed = BASE_KEYBOARD_MAX_SPEED · framing_scale · max(speed_multiplier, 1.0)
-activation_speed = DRIFT_ACTIVATION_FRACTION · max_h_speed
-speed_blend = smoothstep(activation_speed, max_h_speed, |velocity.x|)
-tilt_blend  = smoothstep(DRIFT_ANGLE_GATE_RAD, MAX_TILT_ANGLE_RAD, |tilt_angle_rad|)
-target = drift.compute_target(tilt_angle_rad) · (speed_blend · tilt_blend)
-drift.step(target, safe_dt)
-
-max_drift_vx = MAX_DRIFT_SPEED_FRACTION · max_h_speed               # ±114 px/s en Escala 1
-drift.drift_velocity.x = clampf(drift.drift_velocity.x, -max_drift_vx, max_drift_vx)
-applied_vx = drift.drift_velocity.x
-si applied_vx · velocity.x < 0.0:
-    applied_vx = 0.0                                                # no-oposición en contra-giro
-si no y |velocity.x| < DRIFT_REST_FRACTION · max_h_speed:
-    applied_vx *= |velocity.x| / (DRIFT_REST_FRACTION · max_h_speed) # atenuación lineal en reposo
-position = bounds.clamp_position(position + Vector2(applied_vx, drift.drift_velocity.y) · safe_dt)
-```
-
-- `step_drift_leveling(dt: float) -> void` (**NUEVO**): `drift.level_to_zero(dt)` (Retirada orbital; aunque la deriva se anula instantáneamente en `finish()`, se conserva por simetría con `step_tilt_leveling`).
-- `reset_drift() -> void` (**NUEVO**): `drift.reset()` (nueva incursión / Retirada).
-
-**Semántica por estado de sesión** (FR-007/FR-008/FR-013):
-
-| Estado | `position` | `velocity` | `tilt_angle_rad` | `drift` |
-|--------|-----------|-----------|------------------|---------|
-| Activa | integra (vel + drift) | integra | integra (derivado) | integra (compuerta) |
-| Pausa | **congelada** | **congelada exacta** | **congelada exacta** | **congelado exacto** |
-| Retirada orbital | **congelada lateral** + ascenso | `0` | **nivela a 0** (`step_tilt_leveling`) | **anulado instantáneo** (`reset_drift`) |
-| Nueva incursión | ancla | `0` | `0` | `0` (reset) |
+| Estado | `position` | `velocity` | `tilt_angle_rad` |
+|--------|-----------|-----------|------------------|
+| Activa | integra (`position + velocity * dt`) | integra | integra (derivado) |
+| Pausa | **congelada** | **congelada exacta** | **congelada exacta** |
+| Retirada orbital | **congelada lateral** + ascenso | `0` | **nivela a 0** (`step_tilt_leveling`) |
+| Nueva incursión | ancla | `0` | `0` |
 
 ---
 

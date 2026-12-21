@@ -15,10 +15,6 @@ const BASE_KEYBOARD_DECEL: float = 4200.0
 const MAX_TILT_ANGLE_RAD: float = 0.35
 const TILT_PER_SPEED: float = 0.00045
 const TILT_SMOOTHNESS: float = 8.0
-const DRIFT_ACTIVATION_FRACTION: float = 0.25
-const DRIFT_REST_FRACTION: float = 0.05
-const DRIFT_ANGLE_GATE_RAD: float = deg_to_rad(10.0)
-const MAX_DRIFT_SPEED_FRACTION: float = 0.15
 
 var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var velocity: Vector2 = Vector2.ZERO
@@ -28,9 +24,6 @@ var keyboard_entry_mouse_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var tilt_angle_rad: float = 0.0
 var framing_scale: float = 1.0
 var speed_multiplier: float = 1.0
-var drift: UfoDriftState = UfoDriftState.new()
-var drift_activation_fraction: float = 0.25
-var drift_rest_fraction: float = 0.05
 
 
 func _init(initial_position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR) -> void:
@@ -108,7 +101,6 @@ func step(
 		input_direction = keyboard_dir.normalized()
 
 	_apply_movement_physics(safe_dt, input_direction, bounds)
-	_apply_drift(safe_dt, bounds)
 
 	if control_mode == ControlMode.KEYBOARD:
 		target_world_pos = position
@@ -159,47 +151,3 @@ func _update_tilt(dt: float) -> void:
 func _update_tilt_to_target(dt: float, target: float) -> void:
 	var k: float = 1.0 - exp(-TILT_SMOOTHNESS * dt)
 	tilt_angle_rad = lerpf(tilt_angle_rad, target, k)
-
-
-func configure_drift(visible_width_px: float, airspace_span_px: float) -> void:
-	drift.configure(visible_width_px, airspace_span_px)
-
-
-func _apply_drift(safe_dt: float, bounds: SafeAirspaceBounds) -> void:
-	var max_h_speed: float = BASE_KEYBOARD_MAX_SPEED * framing_scale * maxf(speed_multiplier, 1.0)
-	var activation_speed: float = DRIFT_ACTIVATION_FRACTION * max_h_speed
-	var speed_blend: float = (
-		smoothstep(activation_speed, max_h_speed, absf(velocity.x))
-		if max_h_speed > activation_speed
-		else 0.0
-	)
-	var tilt_blend: float = smoothstep(
-		DRIFT_ANGLE_GATE_RAD, MAX_TILT_ANGLE_RAD, absf(tilt_angle_rad)
-	)
-	var blend: float = speed_blend * tilt_blend
-	var target: Vector2 = drift.compute_target(tilt_angle_rad) * blend
-	drift.step(target, safe_dt)
-
-	# Keep lateral drift velocity subtle (<= 15% of max_h_speed) and never fighting
-	# active horizontal velocity or yanking the UFO backward when stopping/reversing.
-	var max_drift_vx: float = MAX_DRIFT_SPEED_FRACTION * max_h_speed
-	drift.drift_velocity.x = clampf(drift.drift_velocity.x, -max_drift_vx, max_drift_vx)
-	var applied_vx: float = drift.drift_velocity.x
-	if applied_vx * velocity.x < 0.0:
-		applied_vx = 0.0
-	else:
-		var rest_speed: float = DRIFT_REST_FRACTION * max_h_speed
-		if rest_speed > 0.0 and absf(velocity.x) < rest_speed:
-			applied_vx *= absf(velocity.x) / rest_speed
-
-	position = bounds.clamp_position(
-		position + Vector2(applied_vx, drift.drift_velocity.y) * safe_dt
-	)
-
-
-func step_drift_leveling(dt: float) -> void:
-	drift.level_to_zero(dt)
-
-
-func reset_drift() -> void:
-	drift.reset()
