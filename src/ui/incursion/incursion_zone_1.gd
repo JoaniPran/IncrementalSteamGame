@@ -99,8 +99,10 @@ const CAT_MIN_BASE_SCALE: float = (
 const CAT_ZONE_REDUCTION_PCT: float = 10.0
 const CAT_WARMING_PULSE_SCALE: float = 1.08
 
-const PARALLAX_FAR_SCROLL_FACTOR: float = 0.15
-const PARALLAX_MID_SCROLL_FACTOR: float = 0.30
+const PARALLAX_SUN_SCROLL_FACTOR: float = 0.015
+const SUN_BASE_POSITION: Vector2 = Vector2(1560.0, 190.0)
+const PARALLAX_FAR_SCROLL_FACTOR: float = 0.85
+const PARALLAX_MID_SCROLL_FACTOR: float = 0.70
 const PARALLAX_NEAR_SCROLL_FACTOR: float = 0.50
 const PARALLAX_TRANSITION_SCROLL_FACTOR: float = 0.0
 const PARALLAX_Z_SKY: int = -30
@@ -224,6 +226,7 @@ var _custom_backdrop_instance: Node = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
+@onready var _sun_pivot: Node2D = %SunPivot
 @onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
 @onready var _midground_parallax: Node2D = %MidgroundParallax
 @onready var _foreground_parallax: Node2D = %ForegroundParallax
@@ -898,9 +901,6 @@ func _setup_tiled_layers() -> void:
 		_foreground_parallax.z_index = PARALLAX_Z_NEAR
 	_ground_layer.z_index = PARALLAX_Z_GROUND
 	_horizon_transition_parallax.z_index = 10
-	var sky_tiled: TiledLayer = _register_tiled_layer(_orbital_sky_layer, 0.0)
-	if sky_tiled == null:
-		return
 	var far_tiled: TiledLayer = _register_tiled_layer(
 		_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR
 	)
@@ -974,7 +974,7 @@ func _apply_parallax_hierarchy(layers: Array[ParallaxHierarchy.DepthLayerSnapsho
 		if not (tiled_var is TiledLayer):
 			continue
 		var tiled: TiledLayer = tiled_var
-		tiled.factor = clampf(snapshot.factor, 0.0, 1.0)
+		tiled.factor = clampf(1.0 - snapshot.factor, 0.0, 1.0)
 		if tiled.layer != null:
 			tiled.layer.visible = true
 			if slot_idx >= 0 and slot_idx < slot_z_indices.size():
@@ -1000,6 +1000,11 @@ func _update_tiled_layers() -> void:
 	if incursion != null and (incursion.is_paused or incursion.is_retreating):
 		return
 	var camera_x: float = _zone_camera.position.x
+	if _sun_pivot != null:
+		_sun_pivot.position = Vector2(
+			SUN_BASE_POSITION.x - ((camera_x - PARALLAX_CENTER_X) * PARALLAX_SUN_SCROLL_FACTOR),
+			SUN_BASE_POSITION.y
+		)
 	var viewport_width: float = CAMERA_VIEWPORT_HALF_WIDTH * 2.0
 	for tiled: TiledLayer in _tiled_layers:
 		var positions: Array[float] = _horizontal_tiler.tile_positions_for_framing(
