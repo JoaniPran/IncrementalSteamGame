@@ -54,7 +54,16 @@ func get_effective_suction_capacity_mult() -> float   # ya existente; ahora efec
 ## 3. Contrato de Presentación (`src/ui/incursion/incursion_zone_1.gd`)
 
 - **Paralaje**:
-  - El `%OrbitalSkyLayer` (sol) queda con `factor = 0.0` (fijo).
+  - El `%OrbitalSkyLayer` (cielo y sol `SunPivot`/`OrbitalMoon`/`OrbitalMoonInk`) vive dentro de
+    un `CanvasLayer` de fondo (`SkyBackgroundCanvas`, `layer = -1`, `z_index = -30`), fuera de
+    `HorizontalTiler`, para quedar siempre por detrás de `%FarHorizonParallax`,
+    `%MidgroundParallax`, `%ForegroundParallax`, `%Ground25DLayer`, `%HorizonTransitionParallax` y
+    `HudLayer` (`layer = 9`).
+  - El sol (`%SunPivot`) aplica un factor de paralaje horizontal ultra-lento de `0.015` y vertical
+    de `0.0` (`Vector2(0.015, 0.0)` respecto al desplazamiento horizontal de la cámara desde
+    `PARALLAX_CENTER_X`, manteniendo `ParallaxHierarchy.sun_factor() == 0.0` en el dominio), de
+    modo que se desplace de forma casi imperceptible en la parte superior derecha del cielo sin
+    salir de cuadro ni superponerse con el HUD.
   - Los slots decorativos se mapean a `%FarHorizonParallax` (`far`), `%MidgroundParallax` (`mid`)
     y una nueva `%ForegroundParallax` (`near`), registrados vía `_register_tiled_layer(layer,
     factor)` con el factor efectivo de `ParallaxHierarchy` y actualizados por

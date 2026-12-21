@@ -54,7 +54,7 @@ Definido en [`src/data/zone_definition.gd`](../../../src/data/zone_definition.gd
 
 | Capa (`z_index`) | Jardín ([`zone_1_micro_garden.tres`](../../../src/data/zones/zone_1_micro_garden.tres)) | Granja ([`zone_2_farm.tres`](../../../src/data/zones/zone_2_farm.tres)) |
 |---|---|---|
-| `OrbitalSkyLayer` (`-30`) | `Color(1, 1, 1, 1)` | `Color(1, 0.88, 0.72, 1)` |
+| `OrbitalSkyLayer` (`SkyBackgroundCanvas` `layer = -1`, `z_index = -30`, sol con factor `Vector2(0.015, 0.0)`) | `Color(1, 1, 1, 1)` | `Color(1, 0.88, 0.72, 1)` |
 | `FarHorizonParallax` (`-20`) | `garden_far_mountains_tile.png` · `WHITE` | `far_mountains_tile.png` · `(0.96, 0.84, 0.68, 1)` |
 | `MidgroundParallax` (`-10`) | `garden_midground_hills_tile.png` · `WHITE` | `midground_hills_tile.png` · `(1.02, 0.94, 0.76, 1)` |
 | `Ground25DLayer` (`0`) | `garden_ground_v2_tile.jpg` · `WHITE` | `garden_ground_tile.jpg` · `(1.04, 0.94, 0.74, 1)` |

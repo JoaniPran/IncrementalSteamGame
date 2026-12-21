@@ -19,31 +19,36 @@ limit_top = -1600
 limit_bottom = 1080
 limit_smoothed = true
 
-[node name="OrbitalSkyLayer" type="Node2D" parent="."]
+[node name="SkyBackgroundCanvas" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="OrbitalSkyLayer" type="Node2D" parent="SkyBackgroundCanvas"]
 unique_name_in_owner = true
 z_index = -30
 
-[node name="SkyRect" type="ColorRect" parent="OrbitalSkyLayer"]
-offset_left = -800.0
-offset_top = -1600.0
-offset_right = 4640.0
-offset_bottom = 820.0
+[node name="SkyRect" type="ColorRect" parent="SkyBackgroundCanvas/OrbitalSkyLayer"]
+offset_left = -200.0
+offset_top = -200.0
+offset_right = 2120.0
+offset_bottom = 1080.0
 color = Color(0.18, 0.44, 0.78, 1)
 
-[node name="OrbitalBand" type="ColorRect" parent="OrbitalSkyLayer"]
-offset_left = -800.0
+[node name="OrbitalBand" type="ColorRect" parent="SkyBackgroundCanvas/OrbitalSkyLayer"]
+offset_left = -200.0
 offset_top = 420.0
-offset_right = 4640.0
-offset_bottom = 820.0
+offset_right = 2120.0
+offset_bottom = 1080.0
 color = Color(0.35, 0.68, 0.92, 1)
 
-[node name="OrbitalMoon" type="Polygon2D" parent="OrbitalSkyLayer"]
+[node name="SunPivot" type="Node2D" parent="SkyBackgroundCanvas/OrbitalSkyLayer"]
+unique_name_in_owner = true
 position = Vector2(1560, 190)
+
+[node name="OrbitalMoon" type="Polygon2D" parent="SkyBackgroundCanvas/OrbitalSkyLayer/SunPivot"]
 color = Color(0.98, 0.94, 0.76, 1)
 polygon = PackedVector2Array(-68, 0, -48, -48, 0, -68, 48, -48, 68, 0, 48, 48, 0, 68, -48, 48)
 
-[node name="OrbitalMoonInk" type="Line2D" parent="OrbitalSkyLayer"]
-position = Vector2(1560, 190)
+[node name="OrbitalMoonInk" type="Line2D" parent="SkyBackgroundCanvas/OrbitalSkyLayer/SunPivot"]
 points = PackedVector2Array(-68, 0, -48, -48, 0, -68, 48, -48, 68, 0, 48, 48, 0, 68, -48, 48)
 closed = true
 width = 4.0
