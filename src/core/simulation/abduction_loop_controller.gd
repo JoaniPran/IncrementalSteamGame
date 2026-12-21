@@ -336,7 +336,6 @@ func _recenter_patrol_bounds_at(entity: TerrainEntityState) -> void:
 func _update_beam_color_state(beam_state: TractorBeamState) -> void:
 	var min_efficiency: float = 1.0
 	var any_abducting: bool = false
-	var any_non_residual: bool = false
 	var heaviest_ratio: float = 0.0
 	for entity: TerrainEntityState in entities:
 		if (
@@ -348,15 +347,12 @@ func _update_beam_color_state(beam_state: TractorBeamState) -> void:
 			min_efficiency = minf(
 				min_efficiency, beam_state.get_radial_effectiveness_at(entity.position)
 			)
-			if not entity.is_residual:
-				any_non_residual = true
 			var w_ratio: float = (
 				_sanitize_non_negative(entity.config.weight_ratio) if entity.config != null else 0.0
 			)
 			if w_ratio > heaviest_ratio:
 				heaviest_ratio = w_ratio
-	var only_residual: bool = any_abducting and not any_non_residual
-	beam_state.update_beam_color_state(any_abducting, only_residual, heaviest_ratio, min_efficiency)
+	beam_state.update_beam_color_state(any_abducting, heaviest_ratio, min_efficiency)
 
 
 func _release_entity_voice(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:
@@ -499,5 +495,5 @@ static func _sanitize_non_negative(value: float) -> float:
 static func _body_radius_for_entity(entity: TerrainEntityState) -> float:
 	if entity == null or entity.config == null:
 		return 0.0
-	var eff_size: Vector2 = entity.effective_visual_size()
-	return maxf(eff_size.x, eff_size.y) * 0.5
+	var base_size: Vector2 = entity.config.visual_size
+	return maxf(base_size.x, base_size.y) * 0.5

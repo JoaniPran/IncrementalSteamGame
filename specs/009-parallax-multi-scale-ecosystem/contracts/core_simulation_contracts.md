@@ -6,74 +6,14 @@
 
 ---
 
-## 1. `TerrainEntityState` (extensión)
+## 1. `TerrainEntityState` *(SIN EXTENSIÓN DE RESIDUALES — ELIMINADO)*
 
-```gdscript
-enum CycleState {
-	GROUND_PATROL = 0, ABDUCTING = 1, FREE_FALL = 2, PROCESSED = 3, PURGED = 4
-}
-
-var origin_scale_tier: int = 1
-var is_residual: bool = false
-var residual_visual_ratio: float = 1.0
-
-func effective_visual_size() -> Vector2
-func effective_visual_scale() -> Vector2
-```
-
-**Garantías**:
-- `effective_visual_size()` retorna `config.visual_size * residual_visual_ratio` saneado
-  (`NaN`/`INF`/negativos → `config.visual_size`); es la única magnitud visual/captura reducida.
-- `config.base_biomass`, `config.scrap_base`, `config.size_multiplier` y `config.weight_ratio`
-  permanecen **intactos** para residuales (valor íntegro, ratio de peso original).
-- `residual_visual_ratio ∈ (0.0, 1.0]`; `≤ 0.25` cuando `is_residual == true` (cota FR-001/SC-001).
-- `PURGED` es terminal: sin recompensa, sin colisión, sin voz activa.
+> [!NOTE]
+> Se eliminaron `origin_scale_tier`, `is_residual`, `residual_visual_ratio`, `effective_visual_size()`, `effective_visual_scale()`, `CycleState.PURGED`, `ResidualBatchController` y `ResidualFrameEvents`. Al subir de escala se conservan las entidades activas existentes y solo se reclasifican amenazas/presas según la nueva escala.
 
 ---
 
-## 2. `ResidualBatchController` (nuevo)
-
-```gdscript
-const DEFAULT_BATCH_SIZE: int = 8
-const DEFAULT_RECYCLE_DISTANCE_SCREENS: float = 2.0
-
-var max_simultaneous: int = 4
-var batch_size: int = 8
-var respawn_interval_seconds: float = 5.0
-var source_organic_configs: Array[EntitySpeciesConfig] = []
-var source_inorganic_configs: Array[EntitySpeciesConfig] = []
-var origin_scale_tier: int = 1
-
-func configure(prev_scale: int, prev_zone: ZoneConfig, active_scale: int) -> void
-func retain_as_residual(entities: Array[TerrainEntityState]) -> int
-func step(
-	delta: float, is_paused: bool, camera_x: float, visible_half_width: float, active: bool
-) -> ResidualFrameEvents
-func purge_older_than(active_scale: int) -> Array[StringName]
-```
-
-**Garantías**:
-- `configure(...)` hereda `max_simultaneous` del catálogo inorgánico de la zona N
-  (`max_simultaneous_inorganics`: `4` Zona 1, `5` Zona 2) y `batch_size ≤ 8`.
-- `step(...)`:
-  - Si `is_paused` o `not active`: no muta temporizadores ni emite eventos.
-  - `safe_dt = min(delta, SimulationEngine.MAX_FRAME_DELTA)`; subpaso fijo `1/120 s`; sin reloj
-    del sistema (equivalencia 30/144 FPS, FR-018).
-  - Emite `spawn_batch` en lotes `≤ batch_size` solo si `active_count < max_simultaneous`.
-  - Recicla residuales fuera de la ventana `[camera_x − RECYCLE, camera_x + RECYCLE]`,
-    `RECYCLE = visible_half_width × (1 + DEFAULT_RECYCLE_DISTANCE_SCREENS)` (~2 pantallas).
-  - El `RandomNumberGenerator` es inyectable/seedable para tests deterministas.
-- `retain_as_residual(...)`: marca sin estados intermedios (sin parpadeos); las entidades en
-  `ABDUCTING` completan su ciclo antes de reducirse.
-- `purge_older_than(active_scale)`: depura `origin_scale_tier ≤ active_scale − 2` (FR-009),
-  marcando `PURGED` y liberando voz/tensión.
-
-### `ResidualFrameEvents` (nuevo)
-```gdscript
-var spawn_batch: Array[Dictionary] = []   # {species_id, config, world_x, ground_y, patrol_min_x, patrol_max_x}
-var recycled: Array[StringName] = []
-var purged: Array[StringName] = []
-```
+## 2. `ResidualBatchController` y `ResidualFrameEvents` *(ELIMINADOS)*
 
 ---
 

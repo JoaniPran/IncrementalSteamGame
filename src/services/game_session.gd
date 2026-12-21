@@ -58,9 +58,6 @@ signal ufo_threat_hit(
 	lost_biomass: BigNumber,
 	lost_scrap: BigNumber
 )
-signal residual_batch_spawned(spawn_batch: Array[Dictionary])
-signal residual_recycled(entity_ids: Array[StringName])
-signal residual_purged(entity_ids: Array[StringName])
 signal parallax_hierarchy_changed(
 	active_scale: int, layers: Array[ParallaxHierarchy.DepthLayerSnapshot]
 )
@@ -288,7 +285,6 @@ func start_incursion() -> bool:
 	)
 	_apply_upgrade_snapshot()
 	_active_parallax_profile = _resolve_parallax_profile(target_zone)
-	_configure_incursion_residuals_if_needed()
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
 	_emit_parallax_hierarchy_changed()
@@ -529,7 +525,6 @@ func step_incursion_controls(
 		tractor_beam_entities_released.emit(released)
 	_emit_abduction_frame_events(prev_streak)
 	_emit_threat_frame_events()
-	_emit_residual_frame_events()
 
 
 func _emit_abduction_frame_events(prev_streak: int) -> void:
@@ -900,10 +895,8 @@ func execute_debug_action(action: DebugHarnessController.Action) -> DebugActionR
 			_active_incursion.current_scale_level = _game_state.scale_level
 			@warning_ignore("return_value_discarded")
 			_active_incursion.on_scale_level_changed(_active_incursion.current_scale_level)
-			_configure_incursion_residuals_if_needed()
 			_apply_upgrade_snapshot()
 			_emit_threat_frame_events()
-			_emit_residual_frame_events()
 			_emit_parallax_hierarchy_changed()
 
 	if (
@@ -1013,12 +1006,6 @@ func get_effective_suction_capacity_mult() -> float:
 	return get_active_scale_factors().suction_capacity_mult
 
 
-func get_active_residual_batch_controller() -> ResidualBatchController:
-	if _active_incursion == null:
-		return null
-	return _active_incursion.residual_batch_controller
-
-
 func get_active_parallax_layers() -> Array[ParallaxHierarchy.DepthLayerSnapshot]:
 	var zone_id: StringName = (
 		_game_state.active_zone if _game_state != null else GameState.ZONE_1_MICRO_GARDEN
@@ -1062,38 +1049,6 @@ func _resolve_parallax_profile(zone_id: StringName) -> ParallaxProfile:
 func _emit_parallax_hierarchy_changed() -> void:
 	var active_scale: int = get_current_scale_level()
 	parallax_hierarchy_changed.emit(active_scale, get_active_parallax_layers())
-
-
-func _configure_incursion_residuals_if_needed() -> void:
-	if _active_incursion == null:
-		return
-	var active_scale: int = _active_incursion.current_scale_level
-	if active_scale < 2:
-		return
-	var prev_scale: int = active_scale - 1
-	var zone_path: String = (
-		ZONE_2_DEFINITION_PATH
-		if _active_incursion.zone_id == GameState.ZONE_2_FARM
-		else ZONE_1_DEFINITION_PATH
-	)
-	var prev_zone_cfg: ZoneConfig = null
-	var z_res: Resource = ResourceLoader.load(zone_path)
-	if z_res is ZoneDefinition:
-		var z_def: ZoneDefinition = z_res
-		prev_zone_cfg = z_def.to_config()
-	_active_incursion.configure_residual_scale(prev_scale, prev_zone_cfg)
-
-
-func _emit_residual_frame_events() -> void:
-	if _active_incursion == null or _active_incursion.last_residual_events == null:
-		return
-	var r_events: ResidualFrameEvents = _active_incursion.last_residual_events
-	if not r_events.spawn_batch.is_empty():
-		residual_batch_spawned.emit(r_events.spawn_batch)
-	if not r_events.recycled.is_empty():
-		residual_recycled.emit(r_events.recycled)
-	if not r_events.purged.is_empty():
-		residual_purged.emit(r_events.purged)
 
 
 func get_irreversible_scrap_floor() -> BigNumber:
@@ -1161,10 +1116,8 @@ func _step_scale_progression(delta: float) -> void:
 				scale_evolution_started.emit(prev_scale, target_scale)
 			@warning_ignore("return_value_discarded")
 			_active_incursion.on_scale_level_changed(target_scale)
-			_configure_incursion_residuals_if_needed()
 			_apply_upgrade_snapshot()
 			_emit_threat_frame_events()
-			_emit_residual_frame_events()
 			_emit_parallax_hierarchy_changed()
 
 	var st: ScaleEvolutionTransition = _active_incursion.scale_transition

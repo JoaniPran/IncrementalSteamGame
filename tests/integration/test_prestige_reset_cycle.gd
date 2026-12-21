@@ -308,33 +308,6 @@ func test_009_prestige_reset_restores_scale_1_proportions_and_parallax_hierarchy
 				0.05, fresh_incursion.ufo_spawn_anchor, Vector2.ZERO, false
 			)
 
-	var entities: Array[TerrainEntityState] = reloaded.get_incursion_entities()
-	for entity: TerrainEntityState in entities:
-		if entity == null:
-			continue
-		assert_false(entity.is_residual, "Escala 1 entity after prestige must not be residual")
-		assert_almost_eq(
-			entity.residual_visual_ratio,
-			1.0,
-			1e-6,
-			"Escala 1 entity after prestige must have residual_visual_ratio == 1.0"
-		)
-
-	var fresh_entity: TerrainEntityState = TerrainEntityState.new()
-	fresh_entity.config.visual_size = Vector2(40.0, 24.0)
-	assert_false(fresh_entity.is_residual, "Fresh Escala 1 entity must have is_residual == false")
-	assert_almost_eq(
-		fresh_entity.residual_visual_ratio,
-		1.0,
-		1e-6,
-		"Fresh Escala 1 entity must have residual_visual_ratio == 1.0"
-	)
-	assert_eq(
-		fresh_entity.effective_visual_size(),
-		fresh_entity.config.visual_size,
-		"Fresh Escala 1 entity must restore original visual_size/hitbox"
-	)
-
 	var layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = reloaded.get_active_parallax_layers()
 	assert_gt(layers.size(), 0, "Escala 1 must have active parallax layers")
 	for layer: ParallaxHierarchy.DepthLayerSnapshot in layers:

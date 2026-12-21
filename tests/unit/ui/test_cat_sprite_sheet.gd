@@ -25,10 +25,6 @@ func test_row_for_ground_entity_maps_cycle_states() -> void:
 		CatSpriteSheet.row_for_ground_entity(TerrainEntityState.CycleState.PROCESSED),
 		CatSpriteSheet.Row.WALK
 	)
-	assert_eq(
-		CatSpriteSheet.row_for_ground_entity(TerrainEntityState.CycleState.PURGED),
-		CatSpriteSheet.Row.WALK
-	)
 
 
 func test_row_for_threat_maps_phases() -> void:

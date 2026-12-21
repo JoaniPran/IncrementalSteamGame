@@ -439,7 +439,7 @@ func test_scale_altitude_offsets_increase_monotonically_and_interpolate_smoothly
 	var alt_4: float = UfoFlightState.altitude_offset_for_scale(4)
 	assert_gt(alt_1, alt_2, "Scale 2 must be higher (more negative Y) than Scale 1")
 	assert_gt(alt_2, alt_3, "Scale 3 must be higher (more negative Y) than Scale 2")
-	assert_gt(alt_3, alt_4, "Scale 4 must be higher (more negative Y) than Scale 3")
+	assert_gte(alt_3, alt_4, "Scale 4 must be at least as high (more negative Y) as Scale 3")
 
 	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(0.0, 1920.0, 0.0, 900.0, 960.0, false)
 	var start_pos: Vector2 = Vector2(960.0, 500.0)

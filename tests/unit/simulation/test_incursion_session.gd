@@ -1200,91 +1200,29 @@ func test_scale_altitude_keeps_shadow_anchored_at_ground_z_and_extends_beam() ->
 	)
 
 
-func _make_residual_test_zone() -> ZoneConfig:
-	var zone: ZoneConfig = ZoneConfig.new()
-	zone.zone_id = &"zone_1_micro_garden"
-	var sp: EntitySpeciesConfig = EntitySpeciesConfig.new()
-	sp.species_id = &"garden_ant"
-	sp.kind = EntitySpeciesConfig.EntityKind.ORGANIC
-	sp.is_organic = true
-	sp.weight_ratio = 0.2
-	sp.effective_mass = BigNumber.from_non_negative(0.2)
-	sp.base_biomass = BigNumber.from_non_negative(5.0)
-	sp.visual_size = Vector2(32.0, 32.0)
-	zone.organic_configs = [sp]
-	return zone
-
-
-func test_incursion_session_exposes_and_configures_residual_batch_controller() -> void:
+func test_on_scale_level_changed_preserves_existing_entities_and_beam_refs() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
-	var ctrl: Variant = session.get("residual_batch_controller")
-	assert_not_null(ctrl, "IncursionSession must instantiate residual_batch_controller in _init")
-	assert_true(
-		session.has_method("configure_residual_scale"),
-		"IncursionSession must define configure_residual_scale(prev_scale, prev_zone)"
-	)
-	if ctrl == null or not session.has_method("configure_residual_scale"):
-		return
-	var zone: ZoneConfig = _make_residual_test_zone()
-	session.call("configure_residual_scale", 1, zone)
-	assert_eq(
-		int(ctrl.get("origin_scale_tier")),
-		1,
-		"configure_residual_scale(1, zone) must set origin_scale_tier to 1"
-	)
+	var cfg_s1: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg_s1.species_id = &"garden_ant"
+	cfg_s1.scale_tier = 1
+	var ent_s1: TerrainEntityState = TerrainEntityState.new()
+	ent_s1.reset(&"ant_s1", cfg_s1, Vector2(960.0, 820.0), 820.0, 700.0, 1200.0, 1.0)
+	session.abduction_controller.register_entity(ent_s1)
 
+	var cfg_s2: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg_s2.species_id = &"farm_cow"
+	cfg_s2.scale_tier = 2
+	var ent_s2: TerrainEntityState = TerrainEntityState.new()
+	ent_s2.reset(&"cow_s2", cfg_s2, Vector2(1000.0, 820.0), 820.0, 700.0, 1200.0, 1.0)
+	session.abduction_controller.register_entity(ent_s2)
 
-func test_incursion_session_on_scale_level_changed_purges_older_residuals() -> void:
-	var session: IncursionSession = IncursionSession.create_zone_1()
-	var ctrl: Variant = session.get("residual_batch_controller")
-	assert_not_null(ctrl, "IncursionSession must expose residual_batch_controller")
-	if ctrl == null or not session.has_method("configure_residual_scale"):
-		return
-	var zone: ZoneConfig = _make_residual_test_zone()
-	session.call("configure_residual_scale", 1, zone)
-	# Step to populate residual entities for origin_scale_tier == 1
-	var mouse_pos: Vector2 = session.ufo_spawn_anchor
-	for _i: int in range(6):
-		var _r: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, false)
-
-	# Transition to Scale 2 retains origin_scale_tier == 1
+	session.beam_state.captured_entity_ids = [&"ant_s1", &"cow_s2"]
 	session.on_scale_level_changed(2)
-	var residual_count_s2: int = 0
-	for ent: TerrainEntityState in session.abduction_controller.entities:
-		if bool(ent.get("is_residual")):
-			residual_count_s2 += 1
-	assert_gt(residual_count_s2, 0, "Scale 2 must retain Scale 1 residual entities")
 
-	# Transition to Scale 3 purges origin_scale_tier <= 1
-	session.on_scale_level_changed(3)
-	var residual_count_s3: int = 0
-	for ent: TerrainEntityState in session.abduction_controller.entities:
-		if bool(ent.get("is_residual")) and int(ent.get("origin_scale_tier")) <= 1:
-			residual_count_s3 += 1
 	assert_eq(
-		residual_count_s3, 0, "on_scale_level_changed(3) must purge residuals with origin <= 1"
+		session.abduction_controller.entities.size(),
+		2,
+		"All active entities must be preserved on scale-up"
 	)
-
-
-func test_incursion_session_step_frame_registers_and_removes_residuals_in_abduction_controller(
-) -> void:
-	var session: IncursionSession = IncursionSession.create_zone_1()
-	var ctrl: Variant = session.get("residual_batch_controller")
-	assert_not_null(ctrl, "IncursionSession must expose residual_batch_controller")
-	if ctrl == null or not session.has_method("configure_residual_scale"):
-		return
-	var zone: ZoneConfig = _make_residual_test_zone()
-	session.call("configure_residual_scale", 1, zone)
-	var mouse_pos: Vector2 = session.ufo_spawn_anchor
-	for _i: int in range(6):
-		var _r: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, false)
-
-	var found_residual: bool = false
-	for ent: TerrainEntityState in session.abduction_controller.entities:
-		if bool(ent.get("is_residual")):
-			found_residual = true
-			break
-	assert_true(
-		found_residual,
-		"step_frame must register spawned residuals from ResidualFrameEvents in abduction_controller"
-	)
+	assert_true(session.beam_state.captured_entity_ids.has(&"ant_s1"))
+	assert_true(session.beam_state.captured_entity_ids.has(&"cow_s2"))

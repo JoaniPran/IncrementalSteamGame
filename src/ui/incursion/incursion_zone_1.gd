@@ -648,15 +648,6 @@ func _connect_session_signals() -> void:
 			_on_parallax_hierarchy_changed
 		)
 		assert(err_ph == OK)
-	if not GameSession.residual_batch_spawned.is_connected(_on_residual_batch_spawned):
-		var err_rbs: Error = GameSession.residual_batch_spawned.connect(_on_residual_batch_spawned)
-		assert(err_rbs == OK)
-	if not GameSession.residual_recycled.is_connected(_on_residual_recycled):
-		var err_rr: Error = GameSession.residual_recycled.connect(_on_residual_recycled)
-		assert(err_rr == OK)
-	if not GameSession.residual_purged.is_connected(_on_residual_purged):
-		var err_rp: Error = GameSession.residual_purged.connect(_on_residual_purged)
-		assert(err_rp == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -698,12 +689,6 @@ func _disconnect_session_signals() -> void:
 		GameSession.incursion_ended.disconnect(_on_incursion_ended)
 	if GameSession.parallax_hierarchy_changed.is_connected(_on_parallax_hierarchy_changed):
 		GameSession.parallax_hierarchy_changed.disconnect(_on_parallax_hierarchy_changed)
-	if GameSession.residual_batch_spawned.is_connected(_on_residual_batch_spawned):
-		GameSession.residual_batch_spawned.disconnect(_on_residual_batch_spawned)
-	if GameSession.residual_recycled.is_connected(_on_residual_recycled):
-		GameSession.residual_recycled.disconnect(_on_residual_recycled)
-	if GameSession.residual_purged.is_connected(_on_residual_purged):
-		GameSession.residual_purged.disconnect(_on_residual_purged)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
@@ -1069,9 +1054,6 @@ func _beam_surface_color(
 	if is_ov:
 		return overload_col
 	if beam.has_active_prey:
-		if beam.has_only_residual_prey:
-			var green: Color = TractorBeamState.SUCTION_COLOR_GREEN
-			return Color(green.r, green.g, green.b, rest_col.a)
 		var efficiency: float = (
 			beam.active_radial_efficiency if beam.heaviest_abducting_weight_ratio > 0.0 else 1.0
 		)
@@ -1082,22 +1064,15 @@ func _beam_surface_color(
 
 func _sync_ground_entities() -> void:
 	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
+	var active_ids: Dictionary = {}
 	for entity: TerrainEntityState in entities:
 		if entity == null:
 			continue
-		if entity.cycle_state == TerrainEntityState.CycleState.PURGED:
-			_release_entity_visual(entity.entity_id)
-			continue
+		active_ids[entity.entity_id] = true
 		var visual: Node2D = _get_or_create_entity_visual(entity)
 		EntityShadowHelper.sync_shadow(
 			_entity_shadows, _ground_entities, entity, Y_SORT_BASE_Z_INDEX
 		)
-		if entity.is_residual:
-			var shadow_var: Variant = _entity_shadows.get(entity.entity_id)
-			if shadow_var is Polygon2D:
-				var shadow_poly: Polygon2D = shadow_var
-				var ratio: float = clampf(entity.residual_visual_ratio, 0.01, 1.0)
-				shadow_poly.scale *= ratio
 		visual.visible = entity.is_active
 		if entity.is_active:
 			var shake_x: float = (
@@ -1107,49 +1082,23 @@ func _sync_ground_entities() -> void:
 			)
 			visual.position = entity.position + Vector2(shake_x, 0.0)
 			visual.rotation = entity.visual_rotation_rad
-			var eff_scale: Vector2 = entity.effective_visual_scale()
-			var emergence_scale: Vector2 = eff_scale
+			var emergence_scale: Vector2 = entity.visual_scale
 			if (
 				entity.config != null
 				and entity.config.emerges_from_terrain
 				and entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL
 			):
 				var emerge: float = 0.55 + (0.45 * absf(sin(entity.position.x * 0.025)))
-				emergence_scale = Vector2(eff_scale.x, eff_scale.y * emerge)
+				emergence_scale = Vector2(entity.visual_scale.x, entity.visual_scale.y * emerge)
 			visual.scale = emergence_scale
 			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
 			_animate_cat_entity(entity)
-
-
-func _on_residual_batch_spawned(spawn_batch: Array[Dictionary]) -> void:
-	if spawn_batch.is_empty():
-		return
-	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
-	var by_id: Dictionary = {}
-	for entity: TerrainEntityState in entities:
-		if entity != null:
-			by_id[entity.entity_id] = entity
-	for entry: Dictionary in spawn_batch:
-		var entity_id: StringName = entry.get("entity_id", &"")
-		if entity_id == &"":
-			continue
-		var entity_var: Variant = by_id.get(entity_id)
-		if entity_var is TerrainEntityState:
-			var entity: TerrainEntityState = entity_var
-			var visual: Node2D = _get_or_create_entity_visual(entity)
-			visual.scale = entity.effective_visual_scale()
-
-
-func _on_residual_recycled(entity_ids: Array[StringName]) -> void:
-	for entity_id: StringName in entity_ids:
-		_release_entity_visual(entity_id)
-
-
-func _on_residual_purged(entity_ids: Array[StringName]) -> void:
-	for entity_id: StringName in entity_ids:
-		_release_entity_visual(entity_id)
+	for existing_id: Variant in _entity_nodes.keys():
+		if not active_ids.has(existing_id) and existing_id is StringName:
+			var id_sn: StringName = existing_id
+			_release_entity_visual(id_sn)
 
 
 func _release_entity_visual(entity_id: StringName) -> void:
