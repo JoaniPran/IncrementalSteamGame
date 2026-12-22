@@ -1,7 +1,7 @@
-[gd_resource type="Resource" script_class="InorganicZoneCatalog" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="InorganicZoneCatalog" load_steps=7 format=3 uid="uid://bp730mf6is6bn"]
 
-[ext_resource type="Script" path="res://src/data/inorganic_zone_catalog.gd" id="1_catalog"]
-[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="2_species"]
+[ext_resource type="Script" uid="uid://sbs3pa3mw2n4" path="res://src/data/inorganic_zone_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" uid="uid://b6yggnvjltp0y" path="res://src/data/entity_species_definition.gd" id="2_species"]
 
 [sub_resource type="Resource" id="Resource_rusty_nut"]
 script = ExtResource("2_species")
@@ -21,6 +21,12 @@ resistance_factor = 1.0
 patrol_speed = 0.0
 visual_size = Vector2(16, 12)
 display_color = Color(0.55, 0.35, 0.22, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
 
 [sub_resource type="Resource" id="Resource_crushed_can"]
 script = ExtResource("2_species")
@@ -40,6 +46,12 @@ resistance_factor = 1.0
 patrol_speed = 0.0
 visual_size = Vector2(20, 14)
 display_color = Color(0.68, 0.72, 0.76, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
 
 [sub_resource type="Resource" id="Resource_screw_bolt"]
 script = ExtResource("2_species")
@@ -59,6 +71,12 @@ resistance_factor = 1.0
 patrol_speed = 0.0
 visual_size = Vector2(18, 10)
 display_color = Color(0.58, 0.6, 0.64, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
 
 [sub_resource type="Resource" id="Resource_scrap_pebble"]
 script = ExtResource("2_species")
@@ -78,6 +96,12 @@ resistance_factor = 1.0
 patrol_speed = 0.0
 visual_size = Vector2(14, 11)
 display_color = Color(0.52, 0.5, 0.46, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
 
 [resource]
 script = ExtResource("1_catalog")
