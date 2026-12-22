@@ -1118,13 +1118,18 @@ func _sync_ground_entities(delta: float = 0.0) -> void:
 
 
 func _entity_z_index(entity: TerrainEntityState) -> int:
-	if (
-		entity != null
-		and entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
-		and _ufo_node != null
-	):
-		return _ufo_node.z_index - ABDUCTION_HULL_Z_OFFSET
-	return Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+	if entity == null:
+		return Y_SORT_BASE_Z_INDEX
+	var lane_z: int = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+	if _ufo_node != null:
+		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
+			return _ufo_node.z_index - ABDUCTION_HULL_Z_OFFSET
+		if (
+			entity.cycle_state == TerrainEntityState.CycleState.FREE_FALL
+			and entity.position.y < entity.ground_y - 1.0
+		):
+			return mini(lane_z, _ufo_node.z_index - ABDUCTION_HULL_Z_OFFSET)
+	return lane_z
 
 
 func _release_entity_visual(entity_id: StringName) -> void:

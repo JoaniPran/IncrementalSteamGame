@@ -173,7 +173,7 @@ func _step_substep(
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			var near_hatch: bool = (
-				beam_enabled and entity.position.distance_to(hatch_origin) <= capture_radius
+				beam_enabled and entity.position.distance_to(hatch_origin) <= capture_reach
 			)
 			if (in_beam or near_hatch) and not is_heavy:
 				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING

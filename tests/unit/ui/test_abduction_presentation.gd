@@ -107,3 +107,17 @@ func test_abducting_entity_z_index_stays_behind_ufo_hull() -> void:
 		int(ZONE_SCRIPT.Y_SORT_BASE_Z_INDEX) + int(entity.ground_y),
 		"Grounded entity keeps its depth-lane Y-sort index"
 	)
+
+
+func test_free_fall_airborne_entity_z_index_stays_behind_ufo_hull() -> void:
+	var ufo_node: Node2D = _zone.get_node("%UfoNode") as Node2D
+	ufo_node.z_index = 862
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"cow_front", null, Vector2(960.0, 560.0), 920.0, 800.0, 1100.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.FREE_FALL
+	var fall_z: int = int(_zone.call("_entity_z_index", entity))
+	assert_lt(
+		fall_z,
+		ufo_node.z_index,
+		"Airborne FREE_FALL entity must stay behind UFO hull even from a front depth lane"
+	)
