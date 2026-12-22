@@ -17,6 +17,7 @@ const INORGANIC_GRAVITY_MULT: float = 1.45
 const SHAKE_DECAY_RATE: float = 10.0
 const SHAKE_BASE_AMPLITUDE: float = 4.0
 const SHAKE_MAX_AMPLITUDE: float = 18.0
+const GROUND_OVAL_HALF_HEIGHT: float = 17.0
 
 var entities: Array[TerrainEntityState] = []
 var params: IncursionAbductionParams = IncursionAbductionParams.new()
@@ -122,6 +123,8 @@ func _step_substep(
 			continue
 
 		var body_radius: float = _body_radius_for_entity(entity)
+		var body_height: float = _body_height_for_entity(entity)
+		var capture_reach: float = capture_radius + body_height
 		var suction_eff: float = (
 			beam_state.get_suction_effectiveness_at(
 				entity.position, params.min_suction_effectiveness, body_radius
@@ -129,11 +132,17 @@ func _step_substep(
 			if beam_enabled
 			else 0.0
 		)
-		var depth_radius: float = maxf(beam_state.effective_width * 0.45, 24.0)
+		var depth_radius: float = GROUND_OVAL_HALF_HEIGHT
 		var in_depth: bool = (
 			absf(entity.ground_y - beam_state.ground_contact_point.y) <= depth_radius
 		)
-		var in_beam: bool = suction_eff > 0.0 and in_depth
+		# The beam axis terminates at the ground contact point, so the near
+		# (lower) half of the ground oval sits beyond `beam_length` and reads a
+		# zero suction effectiveness there. Gate capture on the lateral footprint
+		# plus the depth band instead, so the oval's lower semicircle stays
+		# reachable without reopening the wide upper depth band.
+		var in_lateral: bool = _within_ground_oval_lateral(entity, beam_state, body_radius)
+		var in_beam: bool = beam_enabled and in_depth and in_lateral
 		var is_heavy: bool = SuctionPenalty.is_overloaded(
 			entity.config.weight_ratio, params.max_weight_capacity
 		)
@@ -174,7 +183,7 @@ func _step_substep(
 
 		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
 			if beam_enabled and not is_heavy:
-				if entity.position.distance_to(hatch_origin) <= capture_radius:
+				if entity.position.distance_to(hatch_origin) <= capture_reach:
 					entity.position = hatch_origin
 					_capture_entity(entity, events)
 					continue
@@ -219,7 +228,7 @@ func _step_substep(
 				next_pos.y = entity.ground_y
 
 			var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
-			if dist_to_hatch <= capture_radius:
+			if dist_to_hatch <= capture_reach:
 				entity.position = hatch_origin
 				_capture_entity(entity, events)
 				continue
@@ -497,3 +506,24 @@ static func _body_radius_for_entity(entity: TerrainEntityState) -> float:
 		return 0.0
 	var base_size: Vector2 = entity.config.visual_size
 	return maxf(base_size.x, base_size.y) * 0.5
+
+
+static func _body_height_for_entity(entity: TerrainEntityState) -> float:
+	if entity == null or entity.config == null:
+		return 0.0
+	return maxf(entity.config.visual_size.y, 0.0)
+
+
+## Lateral membership of the ground oval footprint, independent of along-axis
+## distance. `TractorBeamState.is_point_in_beam` rejects any probe whose `along`
+## exceeds `beam_length`, which wrongly excludes the near (lower) half of the
+## oval that projects past the beam's ground contact point.
+static func _within_ground_oval_lateral(
+	entity: TerrainEntityState, beam_state: TractorBeamState, body_radius: float
+) -> bool:
+	if entity == null or beam_state == null or beam_state.effective_width <= 0.0:
+		return false
+	var rel: Vector2 = entity.position - beam_state.hatch_world_origin
+	var perp_dir: Vector2 = Vector2(-beam_state.beam_direction.y, beam_state.beam_direction.x)
+	var lateral: float = absf(rel.dot(perp_dir))
+	return lateral <= (beam_state.effective_width * 0.5) + maxf(body_radius, 0.0)

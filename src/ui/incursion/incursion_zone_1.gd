@@ -10,6 +10,7 @@ const GROUND_Z_MAX: float = 960.0
 const BASE_HOVER_ALTITUDE: float = 220.0
 const DEPTH_LANES_Z: Array[float] = [600.0, 680.0, 760.0, 840.0, 920.0]
 const Y_SORT_BASE_Z_INDEX: int = 100
+const ABDUCTION_HULL_Z_OFFSET: int = 1
 const PATROL_HALF_SPAN: float = 160.0
 const PLAYFIELD_MIN_X: float = 80.0
 const PLAYFIELD_MAX_X: float = 3760.0
@@ -97,7 +98,6 @@ const CAT_MIN_BASE_SCALE: float = (
 	SpriteScaleConfig2D.ANT_BASE_SCALE * SpriteScaleConfig2D.CAT_MIN_BASE_SCALE_FACTOR
 )
 const CAT_ZONE_REDUCTION_PCT: float = 10.0
-const CAT_WARMING_PULSE_SCALE: float = 1.08
 
 const PARALLAX_SUN_SCROLL_FACTOR: float = 0.015
 const SUN_BASE_POSITION: Vector2 = Vector2(1560.0, 190.0)
@@ -170,8 +170,13 @@ class CowRig:
 
 class CatVisual:
 	var sprite: Sprite2D
+	var blend_sprite: Sprite2D
 	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new()
 	var phase_offset: float = 0.0
+	var last_row: int = -1
+	var landing_row: int = CatSpriteSheet.Row.WALK
+	var landing_elapsed: float = 0.0
+	var landing_active: bool = false
 
 
 class TiledLayer:
@@ -184,6 +189,7 @@ class TiledLayer:
 var _entity_nodes: Dictionary = {}
 var _entity_shadows: Dictionary = {}
 var _threat_nodes: Dictionary = {}
+var _threat_shadows: Dictionary = {}
 var _projectile_nodes: Dictionary = {}
 var _active_inorganic_catalog: InorganicZoneCatalog = null
 var _dynamic_inorganic_seq: int = 0
@@ -453,7 +459,7 @@ func _process(delta: float) -> void:
 		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
 		_cat_anim_phase = fmod(_cat_anim_phase + (delta * CAT_ANIM_FPS), 1000000.0)
 		_update_scale_flash(delta)
-	_sync_from_session()
+	_sync_from_session(delta)
 	_update_camera_follow(delta)
 	_update_tiled_layers()
 
@@ -784,7 +790,7 @@ func _setup_audio_pool() -> void:
 		_landing_players.append(landing_player)
 
 
-func _sync_from_session() -> void:
+func _sync_from_session(delta: float = 0.0) -> void:
 	var incursion: IncursionSession = GameSession.get_active_incursion()
 	if incursion == null:
 		_tractor_beam.visible = false
@@ -831,11 +837,12 @@ func _sync_from_session() -> void:
 		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
 	_sync_ufo_scale_sprite(incursion)
+	_sync_hatch_particles(incursion.beam_state)
 	_sync_ufo_shadow_and_parallax(incursion)
 	_sync_tractor_beam(incursion.beam_state)
 	_consume_pending_inorganic_spawns(incursion)
-	_sync_ground_entities()
-	_sync_threats(incursion)
+	_sync_ground_entities(delta)
+	_sync_threats(incursion, delta)
 
 
 func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
@@ -854,6 +861,15 @@ func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
 		_ufo_hull_sprite.scale = Vector2(s, s)
 	if _ufo_node != null:
 		_ufo_node.scale = Vector2.ONE
+
+
+func _sync_hatch_particles(beam: TractorBeamState) -> void:
+	if _hatch_particles == null:
+		return
+	if beam == null:
+		_hatch_particles.position = TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET
+		return
+	_hatch_particles.position = beam.hatch_local_offset
 
 
 func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
@@ -1062,7 +1078,7 @@ func _beam_surface_color(
 	return rest_col
 
 
-func _sync_ground_entities() -> void:
+func _sync_ground_entities(delta: float = 0.0) -> void:
 	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
 	var active_ids: Dictionary = {}
 	for entity: TerrainEntityState in entities:
@@ -1091,14 +1107,24 @@ func _sync_ground_entities() -> void:
 				var emerge: float = 0.55 + (0.45 * absf(sin(entity.position.x * 0.025)))
 				emergence_scale = Vector2(entity.visual_scale.x, entity.visual_scale.y * emerge)
 			visual.scale = emergence_scale
-			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+			visual.z_index = _entity_z_index(entity)
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
-			_animate_cat_entity(entity)
+			_animate_cat_entity(entity, delta)
 	for existing_id: Variant in _entity_nodes.keys():
 		if not active_ids.has(existing_id) and existing_id is StringName:
 			var id_sn: StringName = existing_id
 			_release_entity_visual(id_sn)
+
+
+func _entity_z_index(entity: TerrainEntityState) -> int:
+	if (
+		entity != null
+		and entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+		and _ufo_node != null
+	):
+		return _ufo_node.z_index - ABDUCTION_HULL_Z_OFFSET
+	return Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
 
 
 func _release_entity_visual(entity_id: StringName) -> void:
@@ -1125,7 +1151,7 @@ func _release_entity_visual(entity_id: StringName) -> void:
 		pass
 
 
-func _sync_threats(incursion: IncursionSession) -> void:
+func _sync_threats(incursion: IncursionSession, delta: float = 0.0) -> void:
 	if incursion == null or incursion.threat_controller == null or _threat_layer == null:
 		return
 	var active_ids: Dictionary = {}
@@ -1137,32 +1163,22 @@ func _sync_threats(incursion: IncursionSession) -> void:
 		node.visible = true
 		node.position = threat.position
 		node.z_index = Y_SORT_BASE_Z_INDEX + int(threat.ground_y)
-		match threat.phase:
-			ThreatState.Phase.TELEGRAPH:
-				node.scale = Vector2(1.25, 0.72)
-				node.modulate = Color(1.0, 0.55, 0.45, 1.0)
-			ThreatState.Phase.ATTACKING:
-				node.scale = Vector2(0.86, 1.22)
-				node.modulate = Color(1.0, 0.35, 0.25, 1.0)
-			ThreatState.Phase.PASSIVE_PREY:
-				node.scale = Vector2.ONE
-				node.modulate = Color(0.85, 0.95, 1.0, 1.0)
-			_:
-				node.scale = Vector2.ONE
-				node.modulate = Color.WHITE
+		node.scale = CatSpriteSheet.threat_scale(threat.threat_kind, threat.phase)
+		node.modulate = CatSpriteSheet.threat_modulate(threat.threat_kind, threat.phase)
 		if threat.threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER:
+			EntityShadowHelper.sync_threat_shadow(
+				_threat_shadows, _threat_layer, threat, Y_SORT_BASE_Z_INDEX
+			)
 			var facing: float = threat.patrol_direction
 			if threat.phase == ThreatState.Phase.ATTACKING:
 				facing = 1.0 if threat.velocity.x >= 0.0 else -1.0
-			var warming_pulse: float = (
-				CAT_WARMING_PULSE_SCALE if threat.phase == ThreatState.Phase.TELEGRAPH else 1.0
-			)
 			_update_cat_sprite(
 				_cat_threat_visuals,
 				threat.threat_id,
 				CatSpriteSheet.row_for_threat(threat.phase),
 				facing,
-				warming_pulse
+				1.0,
+				delta
 			)
 	var stale_ids: Array[Variant] = []
 	for existing_id: Variant in _threat_nodes.keys():
@@ -1175,6 +1191,13 @@ func _sync_threats(incursion: IncursionSession) -> void:
 			stale_node.queue_free()
 		@warning_ignore("return_value_discarded")
 		_threat_nodes.erase(stale_id)
+		if _threat_shadows.has(stale_id):
+			var stale_shadow: Variant = _threat_shadows[stale_id]
+			if stale_shadow is Node and is_instance_valid(stale_shadow):
+				var stale_shadow_node: Node = stale_shadow
+				stale_shadow_node.queue_free()
+			@warning_ignore("return_value_discarded")
+			_threat_shadows.erase(stale_id)
 		@warning_ignore("return_value_discarded")
 		_cat_threat_visuals.erase(stale_id)
 	_sync_projectiles(incursion)
@@ -1262,11 +1285,22 @@ func _build_cat_visual(
 	sprite.region_enabled = true
 	sprite.region_rect = CatSpriteSheet.frame_rect(tex_size, CatSpriteSheet.Row.WALK, 0)
 	sprite.centered = false
-	sprite.offset = Vector2(frame_size.x * 0.5, frame_size.y)
+	sprite.offset = CatSpriteSheet.sprite_offset(tex_size)
 	sprite.scale = scale_config.compose_scale(1)
 	holder.add_child(sprite)
+	var blend_sprite: Sprite2D = Sprite2D.new()
+	blend_sprite.name = "CatLandingBlend"
+	blend_sprite.texture = CAT_TEXTURE
+	blend_sprite.region_enabled = true
+	blend_sprite.region_rect = sprite.region_rect
+	blend_sprite.centered = false
+	blend_sprite.offset = sprite.offset
+	blend_sprite.scale = sprite.scale
+	blend_sprite.visible = false
+	holder.add_child(blend_sprite)
 	var cat_visual: CatVisual = CatVisual.new()
 	cat_visual.sprite = sprite
+	cat_visual.blend_sprite = blend_sprite
 	cat_visual.scale_config = scale_config
 	cat_visual.phase_offset = float(registry.size()) * 0.7
 	registry[id] = cat_visual
@@ -1309,11 +1343,11 @@ func _on_threat_telegraph_started(
 	_threat_id: StringName, threat_kind: int, _position: Vector2
 ) -> void:
 	if (
-		threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER
+		CatSpriteSheet.is_cat_jump_audio_kind(threat_kind)
 		and _cat_hiss_sfx != null
 		and _cat_hiss_sfx.stream != null
 	):
-		_cat_hiss_sfx.pitch_scale = 1.15
+		_cat_hiss_sfx.pitch_scale = CatSpriteSheet.CAT_JUMP_AUDIO_PITCH
 		_cat_hiss_sfx.play()
 	elif (
 		threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST
@@ -1537,7 +1571,7 @@ func _animate_ant_rig(entity: TerrainEntityState) -> void:
 	ant_rig.body.position.y = -210.0 - (absf(sin(phase)) * (14.0 if is_abducting else 8.0))
 
 
-func _animate_cat_entity(entity: TerrainEntityState) -> void:
+func _animate_cat_entity(entity: TerrainEntityState, delta: float = 0.0) -> void:
 	if not _cat_entity_visuals.has(entity.entity_id):
 		return
 	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
@@ -1545,7 +1579,9 @@ func _animate_cat_entity(entity: TerrainEntityState) -> void:
 		_cat_entity_visuals,
 		entity.entity_id,
 		CatSpriteSheet.row_for_ground_entity(entity.cycle_state),
-		facing
+		facing,
+		1.0,
+		delta
 	)
 
 
@@ -1555,18 +1591,51 @@ func _update_cat_sprite(
 	row: int,
 	facing: float,
 	pulse_scale: float = 1.0,
+	delta: float = 0.0,
 ) -> void:
 	var cat_var: Variant = registry.get(id)
 	if not (cat_var is CatVisual):
 		return
 	var cat: CatVisual = cat_var
+	var safe_row: int = clampi(row, 0, CatSpriteSheet.ROWS - 1)
+	var tex_size: Vector2 = CAT_TEXTURE.get_size()
 	var column: int = int(_cat_anim_phase + cat.phase_offset) % CatSpriteSheet.COLS
-	cat.sprite.region_rect = CatSpriteSheet.frame_rect(CAT_TEXTURE.get_size(), row, column)
+	if cat.last_row >= 0 and safe_row != cat.last_row:
+		if CatSpriteSheet.is_landing_transition(cat.last_row, safe_row):
+			cat.landing_active = true
+			cat.landing_elapsed = 0.0
+			cat.landing_row = cat.last_row
+		elif safe_row != CatSpriteSheet.Row.WALK:
+			cat.landing_active = false
+			cat.landing_elapsed = 0.0
+	if cat.landing_active:
+		cat.landing_elapsed = minf(
+			cat.landing_elapsed + maxf(delta, 0.0), CatSpriteSheet.LANDING_BLEND_SEC
+		)
+		if CatSpriteSheet.landing_blend_weight(cat.landing_elapsed) <= 0.0:
+			cat.landing_active = false
+	cat.sprite.region_rect = CatSpriteSheet.frame_rect(tex_size, safe_row, column)
 	cat.scale_config.set_flip_from_facing(facing)
 	cat.scale_config.set_pulse_warming_scale(pulse_scale)
 	var composed_scale: Vector2 = cat.scale_config.compose_scale(_current_cat_tier())
-	cat.sprite.flip_h = composed_scale.x < 0.0
-	cat.sprite.scale = Vector2(absf(composed_scale.x), composed_scale.y)
+	# Keep the flip sign in the sprite transform itself (around the anchored
+	# foot pivot) instead of flip_h, which mirrors around the cell's top-left.
+	cat.sprite.flip_h = false
+	cat.sprite.scale = composed_scale
+	if cat.blend_sprite != null:
+		if cat.landing_active:
+			var blend_weight: float = CatSpriteSheet.landing_blend_weight(cat.landing_elapsed)
+			cat.blend_sprite.region_rect = CatSpriteSheet.frame_rect(
+				tex_size, cat.landing_row, column
+			)
+			cat.blend_sprite.offset = cat.sprite.offset
+			cat.blend_sprite.flip_h = false
+			cat.blend_sprite.scale = composed_scale
+			cat.blend_sprite.modulate = Color(1.0, 1.0, 1.0, blend_weight)
+			cat.blend_sprite.visible = true
+		else:
+			cat.blend_sprite.visible = false
+	cat.last_row = safe_row
 
 
 func _current_cat_tier() -> int:
@@ -1894,6 +1963,11 @@ func _clear_threat_and_projectile_nodes() -> void:
 			var node_ref: Node = node_val
 			node_ref.queue_free()
 	_threat_nodes.clear()
+	for shadow_val: Variant in _threat_shadows.values():
+		if shadow_val is Node and is_instance_valid(shadow_val):
+			var shadow_ref: Node = shadow_val
+			shadow_ref.queue_free()
+	_threat_shadows.clear()
 	_cat_threat_visuals.clear()
 	for node_val: Variant in _projectile_nodes.values():
 		if node_val is Node and is_instance_valid(node_val):

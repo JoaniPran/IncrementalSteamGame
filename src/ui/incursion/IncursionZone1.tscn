@@ -131,7 +131,7 @@ region_enabled = true
 region_rect = Rect2(0, 0, 4000, 250)
 
 [node name="ShadowAndRingLayer" type="Node2D" parent="."]
-z_index = 5
+z_index = 0
 
 [node name="UfoGroundShadow" type="Sprite2D" parent="ShadowAndRingLayer"]
 unique_name_in_owner = true
@@ -163,15 +163,15 @@ color = Color(1, 0.72, 0.18, 1)
 
 [node name="GroundEntities" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 6
+z_index = 0
 
 [node name="ThreatLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 6
+z_index = 0
 
 [node name="ProjectileLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 7
+z_index = 0
 
 [node name="TractorBeam" type="Polygon2D" parent="."]
 unique_name_in_owner = true
