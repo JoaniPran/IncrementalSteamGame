@@ -148,10 +148,13 @@ is_heavy = SuctionPenalty.is_overloaded(entity.config.weight_ratio, params.max_w
 - `lift_speed` con penalización canónica (reemplaza `÷ resistance_factor`):
 
 ```text
-base_lift_speed = params.suction_power · (0.5 + suction_eff)
+base_lift_speed = params.suction_power · (0.5 + suction_eff)     # suction_power escala suave con framing_scale (1.0x..2.1x), nunca con suction_capacity_mult
 penalty_mult    = SuctionPenalty.lift_speed_multiplier(entity.config.weight_ratio, params.max_weight_capacity)
-lift_speed      = base_lift_speed · penalty_mult
-si is_inorganic: lift_speed *= INORGANIC_LIFT_SPEED_MULT        # 0.65, flavor inorgánico de 003 (SB-002)
+raw_lift_speed  = base_lift_speed · penalty_mult
+si is_inorganic: raw_lift_speed *= INORGANIC_LIFT_SPEED_MULT     # 0.65, flavor inorgánico de 003 (SB-002)
+capped_speed    = min(raw_lift_speed, params.max_lift_speed)     # techo vertical = 720.0 · framing_scale
+ramp_mult       = lerpf(0.15, 1.0, clampf(entity.abduction_elapsed_sec / 0.12, 0.0, 1.0))  # rampa 0.12 s FPS-independiente
+lift_speed      = capped_speed · ramp_mult
 ```
 
 - Se elimina la variable `max_suction_bn = BigNumber.from_non_negative(params.max_weight_capacity)` del inicio del bucle (ya no se usa).

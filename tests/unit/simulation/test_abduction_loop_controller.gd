@@ -1325,3 +1325,42 @@ func test_weight_penalized_lift_freezes_exactly_on_pause() -> void:
 	controller.step(0.5, ufo_pos, beam, true)
 	assert_eq(ent.position, frozen_pos, "pause must freeze weighted lift position")
 	assert_eq(ent.velocity, frozen_vel, "pause must freeze weighted lift velocity")
+
+
+func test_lift_ramp_and_vertical_cap_prevent_instant_abduction_at_scale_2_plus() -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 100.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var params: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		IncursionAbductionParams.new(), 4, 0, 12.0, 1.25
+	)
+	params.centering_stiffness = 0.0
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(params)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"light_scale2", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"light_scale2_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	# First 1/60s tick: ramp_mult is near floor (0.15 -> ~0.27), never instant 100%
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	var initial_speed: float = absf(ent.velocity.y)
+	assert_gt(initial_speed, 0.0, "light entity must start lifting immediately")
+	assert_lt(
+		initial_speed,
+		params.max_lift_speed * 0.5,
+		"initial liftoff speed must be smoothed by the 0.12s ramp"
+	)
+
+	# After ramp completes (> 0.12s), vertical speed must never exceed max_lift_speed cap
+	for _i: int in range(25):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		assert_lte(
+			absf(ent.velocity.y),
+			params.max_lift_speed + 1.0,
+			"vertical lift speed must stay capped at max_lift_speed"
+		)

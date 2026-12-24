@@ -453,12 +453,13 @@ func _apply_upgrade_snapshot() -> void:
 	if _active_incursion == null or _game_state == null:
 		return
 	var base: IncursionAbductionParams = IncursionAbductionParams.new()
-	var scale_mult: float = get_effective_suction_capacity_mult()
+	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
 	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
 		base,
 		_game_state.get_upgrade_level(&"suction_force"),
 		_game_state.get_upgrade_level(&"metabolism"),
-		scale_mult
+		factors.suction_capacity_mult,
+		factors.framing_scale
 	)
 	_active_incursion.abduction_controller.set_params(resolved)
 
@@ -515,6 +516,17 @@ func step_incursion_controls(
 	var released: Array[StringName] = _active_incursion.step_frame(
 		delta, mouse_world_pos, keyboard_dir, beam_held
 	)
+	if (
+		_game_state != null
+		and _active_incursion != null
+		and _active_incursion.scale_progression_config != null
+	):
+		var max_scale: int = mini(ScaleProgressionConfig.MAX_SCALE, GameState.MAX_SCALE_LEVEL)
+		var post_target: int = _active_incursion.scale_progression_config.resolve_target_scale(
+			_game_state.scale_level, get_effective_scrap(), max_scale
+		)
+		if post_target > _game_state.scale_level:
+			_step_scale_progression(0.0)
 	if _active_incursion.beam_state.phase != prev_phase:
 		tractor_beam_phase_changed.emit(
 			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
@@ -1123,6 +1135,7 @@ func _step_scale_progression(delta: float) -> void:
 	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
 	if st != null and st.is_active:
 		var completed: bool = _active_incursion.step_scale_transition(delta)
+		_apply_upgrade_snapshot()
 		var factors: ScaleEvolutionTransition.ScaleFactors = st.current_factors
 		(
 			scale_evolution_progressed

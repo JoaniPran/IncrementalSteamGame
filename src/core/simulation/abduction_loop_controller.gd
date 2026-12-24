@@ -162,6 +162,7 @@ func _step_substep(
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			if in_beam and not is_heavy:
+				entity.abduction_elapsed_sec = 0.0
 				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 			else:
 				_step_ground_patrol(entity, sub_dt)
@@ -176,6 +177,7 @@ func _step_substep(
 				beam_enabled and entity.position.distance_to(hatch_origin) <= capture_reach
 			)
 			if (in_beam or near_hatch) and not is_heavy:
+				entity.abduction_elapsed_sec = 0.0
 				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 			else:
 				_step_free_fall(entity, sub_dt, events)
@@ -194,11 +196,13 @@ func _step_substep(
 
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
+			var mid_elapsed: float = entity.abduction_elapsed_sec + (sub_dt * 0.5)
+			entity.abduction_elapsed_sec += sub_dt
 			var prev_pos: Vector2 = entity.position
 			var along: float = (entity.position - hatch_origin).dot(beam_dir)
 			var axis_point: Vector2 = hatch_origin + (beam_dir * along)
 			var lateral_offset: Vector2 = axis_point - entity.position
-			var lift_speed: float = (
+			var raw_lift_speed: float = (
 				params.suction_power
 				* (0.5 + suction_eff)
 				* SuctionPenalty.lift_speed_multiplier(
@@ -206,7 +210,15 @@ func _step_substep(
 				)
 			)
 			if is_inorganic:
-				lift_speed *= INORGANIC_LIFT_SPEED_MULT
+				raw_lift_speed *= INORGANIC_LIFT_SPEED_MULT
+			var capped_speed: float = minf(raw_lift_speed, params.max_lift_speed)
+			var ramp_t: float = clampf(
+				mid_elapsed / IncursionAbductionParams.DEFAULT_LIFT_RAMP_SECONDS, 0.0, 1.0
+			)
+			var ramp_mult: float = lerpf(
+				IncursionAbductionParams.DEFAULT_LIFT_RAMP_FLOOR, 1.0, ramp_t
+			)
+			var lift_speed: float = capped_speed * ramp_mult
 			var target_vel: Vector2 = (
 				(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
 			)

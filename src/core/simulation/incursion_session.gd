@@ -224,9 +224,7 @@ func step_frame(
 		)
 		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
 		var alt_delta_y: float = (
-			flight_state.current_altitude_offset_y - prev_alt_y
-			if flight_state != null
-			else 0.0
+			flight_state.current_altitude_offset_y - prev_alt_y if flight_state != null else 0.0
 		)
 		if belt_scroller_hover_altitude > 0.0:
 			belt_scroller_hover_altitude -= alt_delta_y
@@ -294,6 +292,21 @@ func get_last_threat_events() -> ThreatFrameEvents:
 func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
 	if flight_state != null:
 		flight_state.set_scale_altitude(new_scale, false)
+	var active_factors: ScaleEvolutionTransition.ScaleFactors = null
+	if (
+		scale_transition != null
+		and scale_transition.is_active
+		and scale_transition.current_factors != null
+	):
+		active_factors = scale_transition.current_factors
+	else:
+		var cfg: ScaleProgressionConfig = (
+			scale_progression_config
+			if scale_progression_config != null
+			else ScaleProgressionConfig.new()
+		)
+		active_factors = ScaleEvolutionTransition.ScaleFactors.from_config(cfg, new_scale)
+	_sync_scale_factors_to_domain(active_factors)
 	if threat_controller == null:
 		return []
 	var reclassified: Array[ThreatState] = threat_controller.reclassify_for_scale(
@@ -428,8 +441,33 @@ func get_effective_scrap() -> BigNumber:
 
 func step_scale_transition(delta: float) -> bool:
 	if scale_transition != null:
-		return scale_transition.step(delta, is_paused)
+		var was_active: bool = scale_transition.is_active
+		var completed: bool = scale_transition.step(delta, is_paused)
+		if (
+			(was_active or scale_transition.is_active or completed)
+			and scale_transition.current_factors != null
+		):
+			_sync_scale_factors_to_domain(scale_transition.current_factors)
+		return completed
 	return false
+
+
+func _sync_scale_factors_to_domain(factors: ScaleEvolutionTransition.ScaleFactors) -> void:
+	if factors == null:
+		return
+	set_framing_scale(factors.framing_scale)
+	if beam_state != null:
+		var min_y: float = airspace_bounds.min_y if airspace_bounds != null else 80.0
+		var ground_y: float = airspace_bounds.ground_y if airspace_bounds != null else 820.0
+		beam_state.apply_scale_factors(
+			factors.ufo_visual_scale,
+			factors.beam_width_mult,
+			factors.framing_scale,
+			1.0,
+			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			min_y,
+			ground_y
+		)
 
 
 ## Synchronizes mid-round scale progression to GameState so the next zone is

@@ -203,10 +203,13 @@ func test_population_density_multiplier_scales_and_sanitizes() -> void:
 
 func test_resolve_params_applies_scale_capacity_mult_to_weight_and_suction() -> void:
 	var base: IncursionAbductionParams = _make_base_params()
-	var scale_mult: float = 2.5
+	var scale_mult: float = 12.0
+	var framing_mult: float = 1.25
 	var effects_script: Script = MothershipUpgradeEffects
-	var resolved_var: Variant = effects_script.call("resolve_params", base, 1, 0, scale_mult)
-	assert_not_null(resolved_var, "resolve_params must accept 4th arg scale_capacity_mult")
+	var resolved_var: Variant = effects_script.call(
+		"resolve_params", base, 1, 0, scale_mult, framing_mult
+	)
+	assert_not_null(resolved_var, "resolve_params must accept scale_capacity_mult and framing")
 	if not (resolved_var is IncursionAbductionParams):
 		return
 	var resolved: IncursionAbductionParams = resolved_var
@@ -220,9 +223,15 @@ func test_resolve_params_applies_scale_capacity_mult_to_weight_and_suction() -> 
 	)
 	assert_almost_eq(
 		resolved.suction_power,
-		320.0 * 1.25 * scale_mult,
+		320.0 * 1.25 * framing_mult,
 		1e-6,
-		"suction_power must apply scale_capacity_mult after upgrade factor"
+		"suction_power must scale gently with framing_scale, decoupled from scale_capacity_mult"
+	)
+	assert_almost_eq(
+		resolved.max_lift_speed,
+		IncursionAbductionParams.BASE_MAX_LIFT_SPEED * framing_mult,
+		1e-6,
+		"max_lift_speed must scale with framing_scale"
 	)
 	assert_almost_eq(
 		base.max_weight_capacity, 1.0, 1e-6, "resolve_params must not mutate base capacity"

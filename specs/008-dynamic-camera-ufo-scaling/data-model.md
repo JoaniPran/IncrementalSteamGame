@@ -18,7 +18,7 @@ Configuración inmutable/validada de umbrales y factores crecientes por nivel de
 | `framing_scale` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.25`, `3: 1.6`, `4: 2.1` | Finito, `> 0.0`, estrictamente creciente |
 | `ufo_visual_scale` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.35`, `3: 1.85`, `4: 2.5` | Finito, `> 0.0`, estrictamente creciente |
 | `beam_width_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.3`, `3: 1.75`, `4: 2.35` | Finito, `> 0.0`, estrictamente creciente |
-| `suction_capacity_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 2.0`, `3: 4.5`, `4: 10.0` | Finito, `> 0.0`, estrictamente creciente |
+| `suction_capacity_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 12.0`, `3: 28.0`, `4: 64.0` | Finito, `> 0.0`, estrictamente creciente; aplica **exclusivamente** a `max_weight_capacity` (no a `suction_power`) |
 | `drone_scale_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.5`, `3: 2.25`, `4: 3.5` | Finito, `> 0.0`, estrictamente creciente |
 
 **Métodos de validación y saneamiento**:
