@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ZoneDefinition" load_steps=8 format=3]
+[gd_resource type="Resource" script_class="ZoneDefinition" load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://src/data/zone_definition.gd" id="1_zone_def"]
 [ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="2_species_script"]
@@ -8,6 +8,11 @@
 [ext_resource type="Resource" path="res://src/data/entities/cat_passive.tres" id="6_cat_passive"]
 [ext_resource type="Resource" path="res://src/data/entities/farmer_shotgun.tres" id="7_farmer"]
 [ext_resource type="Resource" path="res://src/data/inorganic_catalogs/zone_2_farm.tres" id="8_catalog"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/far_mountains_tile.png" id="9_far"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/midground_hills_tile.png" id="10_mid"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_tile.jpg" id="11_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/horizon_transition_tile.png" id="12_horizon"]
+[ext_resource type="Resource" path="res://src/data/parallax/farm_small.tres" id="13_parallax"]
 
 [resource]
 script = ExtResource("1_zone_def")
@@ -16,6 +21,16 @@ display_name = "Farm (Small)"
 required_scale = 2
 framing_scale = 1.5
 parallax_profile_id = &"farm_small"
+parallax_profile = ExtResource("13_parallax")
 organic_entries = Array[ExtResource("2_species_script")]([ExtResource("3_chicken"), ExtResource("4_sheep"), ExtResource("5_cow"), ExtResource("6_cat_passive")])
 inorganic_catalog = ExtResource("8_catalog")
 threat_entries = Array[ExtResource("2_species_script")]([ExtResource("7_farmer")])
+far_texture = ExtResource("9_far")
+mid_texture = ExtResource("10_mid")
+ground_texture = ExtResource("11_ground")
+horizon_texture = ExtResource("12_horizon")
+sky_modulate = Color(1, 0.88, 0.72, 1)
+far_modulate = Color(0.96, 0.84, 0.68, 1)
+mid_modulate = Color(1.02, 0.94, 0.76, 1)
+ground_modulate = Color(1.04, 0.94, 0.74, 1)
+horizon_modulate = Color(1.04, 0.94, 0.74, 1)

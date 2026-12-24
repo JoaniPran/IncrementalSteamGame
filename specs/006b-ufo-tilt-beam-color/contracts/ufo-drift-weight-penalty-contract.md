@@ -6,7 +6,10 @@ Este contrato fija las interfaces y los invariantes del dominio puro (`src/core/
 
 ---
 
-## 1. Contrato puro: `UfoDriftState` (`src/core/simulation/ufo_drift_state.gd`)
+## 1. Contrato puro: `UfoDriftState` *(ELIMINADO / DEPRECADO)*
+
+> [!NOTE]
+> El sistema de deriva lateral/vertical (`UfoDriftState`, `_apply_drift`, `MAX_DRIFT_SPEED_FRACTION`) fue **eliminado** del código. Se conserva únicamente el contrato de `SuctionPenalty` (§2) y las transiciones de sesión sin deriva.
 
 ```gdscript
 class_name UfoDriftState
@@ -92,7 +95,7 @@ func step_drift_leveling(dt: float) -> void
 func reset_drift() -> void
 ```
 
-- `_apply_drift(safe_dt, bounds)` (privado, dentro de `step`): doble compuerta `|velocity.x| > 25%·(BASE_KEYBOARD_MAX_SPEED·framing_scale)` **y** `|tilt| > 10°`; `target = drift.compute_target(tilt)` si activo, si no `Vector2.ZERO`; `drift.step(target, safe_dt)`; `position = bounds.clamp_position(position + drift.drift_velocity·safe_dt)`.
+- `_apply_drift(safe_dt, bounds)` (privado, dentro de `step`): mezcla continua `smoothstep` sobre la doble compuerta (`|velocity.x| ∈ [25%, 100%] · max_h_speed` con `max_h_speed = BASE_KEYBOARD_MAX_SPEED · framing_scale · max(speed_multiplier, 1.0)` **y** `|tilt| ∈ [10°, 20°]`); `target = drift.compute_target(tilt) · (speed_blend · tilt_blend)`; `drift.step(target, safe_dt)`. Acota `drift.drift_velocity.x` a `±MAX_DRIFT_SPEED_FRACTION · max_h_speed` (`0.15`, `±114 px/s` en Escala 1); anula `applied_vx = 0.0` cuando se opone al signo de `velocity.x` y lo atenúa linealmente a `0.0` bajo `DRIFT_REST_FRACTION · max_h_speed`; aplica `position = bounds.clamp_position(position + Vector2(applied_vx, drift.drift_velocity.y) · safe_dt)`.
 - La lectura `flight_state.position` ya refleja la deriva, por lo que `TractorBeamState` (haz, anillo de contacto) acompaña la posición real de forma continua (FR-006) sin cambios.
 
 ---

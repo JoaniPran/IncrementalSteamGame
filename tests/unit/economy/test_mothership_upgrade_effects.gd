@@ -199,3 +199,94 @@ func test_population_density_multiplier_scales_and_sanitizes() -> void:
 	assert_almost_eq(pop_0, 1.0, 1e-6, "Level 0 population density multiplier must be 1.0")
 	assert_gt(pop_1, 1.0, "Level 1 population density multiplier must exceed 1.0")
 	assert_almost_eq(pop_neg, 1.0, 1e-6, "Negative levels must sanitize to 1.0")
+
+
+func test_resolve_params_applies_scale_capacity_mult_to_weight_and_suction() -> void:
+	var base: IncursionAbductionParams = _make_base_params()
+	var scale_mult: float = 12.0
+	var framing_mult: float = 1.25
+	var effects_script: Script = MothershipUpgradeEffects
+	var resolved_var: Variant = effects_script.call(
+		"resolve_params", base, 1, 0, scale_mult, framing_mult
+	)
+	assert_not_null(resolved_var, "resolve_params must accept scale_capacity_mult and framing")
+	if not (resolved_var is IncursionAbductionParams):
+		return
+	var resolved: IncursionAbductionParams = resolved_var
+
+	assert_ne(resolved, base, "resolve_params must return a new instance")
+	assert_almost_eq(
+		resolved.max_weight_capacity,
+		1.0 * 1.25 * scale_mult,
+		1e-6,
+		"max_weight_capacity must apply scale_capacity_mult after upgrade factor"
+	)
+	assert_almost_eq(
+		resolved.suction_power,
+		320.0 * 1.25 * framing_mult,
+		1e-6,
+		"suction_power must scale gently with framing_scale, decoupled from scale_capacity_mult"
+	)
+	assert_almost_eq(
+		resolved.max_lift_speed,
+		IncursionAbductionParams.BASE_MAX_LIFT_SPEED * framing_mult,
+		1e-6,
+		"max_lift_speed must scale with framing_scale"
+	)
+	assert_almost_eq(
+		base.max_weight_capacity, 1.0, 1e-6, "resolve_params must not mutate base capacity"
+	)
+	assert_almost_eq(
+		base.suction_power, 320.0, 1e-6, "resolve_params must not mutate base suction_power"
+	)
+
+
+func test_resolve_params_sanitizes_invalid_scale_capacity_mult() -> void:
+	var base: IncursionAbductionParams = _make_base_params()
+	var effects_script: Script = MothershipUpgradeEffects
+	var invalid_mults: Array[float] = [0.0, -2.5, NAN, INF, -INF]
+	for bad_mult: float in invalid_mults:
+		var resolved_var: Variant = effects_script.call("resolve_params", base, 0, 0, bad_mult)
+		assert_not_null(
+			resolved_var, "resolve_params must accept 4th arg scale_capacity_mult for sanitization"
+		)
+		if not (resolved_var is IncursionAbductionParams):
+			return
+		var resolved: IncursionAbductionParams = resolved_var
+		assert_almost_eq(
+			resolved.max_weight_capacity,
+			base.max_weight_capacity,
+			1e-6,
+			"Invalid scale_capacity_mult must sanitize to 1.0 for max_weight_capacity"
+		)
+		assert_almost_eq(
+			resolved.suction_power,
+			base.suction_power,
+			1e-6,
+			"Invalid scale_capacity_mult must sanitize to 1.0 for suction_power"
+		)
+
+
+func test_resolve_params_residual_ratio_le_0_10_yields_minimal_penalty_and_high_lift() -> void:
+	var base: IncursionAbductionParams = _make_base_params()
+	var effects_script: Script = MothershipUpgradeEffects
+	var resolved_var: Variant = effects_script.call("resolve_params", base, 0, 0, 12.0)
+	assert_not_null(resolved_var, "resolve_params must accept 4th arg scale_capacity_mult")
+	if not (resolved_var is IncursionAbductionParams):
+		return
+	var resolved: IncursionAbductionParams = resolved_var
+	var residual_weight_ratio: float = 1.1
+	var ratio: float = residual_weight_ratio / resolved.max_weight_capacity
+	assert_lte(ratio, 0.10, "Effective ratio for residual prey must be <= 0.10")
+	assert_false(
+		SuctionPenalty.is_overloaded(residual_weight_ratio, resolved.max_weight_capacity),
+		"Residual prey with ratio <= 0.10 must never be overloaded"
+	)
+	var penalty: float = SuctionPenalty.compute_penalty_fraction(
+		residual_weight_ratio, resolved.max_weight_capacity
+	)
+	var lift: float = SuctionPenalty.lift_speed_multiplier(
+		residual_weight_ratio, resolved.max_weight_capacity
+	)
+	assert_lte(penalty, 0.09 + 1e-6, "Penalty must be <= 9% when ratio <= 0.10")
+	assert_gte(lift, 0.91 - 1e-6, "Lift speed multiplier must be >= 91% when ratio <= 0.10")

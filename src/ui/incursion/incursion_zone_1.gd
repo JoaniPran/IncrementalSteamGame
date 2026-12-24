@@ -10,13 +10,14 @@ const GROUND_Z_MAX: float = 960.0
 const BASE_HOVER_ALTITUDE: float = 220.0
 const DEPTH_LANES_Z: Array[float] = [600.0, 680.0, 760.0, 840.0, 920.0]
 const Y_SORT_BASE_Z_INDEX: int = 100
+const ABDUCTION_HULL_Z_OFFSET: int = 1
 const PATROL_HALF_SPAN: float = 160.0
 const PLAYFIELD_MIN_X: float = 80.0
 const PLAYFIELD_MAX_X: float = 3760.0
 const WORLD_MIN_X: float = 0.0
 const WORLD_MAX_X: float = 3840.0
 const CAMERA_VIEWPORT_HALF_WIDTH: float = 960.0
-const CAMERA_FOLLOW_SMOOTHNESS: float = 8.0
+const CAMERA_FOLLOW_SMOOTHNESS: float = 11.0
 
 const ZONE_1_DEFINITION: ZoneDefinition = preload("res://src/data/zones/zone_1_micro_garden.tres")
 const ZONE_2_DEFINITION: ZoneDefinition = preload("res://src/data/zones/zone_2_farm.tres")
@@ -91,9 +92,24 @@ const SCRAP_SCREW_TEXTURE: Texture2D = preload(
 	"res://assets/sprites/bio-harvest-2.5D/scrap_screw.png"
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
+const CAT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cat_placeholder.png")
+const CAT_ANIM_FPS: float = 10.0
+const CAT_MIN_BASE_SCALE: float = (
+	SpriteScaleConfig2D.ANT_BASE_SCALE * SpriteScaleConfig2D.CAT_MIN_BASE_SCALE_FACTOR
+)
+const CAT_ZONE_REDUCTION_PCT: float = 10.0
 
-const PARALLAX_FAR_SCROLL_FACTOR: float = 0.45
-const PARALLAX_MID_SCROLL_FACTOR: float = 0.22
+const PARALLAX_SUN_SCROLL_FACTOR: float = 0.015
+const SUN_BASE_POSITION: Vector2 = Vector2(1560.0, 190.0)
+const PARALLAX_FAR_SCROLL_FACTOR: float = 0.85
+const PARALLAX_MID_SCROLL_FACTOR: float = 0.70
+const PARALLAX_NEAR_SCROLL_FACTOR: float = 0.50
+const PARALLAX_TRANSITION_SCROLL_FACTOR: float = 0.0
+const PARALLAX_Z_SKY: int = -30
+const PARALLAX_Z_FAR: int = -20
+const PARALLAX_Z_MID: int = -10
+const PARALLAX_Z_NEAR: int = -5
+const PARALLAX_Z_GROUND: int = 0
 const PARALLAX_CENTER_X: float = 960.0
 const TILE_WIDTH: float = 3840.0
 const TILE_COPY_COUNT: int = 8
@@ -152,6 +168,17 @@ class CowRig:
 	var phase_offset: float = 0.0
 
 
+class CatVisual:
+	var sprite: Sprite2D
+	var blend_sprite: Sprite2D
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new()
+	var phase_offset: float = 0.0
+	var last_row: int = -1
+	var landing_row: int = CatSpriteSheet.Row.WALK
+	var landing_elapsed: float = 0.0
+	var landing_active: bool = false
+
+
 class TiledLayer:
 	var layer: Node2D
 	var factor: float = 0.0
@@ -162,13 +189,17 @@ class TiledLayer:
 var _entity_nodes: Dictionary = {}
 var _entity_shadows: Dictionary = {}
 var _threat_nodes: Dictionary = {}
+var _threat_shadows: Dictionary = {}
 var _projectile_nodes: Dictionary = {}
 var _active_inorganic_catalog: InorganicZoneCatalog = null
 var _dynamic_inorganic_seq: int = 0
 var _inorganic_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
+var _cat_entity_visuals: Dictionary[StringName, CatVisual] = {}
+var _cat_threat_visuals: Dictionary[StringName, CatVisual] = {}
 var _cow_walk_phase: float = 0.0
+var _cat_anim_phase: float = 0.0
 var _blender_players: Array[AudioStreamPlayer] = []
 var _panic_voice_players: Array[AudioStreamPlayer] = []
 var _tension_players: Array[AudioStreamPlayer] = []
@@ -188,6 +219,7 @@ var _camera_follow: CameraHorizontalFollow = null
 var _camera_framing_policy: CameraFramingPolicy = null
 var _horizontal_tiler: HorizontalTiler = null
 var _tiled_layers: Array[TiledLayer] = []
+var _parallax_slot_layers: Dictionary = {}
 var _mouse_guide_active: bool = false
 var _last_screen_mouse_pos: Vector2 = Vector2.ZERO
 var _active_framing_scale: float = 1.0
@@ -196,11 +228,15 @@ var _active_beam_width_mult: float = 1.0
 var _scale_flash_active: bool = false
 var _scale_flash_elapsed: float = 0.0
 var _scale_evolution_sfx: AudioStreamPlayer = null
+var _custom_backdrop_instance: Node = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
 @onready var _orbital_sky_layer: Node2D = %OrbitalSkyLayer
+@onready var _sun_pivot: Node2D = %SunPivot
 @onready var _far_horizon_parallax: Node2D = %FarHorizonParallax
 @onready var _midground_parallax: Node2D = %MidgroundParallax
+@onready var _foreground_parallax: Node2D = %ForegroundParallax
+@onready var _horizon_transition_parallax: Node2D = %HorizonTransitionParallax
 @onready var _ground_layer: Node2D = %Ground25DLayer
 @onready var _ufo_ground_shadow: Sprite2D = %UfoGroundShadow
 @onready var _ufo_node: Node2D = %UfoNode
@@ -240,6 +276,7 @@ func _ready() -> void:
 	)
 	_camera_framing_policy.smoothness = CAMERA_FOLLOW_SMOOTHNESS
 	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)
+	_apply_zone_background_textures()
 	_setup_tiled_layers()
 	_tractor_beam.visible = false
 	_beam_ground_ring.visible = false
@@ -265,24 +302,75 @@ func _ready() -> void:
 	_mouse_guide_active = false
 
 
-func _is_zone_2_active() -> bool:
+func _get_active_zone_definition() -> ZoneDefinition:
 	var state: GameState = GameSession.get_game_state()
-	return state != null and state.active_zone == GameState.ZONE_2_FARM
+	var active_zone_id: StringName = (
+		state.active_zone if state != null else GameState.ZONE_1_MICRO_GARDEN
+	)
+	if active_zone_id == ZONE_2_DEFINITION.zone_id:
+		return ZONE_2_DEFINITION
+	return ZONE_1_DEFINITION
+
+
+func _apply_zone_background_textures() -> void:
+	var zone_def: ZoneDefinition = _get_active_zone_definition()
+	if _custom_backdrop_instance != null and is_instance_valid(_custom_backdrop_instance):
+		_custom_backdrop_instance.queue_free()
+		_custom_backdrop_instance = null
+
+	var has_custom_backdrop: bool = zone_def.backdrop_scene != null
+	_orbital_sky_layer.visible = not has_custom_backdrop
+	_far_horizon_parallax.visible = not has_custom_backdrop
+	_midground_parallax.visible = not has_custom_backdrop
+	_ground_layer.visible = not has_custom_backdrop
+	_horizon_transition_parallax.visible = (
+		not has_custom_backdrop and zone_def.horizon_texture != null
+	)
+	if _foreground_parallax != null:
+		_foreground_parallax.visible = not has_custom_backdrop
+
+	if has_custom_backdrop:
+		_custom_backdrop_instance = zone_def.backdrop_scene.instantiate()
+		if _custom_backdrop_instance != null:
+			add_child(_custom_backdrop_instance)
+			move_child(_custom_backdrop_instance, 0)
+		return
+
+	var far_sprite: Sprite2D = (
+		_far_horizon_parallax.get_node_or_null("FarMountainsSprite") as Sprite2D
+	)
+	if far_sprite != null and zone_def.far_texture != null:
+		far_sprite.texture = zone_def.far_texture
+	var mid_sprite: Sprite2D = _midground_parallax.get_node_or_null("MidgroundHills") as Sprite2D
+	if mid_sprite != null and zone_def.mid_texture != null:
+		mid_sprite.texture = zone_def.mid_texture
+	var ground_sprite: Sprite2D = _ground_layer.get_node_or_null("GroundDepthBand") as Sprite2D
+	if ground_sprite != null and zone_def.ground_texture != null:
+		ground_sprite.texture = zone_def.ground_texture
+	var transition_sprite: Sprite2D = (
+		_horizon_transition_parallax.get_node_or_null("HorizonTransitionStrip") as Sprite2D
+	)
+	if transition_sprite != null:
+		transition_sprite.texture = zone_def.horizon_texture
+	if _foreground_parallax != null:
+		var foreground_sprite: Sprite2D = (
+			_foreground_parallax.get_node_or_null("ForegroundStrip") as Sprite2D
+		)
+		if foreground_sprite != null:
+			foreground_sprite.texture = null
+			foreground_sprite.visible = false
 
 
 func _apply_zone_visual_profile() -> void:
-	if _is_zone_2_active():
-		_orbital_sky_layer.modulate = Color(1.0, 0.88, 0.72, 1.0)
-		_far_horizon_parallax.modulate = Color(0.96, 0.84, 0.68, 1.0)
-		_midground_parallax.modulate = Color(1.02, 0.94, 0.76, 1.0)
-		_ground_layer.modulate = Color(1.04, 0.94, 0.74, 1.0)
-		_zone_camera.zoom = Vector2(0.85, 0.85)
-	else:
-		_orbital_sky_layer.modulate = Color.WHITE
-		_far_horizon_parallax.modulate = Color.WHITE
-		_midground_parallax.modulate = Color.WHITE
-		_ground_layer.modulate = Color.WHITE
-		_zone_camera.zoom = Vector2.ONE
+	var zone_def: ZoneDefinition = _get_active_zone_definition()
+	_orbital_sky_layer.modulate = zone_def.sky_modulate
+	_far_horizon_parallax.modulate = zone_def.far_modulate
+	_midground_parallax.modulate = zone_def.mid_modulate
+	if _foreground_parallax != null:
+		_foreground_parallax.modulate = zone_def.horizon_modulate
+	_ground_layer.modulate = zone_def.ground_modulate
+	_horizon_transition_parallax.modulate = zone_def.horizon_modulate
+	_zone_camera.zoom = Vector2(0.85, 0.85) if zone_def.framing_scale > 1.0 else Vector2.ONE
 
 
 func _configure_belt_scroller_session() -> void:
@@ -291,7 +379,12 @@ func _configure_belt_scroller_session() -> void:
 		return
 	var state: GameState = GameSession.get_game_state()
 	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
-	var hover_alt: float = BASE_HOVER_ALTITUDE * (1.0 + (float(scale_level - 1) * 0.15))
+	var alt_offset: float = (
+		incursion.flight_state.current_altitude_offset_y
+		if incursion.flight_state != null
+		else 0.0
+	)
+	var hover_alt: float = BASE_HOVER_ALTITUDE - alt_offset
 	incursion.belt_scroller_hover_altitude = hover_alt
 	incursion.ground_z_min = GROUND_Z_MIN
 	incursion.ground_z_max = GROUND_Z_MAX
@@ -364,8 +457,9 @@ func _process(delta: float) -> void:
 		_overload_pulse_phase = 0.0
 	if incursion == null or not incursion.is_paused:
 		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
+		_cat_anim_phase = fmod(_cat_anim_phase + (delta * CAT_ANIM_FPS), 1000000.0)
 		_update_scale_flash(delta)
-	_sync_from_session()
+	_sync_from_session(delta)
 	_update_camera_follow(delta)
 	_update_tiled_layers()
 
@@ -555,6 +649,11 @@ func _connect_session_signals() -> void:
 	if not GameSession.incursion_ended.is_connected(_on_incursion_ended):
 		var err_ie: Error = GameSession.incursion_ended.connect(_on_incursion_ended)
 		assert(err_ie == OK)
+	if not GameSession.parallax_hierarchy_changed.is_connected(_on_parallax_hierarchy_changed):
+		var err_ph: Error = GameSession.parallax_hierarchy_changed.connect(
+			_on_parallax_hierarchy_changed
+		)
+		assert(err_ph == OK)
 
 
 func _disconnect_session_signals() -> void:
@@ -594,6 +693,8 @@ func _disconnect_session_signals() -> void:
 		GameSession.threat_reclassified_passive.disconnect(_on_threat_reclassified_passive)
 	if GameSession.incursion_ended.is_connected(_on_incursion_ended):
 		GameSession.incursion_ended.disconnect(_on_incursion_ended)
+	if GameSession.parallax_hierarchy_changed.is_connected(_on_parallax_hierarchy_changed):
+		GameSession.parallax_hierarchy_changed.disconnect(_on_parallax_hierarchy_changed)
 
 
 func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
@@ -689,7 +790,7 @@ func _setup_audio_pool() -> void:
 		_landing_players.append(landing_player)
 
 
-func _sync_from_session() -> void:
+func _sync_from_session(delta: float = 0.0) -> void:
 	var incursion: IncursionSession = GameSession.get_active_incursion()
 	if incursion == null:
 		_tractor_beam.visible = false
@@ -736,11 +837,12 @@ func _sync_from_session() -> void:
 		_ufo_node.rotation = 0.0
 	_integrity_bar.value = incursion.ufo_integrity_percent
 	_sync_ufo_scale_sprite(incursion)
+	_sync_hatch_particles(incursion.beam_state)
 	_sync_ufo_shadow_and_parallax(incursion)
 	_sync_tractor_beam(incursion.beam_state)
 	_consume_pending_inorganic_spawns(incursion)
-	_sync_ground_entities()
-	_sync_threats(incursion)
+	_sync_ground_entities(delta)
+	_sync_threats(incursion, delta)
 
 
 func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
@@ -759,6 +861,15 @@ func _sync_ufo_scale_sprite(incursion: IncursionSession) -> void:
 		_ufo_hull_sprite.scale = Vector2(s, s)
 	if _ufo_node != null:
 		_ufo_node.scale = Vector2.ONE
+
+
+func _sync_hatch_particles(beam: TractorBeamState) -> void:
+	if _hatch_particles == null:
+		return
+	if beam == null:
+		_hatch_particles.position = TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET
+		return
+	_hatch_particles.position = beam.hatch_local_offset
 
 
 func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
@@ -787,17 +898,49 @@ func _sync_ufo_shadow_and_parallax(incursion: IncursionSession) -> void:
 
 
 func _setup_tiled_layers() -> void:
-	_orbital_sky_layer.z_index = -30
-	_far_horizon_parallax.z_index = -20
-	_midground_parallax.z_index = -10
-	_ground_layer.z_index = 0
-	_register_tiled_layer(_orbital_sky_layer, 0.0)
-	_register_tiled_layer(_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR)
-	_register_tiled_layer(_midground_parallax, PARALLAX_MID_SCROLL_FACTOR)
-	_register_tiled_layer(_ground_layer, 0.0)
+	_tiled_layers.clear()
+	_parallax_slot_layers.clear()
+	_orbital_sky_layer.z_index = PARALLAX_Z_SKY
+	_far_horizon_parallax.z_index = PARALLAX_Z_FAR
+	_midground_parallax.z_index = PARALLAX_Z_MID
+	if _foreground_parallax != null:
+		_foreground_parallax.z_index = PARALLAX_Z_NEAR
+	_ground_layer.z_index = PARALLAX_Z_GROUND
+	_horizon_transition_parallax.z_index = 10
+	var far_tiled: TiledLayer = _register_tiled_layer(
+		_far_horizon_parallax, PARALLAX_FAR_SCROLL_FACTOR
+	)
+	var mid_tiled: TiledLayer = _register_tiled_layer(
+		_midground_parallax, PARALLAX_MID_SCROLL_FACTOR
+	)
+	_parallax_slot_layers[0] = far_tiled
+	_parallax_slot_layers[1] = mid_tiled
+	if _foreground_parallax != null:
+		var near_tiled: TiledLayer = _register_tiled_layer(
+			_foreground_parallax, PARALLAX_NEAR_SCROLL_FACTOR
+		)
+		_parallax_slot_layers[2] = near_tiled
+	var ground_tiled: TiledLayer = _register_tiled_layer(_ground_layer, 0.0)
+	var transition_tiled: TiledLayer = _register_tiled_layer(
+		_horizon_transition_parallax, PARALLAX_TRANSITION_SCROLL_FACTOR
+	)
+	if ground_tiled == null or transition_tiled == null:
+		return
+	var initial_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = (
+		GameSession.get_active_parallax_layers()
+	)
+	if initial_layers.is_empty():
+		var zone_def: ZoneDefinition = _get_active_zone_definition()
+		if zone_def != null and zone_def.parallax_profile != null:
+			var fallback_hierarchy: ParallaxHierarchy = ParallaxHierarchy.new()
+			initial_layers = fallback_hierarchy.active_layers(
+				maxi(zone_def.required_scale, 1), zone_def.parallax_profile
+			)
+	if not initial_layers.is_empty():
+		_apply_parallax_hierarchy(initial_layers)
 
 
-func _register_tiled_layer(layer: Node2D, factor: float) -> void:
+func _register_tiled_layer(layer: Node2D, factor: float) -> TiledLayer:
 	var tiled: TiledLayer = TiledLayer.new()
 	tiled.layer = layer
 	tiled.factor = factor
@@ -813,10 +956,61 @@ func _register_tiled_layer(layer: Node2D, factor: float) -> void:
 		layer.add_child(copy)
 		tiled.copies.append(copy)
 	_tiled_layers.append(tiled)
+	return tiled
+
+
+func _on_parallax_hierarchy_changed(
+	_active_scale: int, layers: Array[ParallaxHierarchy.DepthLayerSnapshot]
+) -> void:
+	_apply_parallax_hierarchy(layers)
+
+
+func _apply_parallax_hierarchy(layers: Array[ParallaxHierarchy.DepthLayerSnapshot]) -> void:
+	_orbital_sky_layer.z_index = PARALLAX_Z_SKY
+	_ground_layer.z_index = PARALLAX_Z_GROUND
+	var slot_z_indices: Array[int] = [PARALLAX_Z_FAR, PARALLAX_Z_MID, PARALLAX_Z_NEAR]
+	var assigned_slots: Dictionary = {}
+	for snapshot: ParallaxHierarchy.DepthLayerSnapshot in layers:
+		if snapshot == null or snapshot.retired:
+			continue
+		var slot_idx: int = snapshot.slot_index
+		if not _parallax_slot_layers.has(slot_idx):
+			continue
+		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
+		if not (tiled_var is TiledLayer):
+			continue
+		var tiled: TiledLayer = tiled_var
+		tiled.factor = clampf(1.0 - snapshot.factor, 0.0, 1.0)
+		if tiled.layer != null:
+			tiled.layer.visible = true
+			if slot_idx >= 0 and slot_idx < slot_z_indices.size():
+				tiled.layer.z_index = slot_z_indices[slot_idx]
+		assigned_slots[slot_idx] = true
+	for slot_idx_var: Variant in _parallax_slot_layers.keys():
+		if not (slot_idx_var is int):
+			continue
+		var slot_idx: int = slot_idx_var
+		if assigned_slots.has(slot_idx):
+			continue
+		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
+		if tiled_var is TiledLayer:
+			var tiled: TiledLayer = tiled_var
+			if tiled.layer != null and slot_idx >= 0 and slot_idx < slot_z_indices.size():
+				tiled.layer.z_index = slot_z_indices[slot_idx]
 
 
 func _update_tiled_layers() -> void:
+	if _retreating:
+		return
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion != null and (incursion.is_paused or incursion.is_retreating):
+		return
 	var camera_x: float = _zone_camera.position.x
+	if _sun_pivot != null:
+		_sun_pivot.position = Vector2(
+			SUN_BASE_POSITION.x - ((camera_x - PARALLAX_CENTER_X) * PARALLAX_SUN_SCROLL_FACTOR),
+			SUN_BASE_POSITION.y
+		)
 	var viewport_width: float = CAMERA_VIEWPORT_HALF_WIDTH * 2.0
 	for tiled: TiledLayer in _tiled_layers:
 		var positions: Array[float] = _horizontal_tiler.tile_positions_for_framing(
@@ -876,16 +1070,21 @@ func _beam_surface_color(
 	if is_ov:
 		return overload_col
 	if beam.has_active_prey:
-		var gradient: Color = TractorBeamState.suction_color(beam.active_radial_efficiency)
+		var efficiency: float = (
+			beam.active_radial_efficiency if beam.heaviest_abducting_weight_ratio > 0.0 else 1.0
+		)
+		var gradient: Color = TractorBeamState.suction_color(efficiency)
 		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)
 	return rest_col
 
 
-func _sync_ground_entities() -> void:
+func _sync_ground_entities(delta: float = 0.0) -> void:
 	var entities: Array[TerrainEntityState] = GameSession.get_incursion_entities()
+	var active_ids: Dictionary = {}
 	for entity: TerrainEntityState in entities:
 		if entity == null:
 			continue
+		active_ids[entity.entity_id] = true
 		var visual: Node2D = _get_or_create_entity_visual(entity)
 		EntityShadowHelper.sync_shadow(
 			_entity_shadows, _ground_entities, entity, Y_SORT_BASE_Z_INDEX
@@ -908,12 +1107,56 @@ func _sync_ground_entities() -> void:
 				var emerge: float = 0.55 + (0.45 * absf(sin(entity.position.x * 0.025)))
 				emergence_scale = Vector2(entity.visual_scale.x, entity.visual_scale.y * emerge)
 			visual.scale = emergence_scale
-			visual.z_index = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+			visual.z_index = _entity_z_index(entity)
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
+			_animate_cat_entity(entity, delta)
+	for existing_id: Variant in _entity_nodes.keys():
+		if not active_ids.has(existing_id) and existing_id is StringName:
+			var id_sn: StringName = existing_id
+			_release_entity_visual(id_sn)
 
 
-func _sync_threats(incursion: IncursionSession) -> void:
+func _entity_z_index(entity: TerrainEntityState) -> int:
+	if entity == null:
+		return Y_SORT_BASE_Z_INDEX
+	var lane_z: int = Y_SORT_BASE_Z_INDEX + int(entity.ground_y)
+	if _ufo_node != null:
+		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
+			return _ufo_node.z_index - ABDUCTION_HULL_Z_OFFSET
+		if (
+			entity.cycle_state == TerrainEntityState.CycleState.FREE_FALL
+			and entity.position.y < entity.ground_y - 1.0
+		):
+			return mini(lane_z, _ufo_node.z_index - ABDUCTION_HULL_Z_OFFSET)
+	return lane_z
+
+
+func _release_entity_visual(entity_id: StringName) -> void:
+	if _entity_nodes.has(entity_id):
+		var node_val: Variant = _entity_nodes[entity_id]
+		if node_val is Node and is_instance_valid(node_val):
+			var node_ref: Node = node_val
+			node_ref.queue_free()
+		var erased_node: bool = _entity_nodes.erase(entity_id)
+		if not erased_node:
+			return
+	if _entity_shadows.has(entity_id):
+		var shadow_val: Variant = _entity_shadows[entity_id]
+		if shadow_val is Node and is_instance_valid(shadow_val):
+			var shadow_ref: Node = shadow_val
+			shadow_ref.queue_free()
+		var erased_shadow: bool = _entity_shadows.erase(entity_id)
+		if not erased_shadow:
+			return
+	var erased_cow: bool = _cow_rigs.erase(entity_id)
+	var erased_ant: bool = _ant_rigs.erase(entity_id)
+	var erased_cat: bool = _cat_entity_visuals.erase(entity_id)
+	if erased_cow and erased_ant and erased_cat:
+		pass
+
+
+func _sync_threats(incursion: IncursionSession, delta: float = 0.0) -> void:
 	if incursion == null or incursion.threat_controller == null or _threat_layer == null:
 		return
 	var active_ids: Dictionary = {}
@@ -925,19 +1168,23 @@ func _sync_threats(incursion: IncursionSession) -> void:
 		node.visible = true
 		node.position = threat.position
 		node.z_index = Y_SORT_BASE_Z_INDEX + int(threat.ground_y)
-		match threat.phase:
-			ThreatState.Phase.TELEGRAPH:
-				node.scale = Vector2(1.25, 0.72)
-				node.modulate = Color(1.0, 0.55, 0.45, 1.0)
-			ThreatState.Phase.ATTACKING:
-				node.scale = Vector2(0.86, 1.22)
-				node.modulate = Color(1.0, 0.35, 0.25, 1.0)
-			ThreatState.Phase.PASSIVE_PREY:
-				node.scale = Vector2.ONE
-				node.modulate = Color(0.85, 0.95, 1.0, 1.0)
-			_:
-				node.scale = Vector2.ONE
-				node.modulate = Color.WHITE
+		node.scale = CatSpriteSheet.threat_scale(threat.threat_kind, threat.phase)
+		node.modulate = CatSpriteSheet.threat_modulate(threat.threat_kind, threat.phase)
+		if threat.threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER:
+			EntityShadowHelper.sync_threat_shadow(
+				_threat_shadows, _threat_layer, threat, Y_SORT_BASE_Z_INDEX
+			)
+			var facing: float = threat.patrol_direction
+			if threat.phase == ThreatState.Phase.ATTACKING:
+				facing = 1.0 if threat.velocity.x >= 0.0 else -1.0
+			_update_cat_sprite(
+				_cat_threat_visuals,
+				threat.threat_id,
+				CatSpriteSheet.row_for_threat(threat.phase),
+				facing,
+				1.0,
+				delta
+			)
 	var stale_ids: Array[Variant] = []
 	for existing_id: Variant in _threat_nodes.keys():
 		if not active_ids.has(existing_id):
@@ -949,6 +1196,15 @@ func _sync_threats(incursion: IncursionSession) -> void:
 			stale_node.queue_free()
 		@warning_ignore("return_value_discarded")
 		_threat_nodes.erase(stale_id)
+		if _threat_shadows.has(stale_id):
+			var stale_shadow: Variant = _threat_shadows[stale_id]
+			if stale_shadow is Node and is_instance_valid(stale_shadow):
+				var stale_shadow_node: Node = stale_shadow
+				stale_shadow_node.queue_free()
+			@warning_ignore("return_value_discarded")
+			_threat_shadows.erase(stale_id)
+		@warning_ignore("return_value_discarded")
+		_cat_threat_visuals.erase(stale_id)
 	_sync_projectiles(incursion)
 
 
@@ -1006,41 +1262,53 @@ func _get_or_create_threat_visual(threat: ThreatState) -> Node2D:
 	if threat.threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST:
 		_build_farmer_visual(container, size, body_color)
 	else:
-		_build_cat_visual(container, size, body_color)
+		_build_cat_visual(container, threat.threat_id, size, _cat_threat_visuals)
 	_threat_layer.add_child(container)
 	_threat_nodes[threat.threat_id] = container
 	return container
 
 
-func _build_cat_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
-	var hw: float = size.x * 0.5
-	var hh: float = size.y * 0.5
-	var body: Polygon2D = Polygon2D.new()
-	body.polygon = PackedVector2Array(
-		[Vector2(-hw, 0.0), Vector2(-hw, -size.y), Vector2(hw, -size.y), Vector2(hw, 0.0)]
+func _build_cat_visual(
+	holder: Node2D,
+	id: StringName,
+	size: Vector2,
+	registry: Dictionary[StringName, CatVisual],
+) -> void:
+	var tex_size: Vector2 = CAT_TEXTURE.get_size()
+	var frame_size: Vector2 = Vector2(
+		tex_size.x / float(CatSpriteSheet.COLS), tex_size.y / float(CatSpriteSheet.ROWS)
 	)
-	body.color = body_color
-	holder.add_child(body)
-	var ear_l: Polygon2D = Polygon2D.new()
-	ear_l.polygon = PackedVector2Array(
-		[
-			Vector2(-hw, -size.y),
-			Vector2(-hw + 8.0, -size.y - hh * 0.6),
-			Vector2(-hw + 14.0, -size.y),
-		]
+	var target_height: float = maxf(size.y, 1.0)
+	var uniform_scale: float = target_height / frame_size.y if frame_size.y > 0.0 else 1.0
+	uniform_scale = maxf(uniform_scale, CAT_MIN_BASE_SCALE)
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new(
+		Vector2(uniform_scale, uniform_scale), CAT_ZONE_REDUCTION_PCT
 	)
-	ear_l.color = body_color
-	holder.add_child(ear_l)
-	var ear_r: Polygon2D = Polygon2D.new()
-	ear_r.polygon = PackedVector2Array(
-		[
-			Vector2(hw - 14.0, -size.y),
-			Vector2(hw - 8.0, -size.y - hh * 0.6),
-			Vector2(hw, -size.y),
-		]
-	)
-	ear_r.color = body_color
-	holder.add_child(ear_r)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "CatSprite"
+	sprite.texture = CAT_TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = CatSpriteSheet.frame_rect(tex_size, CatSpriteSheet.Row.WALK, 0)
+	sprite.centered = false
+	sprite.offset = CatSpriteSheet.sprite_offset(tex_size)
+	sprite.scale = scale_config.compose_scale(1)
+	holder.add_child(sprite)
+	var blend_sprite: Sprite2D = Sprite2D.new()
+	blend_sprite.name = "CatLandingBlend"
+	blend_sprite.texture = CAT_TEXTURE
+	blend_sprite.region_enabled = true
+	blend_sprite.region_rect = sprite.region_rect
+	blend_sprite.centered = false
+	blend_sprite.offset = sprite.offset
+	blend_sprite.scale = sprite.scale
+	blend_sprite.visible = false
+	holder.add_child(blend_sprite)
+	var cat_visual: CatVisual = CatVisual.new()
+	cat_visual.sprite = sprite
+	cat_visual.blend_sprite = blend_sprite
+	cat_visual.scale_config = scale_config
+	cat_visual.phase_offset = float(registry.size()) * 0.7
+	registry[id] = cat_visual
 
 
 func _build_farmer_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
@@ -1080,11 +1348,11 @@ func _on_threat_telegraph_started(
 	_threat_id: StringName, threat_kind: int, _position: Vector2
 ) -> void:
 	if (
-		threat_kind == EntitySpeciesConfig.ThreatKind.LEAPER
+		CatSpriteSheet.is_cat_jump_audio_kind(threat_kind)
 		and _cat_hiss_sfx != null
 		and _cat_hiss_sfx.stream != null
 	):
-		_cat_hiss_sfx.pitch_scale = 1.15
+		_cat_hiss_sfx.pitch_scale = CatSpriteSheet.CAT_JUMP_AUDIO_PITCH
 		_cat_hiss_sfx.play()
 	elif (
 		threat_kind == EntitySpeciesConfig.ThreatKind.RANGED_BURST
@@ -1130,7 +1398,7 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 	elif String(entity.entity_id).begins_with("ant"):
 		_build_ant_rig(holder, entity.entity_id)
 	elif sp_id == &"cat_garden" or sp_id == &"cat_passive":
-		_build_cat_visual(holder, visual_size, disp_color)
+		_build_cat_visual(holder, entity.entity_id, visual_size, _cat_entity_visuals)
 	elif sp_id == &"farmer_shotgun":
 		_build_farmer_visual(holder, visual_size, disp_color)
 	else:
@@ -1308,6 +1576,80 @@ func _animate_ant_rig(entity: TerrainEntityState) -> void:
 	ant_rig.body.position.y = -210.0 - (absf(sin(phase)) * (14.0 if is_abducting else 8.0))
 
 
+func _animate_cat_entity(entity: TerrainEntityState, delta: float = 0.0) -> void:
+	if not _cat_entity_visuals.has(entity.entity_id):
+		return
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	_update_cat_sprite(
+		_cat_entity_visuals,
+		entity.entity_id,
+		CatSpriteSheet.row_for_ground_entity(entity.cycle_state),
+		facing,
+		1.0,
+		delta
+	)
+
+
+func _update_cat_sprite(
+	registry: Dictionary[StringName, CatVisual],
+	id: StringName,
+	row: int,
+	facing: float,
+	pulse_scale: float = 1.0,
+	delta: float = 0.0,
+) -> void:
+	var cat_var: Variant = registry.get(id)
+	if not (cat_var is CatVisual):
+		return
+	var cat: CatVisual = cat_var
+	var safe_row: int = clampi(row, 0, CatSpriteSheet.ROWS - 1)
+	var tex_size: Vector2 = CAT_TEXTURE.get_size()
+	var column: int = int(_cat_anim_phase + cat.phase_offset) % CatSpriteSheet.COLS
+	if cat.last_row >= 0 and safe_row != cat.last_row:
+		if CatSpriteSheet.is_landing_transition(cat.last_row, safe_row):
+			cat.landing_active = true
+			cat.landing_elapsed = 0.0
+			cat.landing_row = cat.last_row
+		elif safe_row != CatSpriteSheet.Row.WALK:
+			cat.landing_active = false
+			cat.landing_elapsed = 0.0
+	if cat.landing_active:
+		cat.landing_elapsed = minf(
+			cat.landing_elapsed + maxf(delta, 0.0), CatSpriteSheet.LANDING_BLEND_SEC
+		)
+		if CatSpriteSheet.landing_blend_weight(cat.landing_elapsed) <= 0.0:
+			cat.landing_active = false
+	cat.sprite.region_rect = CatSpriteSheet.frame_rect(tex_size, safe_row, column)
+	cat.scale_config.set_flip_from_facing(facing)
+	cat.scale_config.set_pulse_warming_scale(pulse_scale)
+	var composed_scale: Vector2 = cat.scale_config.compose_scale(_current_cat_tier())
+	# Keep the flip sign in the sprite transform itself (around the anchored
+	# foot pivot) instead of flip_h, which mirrors around the cell's top-left.
+	cat.sprite.flip_h = false
+	cat.sprite.scale = composed_scale
+	if cat.blend_sprite != null:
+		if cat.landing_active:
+			var blend_weight: float = CatSpriteSheet.landing_blend_weight(cat.landing_elapsed)
+			cat.blend_sprite.region_rect = CatSpriteSheet.frame_rect(
+				tex_size, cat.landing_row, column
+			)
+			cat.blend_sprite.offset = cat.sprite.offset
+			cat.blend_sprite.flip_h = false
+			cat.blend_sprite.scale = composed_scale
+			cat.blend_sprite.modulate = Color(1.0, 1.0, 1.0, blend_weight)
+			cat.blend_sprite.visible = true
+		else:
+			cat.blend_sprite.visible = false
+	cat.last_row = safe_row
+
+
+func _current_cat_tier() -> int:
+	var incursion: IncursionSession = GameSession.get_active_incursion()
+	if incursion == null:
+		return 1
+	return maxi(incursion.current_scale_level, 1)
+
+
 func _get_entity_texture(entity: TerrainEntityState) -> Texture2D:
 	var id_str: String = String(entity.entity_id)
 	if id_str.begins_with("ant"):
@@ -1325,7 +1667,7 @@ func _spawn_initial_ground_entities() -> void:
 	var incursion: IncursionSession = GameSession.get_active_incursion()
 	if incursion == null or incursion.is_finished:
 		return
-	var zone_def: ZoneDefinition = ZONE_2_DEFINITION if _is_zone_2_active() else ZONE_1_DEFINITION
+	var zone_def: ZoneDefinition = _get_active_zone_definition()
 	var zone_config: ZoneConfig = zone_def.to_config()
 	var slot_offset: int = 0
 	for species_cfg: EntitySpeciesConfig in zone_config.organic_configs:
@@ -1574,6 +1916,7 @@ func _on_incursion_ended(_was_aborted: bool) -> void:
 	_active_inorganic_catalog = null
 	_clear_threat_and_projectile_nodes()
 	_clear_ground_entity_nodes()
+	_reset_parallax_layers()
 	for sfx: AudioStreamPlayer in [
 		_cat_hiss_sfx, _farmer_cock_sfx, _farmer_shot_sfx, _cow_moo_sfx, _tractor_beam_sfx
 	]:
@@ -1582,6 +1925,25 @@ func _on_incursion_ended(_was_aborted: bool) -> void:
 	for player: AudioStreamPlayer in _panic_voice_players:
 		if player.playing:
 			player.stop()
+
+
+func _reset_parallax_layers() -> void:
+	var default_factors: Array[float] = [
+		PARALLAX_FAR_SCROLL_FACTOR, PARALLAX_MID_SCROLL_FACTOR, PARALLAX_NEAR_SCROLL_FACTOR
+	]
+	var default_z: Array[int] = [PARALLAX_Z_FAR, PARALLAX_Z_MID, PARALLAX_Z_NEAR]
+	for slot_idx_var: Variant in _parallax_slot_layers.keys():
+		if not (slot_idx_var is int):
+			continue
+		var slot_idx: int = slot_idx_var
+		var tiled_var: Variant = _parallax_slot_layers[slot_idx]
+		if tiled_var is TiledLayer:
+			var tiled: TiledLayer = tiled_var
+			if slot_idx >= 0 and slot_idx < default_factors.size():
+				tiled.factor = default_factors[slot_idx]
+				if tiled.layer != null:
+					tiled.layer.z_index = default_z[slot_idx]
+					tiled.layer.visible = true
 
 
 func _clear_ground_entity_nodes() -> void:
@@ -1597,6 +1959,7 @@ func _clear_ground_entity_nodes() -> void:
 	_entity_shadows.clear()
 	_cow_rigs.clear()
 	_ant_rigs.clear()
+	_cat_entity_visuals.clear()
 
 
 func _clear_threat_and_projectile_nodes() -> void:
@@ -1605,6 +1968,12 @@ func _clear_threat_and_projectile_nodes() -> void:
 			var node_ref: Node = node_val
 			node_ref.queue_free()
 	_threat_nodes.clear()
+	for shadow_val: Variant in _threat_shadows.values():
+		if shadow_val is Node and is_instance_valid(shadow_val):
+			var shadow_ref: Node = shadow_val
+			shadow_ref.queue_free()
+	_threat_shadows.clear()
+	_cat_threat_visuals.clear()
 	for node_val: Variant in _projectile_nodes.values():
 		if node_val is Node and is_instance_valid(node_val):
 			var node_ref: Node = node_val

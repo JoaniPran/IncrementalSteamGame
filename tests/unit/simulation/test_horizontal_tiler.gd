@@ -90,6 +90,25 @@ func test_tile_positions_for_framing_sanitizes_invalid_framing_scale() -> void:
 		_assert_cover_without_gaps(positions, 960.0, 2880.0, 3840.0)
 
 
+func test_negative_factor_moves_in_opposite_direction_without_gaps() -> void:
+	var tiler: HorizontalTiler = _make_tiler()
+	var pos_forward: Array[float] = tiler.tile_positions(0.30, 1960.0, 960.0, 960.0)
+	var pos_inverted: Array[float] = tiler.tile_positions(-0.30, 1960.0, 960.0, 960.0)
+	assert_almost_eq(
+		fposmod(pos_forward[0], 3840.0),
+		300.0,
+		1e-6,
+		"positive factor shifts tile offset by +300"
+	)
+	assert_almost_eq(
+		fposmod(pos_inverted[0], 3840.0),
+		3840.0 - 300.0,
+		1e-6,
+		"negative factor shifts tile offset in opposite direction (-300 mod tile_width)"
+	)
+	_assert_cover_without_gaps(pos_inverted, 1000.0, 2920.0, 3840.0)
+
+
 func _assert_cover_without_gaps(
 	positions: Array[float], view_min: float, view_max: float, tile_width: float
 ) -> void:

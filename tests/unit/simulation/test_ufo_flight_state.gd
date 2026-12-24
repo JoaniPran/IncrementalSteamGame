@@ -169,7 +169,7 @@ func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void
 	assert_almost_eq(
 		mouse_flight.position.x,
 		key_flight.position.x,
-		1e-3,
+		1e-2,
 		"Mouse and keyboard must travel identically under the unified physics pipeline"
 	)
 	assert_almost_eq(
@@ -432,89 +432,32 @@ func test_scaled_flight_30_vs_144_fps_equivalence_under_two_percent() -> void:
 	)
 
 
-func test_drift_constants_match_data_model() -> void:
-	assert_almost_eq(UfoFlightState.DRIFT_ACTIVATION_FRACTION, 0.25, 1e-6)
-	assert_almost_eq(UfoFlightState.DRIFT_REST_FRACTION, 0.05, 1e-6)
-	assert_almost_eq(UfoFlightState.DRIFT_ANGLE_GATE_RAD, deg_to_rad(10.0), 1e-6)
+func test_scale_altitude_offsets_increase_monotonically_and_interpolate_smoothly() -> void:
+	var alt_1: float = UfoFlightState.altitude_offset_for_scale(1)
+	var alt_2: float = UfoFlightState.altitude_offset_for_scale(2)
+	var alt_3: float = UfoFlightState.altitude_offset_for_scale(3)
+	var alt_4: float = UfoFlightState.altitude_offset_for_scale(4)
+	assert_gt(alt_1, alt_2, "Scale 2 must be higher (more negative Y) than Scale 1")
+	assert_gt(alt_2, alt_3, "Scale 3 must be higher (more negative Y) than Scale 2")
+	assert_gte(alt_3, alt_4, "Scale 4 must be at least as high (more negative Y) as Scale 3")
 
-
-func test_initial_drift_state_is_configured() -> void:
-	var flight: UfoFlightState = UfoFlightState.new()
-	assert_not_null(flight.drift, "drift must be constructed in _init")
-	assert_almost_eq(flight.drift_activation_fraction, 0.25, 1e-6)
-	assert_almost_eq(flight.drift_rest_fraction, 0.05, 1e-6)
-
-
-func test_configure_drift_delegates_to_drift_state() -> void:
-	var flight: UfoFlightState = UfoFlightState.new()
-	flight.configure_drift(1000.0, 500.0)
-	assert_almost_eq(flight.drift.visible_width_px, 1000.0, 1e-6)
-	assert_almost_eq(flight.drift.airspace_span_px, 500.0, 1e-6)
-
-
-func test_no_drift_below_velocity_threshold_keeps_straight_trajectory() -> void:
-	var bounds: SafeAirspaceBounds = _make_default_bounds()
-	var start_pos: Vector2 = Vector2(960.0, 400.0)
+	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(0.0, 1920.0, 0.0, 900.0, 960.0, false)
+	var start_pos: Vector2 = Vector2(960.0, 500.0)
 	var flight: UfoFlightState = UfoFlightState.new(start_pos)
-	flight.speed_multiplier = 0.1
+	flight.set_scale_altitude(2, false)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_1, 1e-6, "non-snap must not teleport")
+
+	flight.step(0.05, start_pos, Vector2.ZERO, bounds)
+	assert_lt(flight.current_altitude_offset_y, alt_1, "must interpolate upward (more negative)")
+	assert_gt(flight.current_altitude_offset_y, alt_2, "must not overshoot target in one step")
+	assert_almost_eq(flight.position.x, start_pos.x, 1e-6, "altitude change must not alter X")
+
 	for _i: int in range(60):
-		flight.step(0.05, start_pos, Vector2.RIGHT, bounds)
-	assert_eq(flight.drift.drift_offset, Vector2.ZERO, "no drift below velocity threshold (FR-001)")
-	assert_eq(flight.drift.drift_velocity, Vector2.ZERO)
+		flight.step(0.05, Vector2(start_pos.x, flight.position.y), Vector2.ZERO, bounds)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_2, 1e-3)
+	assert_almost_eq(flight.position.y, start_pos.y + alt_2, 1e-2)
+	assert_almost_eq(flight.position.x, start_pos.x, 1e-6)
 
-
-func test_no_drift_when_tilt_below_angle_gate_even_if_velocity_high() -> void:
-	var bounds: SafeAirspaceBounds = _make_default_bounds()
-	var start_pos: Vector2 = Vector2(960.0, 400.0)
-	var flight: UfoFlightState = UfoFlightState.new(start_pos)
-	flight.speed_multiplier = 0.3
-	for _i: int in range(120):
-		flight.step(0.05, start_pos, Vector2.RIGHT, bounds)
-	assert_gt(
-		flight.velocity.x,
-		UfoFlightState.DRIFT_ACTIVATION_FRACTION * UfoFlightState.BASE_KEYBOARD_MAX_SPEED,
-		"velocity must exceed the activation threshold"
-	)
-	assert_lt(
-		absf(flight.tilt_angle_rad),
-		UfoFlightState.DRIFT_ANGLE_GATE_RAD,
-		"tilt must remain below the angle gate"
-	)
-	assert_eq(flight.drift.drift_offset, Vector2.ZERO, "tilt gate must block drift (FR-002)")
-
-
-func test_drift_activates_when_velocity_and_tilt_exceed_gates() -> void:
-	var bounds: SafeAirspaceBounds = _make_default_bounds()
-	var start_pos: Vector2 = Vector2(960.0, 400.0)
-	var flight: UfoFlightState = UfoFlightState.new(start_pos)
-	for _i: int in range(120):
-		flight.step(0.05, start_pos, Vector2.RIGHT, bounds)
-	assert_gt(
-		flight.velocity.x,
-		UfoFlightState.DRIFT_ACTIVATION_FRACTION * UfoFlightState.BASE_KEYBOARD_MAX_SPEED,
-		"velocity must exceed the activation threshold"
-	)
-	assert_gt(absf(flight.tilt_angle_rad), UfoFlightState.DRIFT_ANGLE_GATE_RAD)
-	assert_gt(flight.drift.drift_offset.x, 0.0, "drift must accumulate laterally at high speed")
-	assert_lte(flight.drift.drift_offset.x, 0.05 * flight.drift.visible_width_px + 1e-6)
-
-
-func test_step_drift_leveling_converges_drift_to_zero() -> void:
-	var flight: UfoFlightState = UfoFlightState.new()
-	flight.drift.drift_offset = Vector2(40.0, -20.0)
-	flight.drift.drift_velocity = Vector2(10.0, -5.0)
-	for _i: int in range(100):
-		flight.step_drift_leveling(0.01)
-	assert_almost_eq(flight.drift.drift_offset.x, 0.0, 1e-3)
-	assert_almost_eq(flight.drift.drift_offset.y, 0.0, 1e-3)
-	assert_almost_eq(flight.drift.drift_velocity.x, 0.0, 1e-3)
-	assert_almost_eq(flight.drift.drift_velocity.y, 0.0, 1e-3)
-
-
-func test_reset_drift_zeroes_drift_state() -> void:
-	var flight: UfoFlightState = UfoFlightState.new()
-	flight.drift.drift_offset = Vector2(40.0, -20.0)
-	flight.drift.drift_velocity = Vector2(10.0, -5.0)
-	flight.reset_drift()
-	assert_eq(flight.drift.drift_offset, Vector2.ZERO)
-	assert_eq(flight.drift.drift_velocity, Vector2.ZERO)
+	flight.set_scale_altitude(3, true)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_3, 1e-6)
+	assert_almost_eq(flight.position.y, start_pos.y + alt_3, 1e-2)

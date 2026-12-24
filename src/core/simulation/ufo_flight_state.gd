@@ -10,14 +10,18 @@ const CURSOR_STOP_THRESHOLD_PX: float = 2.0
 const CURSOR_SOFT_ZONE_PX: float = 64.0
 const MOUSE_RETAKE_THRESHOLD_PX: float = 4.5
 const BASE_KEYBOARD_MAX_SPEED: float = 760.0
-const BASE_KEYBOARD_ACCEL: float = 3800.0
+const BASE_KEYBOARD_ACCEL: float = 6000.0
 const BASE_KEYBOARD_DECEL: float = 4200.0
 const MAX_TILT_ANGLE_RAD: float = 0.35
 const TILT_PER_SPEED: float = 0.00045
 const TILT_SMOOTHNESS: float = 8.0
-const DRIFT_ACTIVATION_FRACTION: float = 0.25
-const DRIFT_REST_FRACTION: float = 0.05
-const DRIFT_ANGLE_GATE_RAD: float = deg_to_rad(10.0)
+const SCALE_ALTITUDE_OFFSETS: Dictionary = {
+	1: 0.0,
+	2: -80.0,
+	3: -350.0,
+	4: -350.0,
+}
+const ALTITUDE_SMOOTHNESS: float = 5.0
 
 var position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var velocity: Vector2 = Vector2.ZERO
@@ -27,9 +31,8 @@ var keyboard_entry_mouse_pos: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR
 var tilt_angle_rad: float = 0.0
 var framing_scale: float = 1.0
 var speed_multiplier: float = 1.0
-var drift: UfoDriftState = UfoDriftState.new()
-var drift_activation_fraction: float = 0.25
-var drift_rest_fraction: float = 0.05
+var current_altitude_offset_y: float = 0.0
+var target_altitude_offset_y: float = 0.0
 
 
 func _init(initial_position: Vector2 = IncursionSession.ZONE_1_UFO_SPAWN_ANCHOR) -> void:
@@ -42,6 +45,26 @@ static func derive_tilt_target(velocity_x: float) -> float:
 	if is_nan(velocity_x) or is_inf(velocity_x):
 		return 0.0
 	return clampf(velocity_x * TILT_PER_SPEED, -MAX_TILT_ANGLE_RAD, MAX_TILT_ANGLE_RAD)
+
+
+static func altitude_offset_for_scale(scale_level: int) -> float:
+	var clamped_scale: int = clampi(scale_level, 1, 4)
+	var raw: Variant = SCALE_ALTITUDE_OFFSETS.get(clamped_scale, 0.0)
+	if raw is float:
+		var f: float = raw
+		return f
+	if raw is int:
+		var i: int = raw
+		return float(i)
+	return 0.0
+
+
+func set_scale_altitude(scale_level: int, snap: bool = false) -> void:
+	target_altitude_offset_y = altitude_offset_for_scale(scale_level)
+	if snap:
+		var delta_y: float = target_altitude_offset_y - current_altitude_offset_y
+		current_altitude_offset_y = target_altitude_offset_y
+		position.y += delta_y
 
 
 func set_tilt_angle(angle_rad: float) -> void:
@@ -107,7 +130,6 @@ func step(
 		input_direction = keyboard_dir.normalized()
 
 	_apply_movement_physics(safe_dt, input_direction, bounds)
-	_apply_drift(safe_dt, bounds)
 
 	if control_mode == ControlMode.KEYBOARD:
 		target_world_pos = position
@@ -138,11 +160,25 @@ func _apply_movement_physics(
 			input_direction / input_len if input_len > 1.0 else input_direction
 		)
 		var desired_velocity: Vector2 = clamped_dir * max_speed
-		velocity = velocity.move_toward(desired_velocity, accel * safe_dt)
+		if desired_velocity.x * velocity.x < 0.0:
+			var turn_accel_x: float = decel + (accel * 0.5)
+			velocity.x = move_toward(velocity.x, desired_velocity.x, turn_accel_x * safe_dt)
+			velocity.y = move_toward(velocity.y, desired_velocity.y, accel * safe_dt)
+		else:
+			velocity = velocity.move_toward(desired_velocity, accel * safe_dt)
 	else:
 		velocity = velocity.move_toward(Vector2.ZERO, decel * safe_dt)
 
-	position = bounds.clamp_position(position + velocity * safe_dt)
+	var alt_delta_y: float = 0.0
+	if not is_equal_approx(current_altitude_offset_y, target_altitude_offset_y):
+		var alt_k: float = 1.0 - exp(-ALTITUDE_SMOOTHNESS * safe_dt)
+		var next_alt_y: float = lerpf(current_altitude_offset_y, target_altitude_offset_y, alt_k)
+		if absf(target_altitude_offset_y - next_alt_y) < 0.05:
+			next_alt_y = target_altitude_offset_y
+		alt_delta_y = next_alt_y - current_altitude_offset_y
+		current_altitude_offset_y = next_alt_y
+
+	position = bounds.clamp_position(position + (velocity * safe_dt) + Vector2(0.0, alt_delta_y))
 	_update_tilt(safe_dt)
 
 
@@ -153,26 +189,3 @@ func _update_tilt(dt: float) -> void:
 func _update_tilt_to_target(dt: float, target: float) -> void:
 	var k: float = 1.0 - exp(-TILT_SMOOTHNESS * dt)
 	tilt_angle_rad = lerpf(tilt_angle_rad, target, k)
-
-
-func configure_drift(visible_width_px: float, airspace_span_px: float) -> void:
-	drift.configure(visible_width_px, airspace_span_px)
-
-
-func _apply_drift(safe_dt: float, bounds: SafeAirspaceBounds) -> void:
-	var max_h_speed: float = BASE_KEYBOARD_MAX_SPEED * framing_scale
-	var activated: bool = (
-		absf(velocity.x) > DRIFT_ACTIVATION_FRACTION * max_h_speed
-		and absf(tilt_angle_rad) > DRIFT_ANGLE_GATE_RAD
-	)
-	var target: Vector2 = drift.compute_target(tilt_angle_rad) if activated else Vector2.ZERO
-	drift.step(target, safe_dt)
-	position = bounds.clamp_position(position + drift.drift_velocity * safe_dt)
-
-
-func step_drift_leveling(dt: float) -> void:
-	drift.level_to_zero(dt)
-
-
-func reset_drift() -> void:
-	drift.reset()

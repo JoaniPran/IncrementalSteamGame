@@ -8,9 +8,9 @@ extends RefCounted
 ## terrain) once the target crosses the 1/3 or 2/3 threshold. Operates only on
 ## the horizontal (X) axis, so the vertical axis is never affected.
 
-const DEADZONE_CENTER_FRACTION: float = 1.0 / 3.0
+const DEADZONE_CENTER_FRACTION: float = 0.15
 const DEFAULT_VIEWPORT_HALF_WIDTH: float = 960.0
-const DEFAULT_SMOOTHNESS: float = 8.0
+const DEFAULT_SMOOTHNESS: float = 11.0
 const DEFAULT_WORLD_MIN_X: float = 0.0
 const DEFAULT_WORLD_MAX_X: float = 3840.0
 const MAX_STEP_DELTA: float = 0.1

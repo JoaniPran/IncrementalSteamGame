@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods,max-file-lines
 extends GutTest
 
 
@@ -105,12 +106,12 @@ func test_incursion_session_step_frame_integrates_tractor_beam_and_releases_enti
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Clear require_fresh_press, then activate beam
-	var _discarded_108: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
 	assert_false(session.tractor_beam_active)
 
-	var _discarded_111: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
 	assert_true(beam.is_suction_enabled())
 
@@ -134,10 +135,10 @@ func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Activate beam and capture an entity
-	var _discarded_135: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
-	var _discarded_136: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	var pause_detected: Array[StringName] = [&"cow_pause"]
 	beam.register_detected_entities(pause_detected)
 	assert_true(session.tractor_beam_active)
@@ -197,28 +198,28 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	# Active flight moves UFO toward cursor
 	var start_pos: Vector2 = flight.position
 	var target_pos: Vector2 = Vector2(1300.0, 320.0)
-	var _discarded_196: Array[StringName] = session.step_frame(
-		0.05, target_pos, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.05, target_pos, Vector2.ZERO, false)
 	var moved_pos: Vector2 = flight.position
 	var active_vel: Vector2 = flight.velocity
 	assert_gt(moved_pos.x, start_pos.x, "UFO must move toward cursor during active incursion")
 	assert_gt(active_vel.length_squared(), 0.0, "UFO must carry velocity during active flight")
 
 	# Pause freezes position, velocity and tilt exactly — WITHOUT zeroing velocity (G3)
-	var _discarded_203: Array[StringName] = session.set_paused(true)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(true)
 	var paused_pos: Vector2 = flight.position
 	var paused_tilt: float = flight.tilt_angle_rad
 	assert_eq(flight.velocity, active_vel, "Pause must freeze velocity, not zero it (G3)")
-	var _discarded_207: Array[StringName] = session.step_frame(
-		0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false)
 	assert_eq(flight.position, paused_pos, "Position must freeze while paused")
 	assert_eq(flight.velocity, active_vel, "Velocity must stay frozen while paused")
 	assert_almost_eq(flight.tilt_angle_rad, paused_tilt, 1e-6, "Tilt must freeze while paused")
 
 	# Unpause and update tilt_angle_rad and framing_scale
-	var _discarded_215: Array[StringName] = session.set_paused(false)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(false)
 	session.call("set_ufo_tilt_angle", 0.25)
 	assert_almost_eq(flight.tilt_angle_rad, 0.25, 1e-6)
 	session.call("set_framing_scale", 0.5)
@@ -228,9 +229,8 @@ func test_incursion_session_step_frame_integrates_ufo_flight_pause_finish_and_pa
 	# Finishing round freezes position and velocity
 	session.finish()
 	var finished_pos: Vector2 = flight.position
-	var _discarded_225: Array[StringName] = session.step_frame(
-		0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.05, Vector2(400.0, 200.0), Vector2(-1.0, 0.0), false)
 	assert_eq(flight.position, finished_pos, "Position must freeze after round finishes")
 	assert_eq(flight.velocity, Vector2.ZERO, "Velocity must be zero after round finishes")
 
@@ -251,10 +251,10 @@ func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> 
 
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 	# Clear fresh press and activate beam
-	var _discarded_248: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
-	var _discarded_249: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
 
 	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
@@ -270,7 +270,8 @@ func test_us1_session_credits_pending_biomass_events_and_streak_on_capture() -> 
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	controller.call("register_entity", entity)
 
-	var _discarded_265: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
 
 	assert_true(
 		session.pending_biomass.eq(BigNumber.from_non_negative(50.0)),
@@ -296,10 +297,10 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Clear fresh press and activate tractor beam
-	var _discarded_291: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
-	var _discarded_292: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
 
 	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
@@ -316,7 +317,8 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	controller.register_entity(entity)
 
-	var _discarded_309: Array[StringName] = session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
 	var events: AbductionFrameEvents = session.get_last_abduction_events()
 	assert_eq(
 		events.vocal_started.size(),
@@ -347,7 +349,8 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	)
 
 	# Pause must immediately stop active vocals and freeze oscillation/motion
-	var _discarded_340: Array[StringName] = session.set_paused(true)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(true)
 	var pause_events: AbductionFrameEvents = session.get_last_abduction_events()
 	assert_eq(
 		pause_events.vocal_stopped.size(),
@@ -357,25 +360,29 @@ func test_us2_vocal_trigger_above_10px_stop_on_release_capture_and_freeze_on_pau
 	var frozen_phase: float = entity.panic_phase_rad
 	var frozen_rot: float = entity.visual_rotation_rad
 	var frozen_pos: Vector2 = entity.position
-	var _discarded_350: Array[StringName] = session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
 	assert_almost_eq(entity.panic_phase_rad, frozen_phase, 1e-6)
 	assert_almost_eq(entity.visual_rotation_rad, frozen_rot, 1e-6)
 	assert_eq(entity.position, frozen_pos)
 
 	# Resume, re-activate beam, trigger vocal, then capture at hatch -> vocal_stopped
-	var _discarded_356: Array[StringName] = session.set_paused(false)
-	var _discarded_357: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
-	var _discarded_358: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	entity.position = Vector2(mouse_pos.x, 820.0 - 15.0)
-	var _discarded_361: Array[StringName] = session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.05, mouse_pos, Vector2.ZERO, true)
 	assert_gte(entity.active_voice_slot, 0)
 
 	# Move to hatch for capture
 	entity.position = mouse_pos + Vector2(0.0, 10.0)
-	var _discarded_366: Array[StringName] = session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, true)
 	var cap_events: AbductionFrameEvents = session.get_last_abduction_events()
 	assert_eq(cap_events.captured_events.size(), 1)
 	assert_eq(
@@ -406,14 +413,16 @@ func test_incursion_session_pause_freezes_delegated_antimatter_reserve() -> void
 	session.apply_antimatter_tick(4.0)
 	var frozen: BigNumber = _remaining_seconds(session).add(BigNumber.zero())
 
-	var _discarded_397: Array[StringName] = session.set_paused(true)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(true)
 	assert_true(session.is_paused)
 	session.apply_antimatter_tick(5.0)
 	assert_true(
 		_remaining_seconds(session).eq(frozen), "apply_antimatter_tick must not drain while paused"
 	)
 
-	var _discarded_404: Array[StringName] = session.set_paused(false)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(false)
 	session.apply_antimatter_tick(1.0)
 	assert_true(
 		_remaining_seconds(session).eq(frozen.sub_clamped(BigNumber.from_non_negative(1.0))),
@@ -488,10 +497,10 @@ func test_us2_finish_antimatter_forces_beam_off_stops_vocals_and_invulnerability
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
 	# Activate beam and acquire a vocal so finish() has something to stop.
-	var _discarded_479: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
-	var _discarded_480: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.beam_state.is_suction_enabled(), "Beam should be enabled before finish()")
 
 	var entity: TerrainEntityState = _make_abducting_entity(
@@ -559,10 +568,10 @@ func test_us2_step_frame_after_finish_releases_abducting_without_crediting_loot(
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var mouse_pos: Vector2 = session.ufo_spawn_anchor
 
-	var _discarded_548: Array[StringName] = session.step_frame(
-		0.016, mouse_pos, Vector2.ZERO, false
-	)
-	var _discarded_549: Array[StringName] = session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, mouse_pos, Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, mouse_pos, Vector2.ZERO, true)
 	var entity: TerrainEntityState = _make_abducting_entity(
 		session, &"cow_release_01", Vector2(mouse_pos.x, 820.0 - 40.0)
 	)
@@ -633,10 +642,10 @@ func test_us2_pause_freezes_beam_pendulum_without_reset() -> void:
 	# Give the pendulum a known non-zero angle, then pause and step a frame.
 	pendulum.angle_rad = 0.1
 	pendulum.angular_velocity_rad_per_s = -1.5
-	var _discarded_620: Array[StringName] = session.set_paused(true)
-	var _discarded_621: Array[StringName] = session.step_frame(
-		0.1, session.ufo_spawn_anchor, Vector2.ZERO, true
-	)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.1, session.ufo_spawn_anchor, Vector2.ZERO, true)
 
 	assert_almost_eq(
 		pendulum.angle_rad,
@@ -717,7 +726,8 @@ func test_us2_pause_during_retreat_freezes_without_leveling_or_ascent() -> void:
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
 	assert_almost_eq(session.retreat_progress, 0.0, 1e-6)
 
-	var _discarded_707: Array[StringName] = session.set_paused(true)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(true)
 	var frozen_tilt: float = flight.tilt_angle_rad
 	var frozen_progress: float = session.retreat_progress
 	session.step_retreat(0.5)
@@ -749,19 +759,19 @@ func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
 	catalog.max_simultaneous_inorganics = 2
 	session.configure_inorganic_spawner(catalog)
 
-	var _discarded_739: Array[StringName] = session.step_frame(
-		0.25, Vector2.ZERO, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
 	assert_eq(session.consume_pending_inorganic_spawns(), 1)
 	assert_eq(session.inorganic_spawn_controller.active_inorganic_count, 1)
 
 	# Paused freezes spawning
-	var _discarded_744: Array[StringName] = session.set_paused(true)
-	var _discarded_745: Array[StringName] = session.step_frame(
-		0.25, Vector2.ZERO, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(true)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
 	assert_eq(session.consume_pending_inorganic_spawns(), 0)
-	var _discarded_747: Array[StringName] = session.set_paused(false)
+	@warning_ignore("return_value_discarded")
+	session.set_paused(false)
 
 	# Release capture slot
 	session.notify_inorganic_processed()
@@ -769,9 +779,8 @@ func test_inorganic_spawn_controller_lifecycle_in_session() -> void:
 
 	# Finish stops spawning
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
-	var _discarded_755: Array[StringName] = session.step_frame(
-		0.25, Vector2.ZERO, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.25, Vector2.ZERO, Vector2.ZERO, false)
 	assert_eq(session.consume_pending_inorganic_spawns(), 0)
 
 
@@ -799,12 +808,10 @@ func test_us3_inorganic_capture_credits_scrap_resets_streak_no_antimatter_regen(
 	session.abduction_controller.manual_streak = 4
 	session.abduction_controller.params.active_inorganic_bonuses = 2.0
 	# Deploy beam (release fresh press first)
-	var _discarded_783: Array[StringName] = session.step_frame(
-		0.016, Vector2(960.0, 200.0), Vector2.ZERO, false
-	)
-	var _discarded_784: Array[StringName] = session.step_frame(
-		0.25, Vector2(960.0, 200.0), Vector2.ZERO, true
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
 
 	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_car_01", 15.0, 1.0, 1.0)
 	var ent: TerrainEntityState = TerrainEntityState.new()
@@ -813,9 +820,8 @@ func test_us3_inorganic_capture_credits_scrap_resets_streak_no_antimatter_regen(
 	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 	session.abduction_controller.register_entity(ent)
 
-	var _discarded_793: Array[StringName] = session.step_frame(
-		0.016, Vector2(960.0, 200.0), Vector2.ZERO, true
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
 	var events: AbductionFrameEvents = session.get_last_abduction_events()
 
 	assert_eq(events.captured_events.size(), 1)
@@ -840,12 +846,10 @@ func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_imp
 		&"zone_1", 1.0, 45.0, Vector2(960.0, 200.0)
 	)
 	session.abduction_controller.params.active_inorganic_bonuses = 1.5
-	var _discarded_818: Array[StringName] = session.step_frame(
-		0.016, Vector2(960.0, 200.0), Vector2.ZERO, false
-	)
-	var _discarded_819: Array[StringName] = session.step_frame(
-		0.25, Vector2(960.0, 200.0), Vector2.ZERO, true
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.25, Vector2(960.0, 200.0), Vector2.ZERO, true)
 	var cfg: EntitySpeciesConfig = _make_us3_inorganic_config(&"scrap_drum", 10.0, 1.0, 1.0)
 
 	for i: int in range(5):
@@ -863,9 +867,8 @@ func test_us3_simultaneous_inorganic_burst_captures_credit_all_scrap_and_cap_imp
 		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 		session.abduction_controller.register_entity(ent)
 
-	var _discarded_837: Array[StringName] = session.step_frame(
-		0.016, Vector2(960.0, 200.0), Vector2.ZERO, true
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
 	var events: AbductionFrameEvents = session.get_last_abduction_events()
 
 	assert_eq(events.captured_events.size(), 5)
@@ -888,9 +891,8 @@ func test_us3_inorganic_gate_capture_sanitizes_nan_inf_negative_bonuses() -> voi
 		ent.reset(&"scrap_nan_1", cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
 		ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
 		session.abduction_controller.register_entity(ent)
-		var _discarded_860: Array[StringName] = session.step_frame(
-			0.016, Vector2(960.0, 200.0), Vector2.ZERO, true
-		)
+		@warning_ignore("return_value_discarded")
+		session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, true)
 
 	assert_eq(session.pending_scrap.format_display(), "0", "Invalid bonuses must sanitize to 0")
 
@@ -902,9 +904,8 @@ func test_us4_effective_scrap_crossing_triggers_scale_evolution() -> void:
 
 	# Credit 400 M.I. to cross Scale 2 threshold
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
-	var _discarded_872: Array[StringName] = session.step_frame(
-		0.016, Vector2(960.0, 200.0), Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, Vector2(960.0, 200.0), Vector2.ZERO, false)
 
 	assert_eq(session.current_scale_level, 2, "Crossing 400 M.I. must evolve to scale 2")
 	assert_true(
@@ -968,9 +969,8 @@ func test_us4_mid_round_evolution_reclassifies_hostile_threats_to_passive_prey()
 
 	# Cross Scale 2 threshold mid-round -> triggers on_scale_level_changed(2)
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
-	var _d: Array[StringName] = session.step_frame(
-		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, session.ufo_spawn_anchor, Vector2.ZERO, false)
 
 	assert_eq(session.current_scale_level, 2)
 	assert_eq(
@@ -992,9 +992,8 @@ func test_us4_zone1_incursion_isolates_catalog_from_zone2_after_mid_round_evolut
 	assert_eq(session.zone_id, IncursionSession.ZONE_1_ID)
 
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
-	var _d: Array[StringName] = session.step_frame(
-		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, session.ufo_spawn_anchor, Vector2.ZERO, false)
 
 	assert_eq(session.current_scale_level, 2)
 	assert_eq(
@@ -1016,9 +1015,8 @@ func test_us4_mid_round_evolution_preserves_game_state_upgrade_levels() -> void:
 
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	session.add_pending_loot(BigNumber.zero(), BigNumber.try_parse(4.0, 2))
-	var _d: Array[StringName] = session.step_frame(
-		0.016, session.ufo_spawn_anchor, Vector2.ZERO, false
-	)
+	@warning_ignore("return_value_discarded")
+	session.step_frame(0.016, session.ufo_spawn_anchor, Vector2.ZERO, false)
 	state.scale_level = session.current_scale_level
 
 	assert_eq(state.scale_level, 2)
@@ -1129,13 +1127,11 @@ func test_entity_under_ufo_shadow_is_abductable_across_scales_1_to_3() -> void:
 		)
 		session.abduction_controller.register_entity(entity)
 
-		var _prime: Array[StringName] = session.step_frame(
-			0.016, session.flight_state.position, Vector2.ZERO, false
-		)
+		@warning_ignore("return_value_discarded")
+		session.step_frame(0.016, session.flight_state.position, Vector2.ZERO, false)
 		for _i: int in range(10):
-			var _rel: Array[StringName] = session.step_frame(
-				0.02, session.flight_state.position, Vector2.ZERO, true
-			)
+			@warning_ignore("return_value_discarded")
+			session.step_frame(0.02, session.flight_state.position, Vector2.ZERO, true)
 		assert_almost_eq(
 			session.beam_state.ground_contact_point.y,
 			target_ground.y,
@@ -1152,114 +1148,81 @@ func test_entity_under_ufo_shadow_is_abductable_across_scales_1_to_3() -> void:
 		)
 
 
-## 006b — deriva: finish() anula, set_framing_scale reconfigura, reset y pausa (FR-008/G4/G5)
-
-
-func test_finish_annuls_drift_instantly_and_freezes_lateral_position() -> void:
+func test_finish_zeroes_velocity_and_freezes_position() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
 	var flight: UfoFlightState = session.flight_state
 
-	flight.drift.drift_offset = Vector2(40.0, -20.0)
-	flight.drift.drift_velocity = Vector2(10.0, -5.0)
 	flight.position = Vector2(1100.0, 400.0)
 	flight.velocity = Vector2(120.0, -40.0)
 
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
 
-	assert_eq(
-		flight.drift.drift_offset,
-		Vector2.ZERO,
-		"finish() must annul drift offset instantly (FR-008/G4)"
-	)
-	assert_eq(flight.drift.drift_velocity, Vector2.ZERO, "finish() must zero drift velocity")
 	assert_eq(flight.velocity, Vector2.ZERO, "finish() must zero flight velocity")
 	assert_eq(
 		flight.position,
 		Vector2(1100.0, 400.0),
-		"finish() must freeze lateral position (no residual drift slide)"
+		"finish() must freeze lateral position"
 	)
 
 
-func test_set_framing_scale_reconfigures_drift_dimensions() -> void:
+func test_scale_altitude_keeps_shadow_anchored_at_ground_z_and_extends_beam() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
-	var flight: UfoFlightState = session.flight_state
+	session.belt_scroller_hover_altitude = 220.0
+	session.ground_z_min = 560.0
+	session.ground_z_max = 960.0
+	session.airspace_bounds = SafeAirspaceBounds.new(0.0, 3840.0, 100.0, 740.0, 960.0, false)
+	var base_y: float = 540.0
+	session.flight_state.position = Vector2(960.0, base_y)
+	var expected_ground_z: float = base_y + 220.0
 
-	assert_almost_eq(
-		flight.drift.visible_width_px,
-		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x,
-		1e-6,
-		"default drift width must equal 1920 at framing_scale 1.0 (G5)"
-	)
-	assert_almost_eq(
-		flight.drift.airspace_span_px,
-		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
-		1e-6,
-		"default drift span must equal airspace max_y - min_y"
-	)
+	session.step_frame(0.05, session.flight_state.position, Vector2.ZERO, true)
+	var scale1_ground_y: float = session.beam_state.ground_contact_point.y
+	var scale1_beam_len: float = session.beam_state.beam_length
+	assert_almost_eq(scale1_ground_y, expected_ground_z, 1e-3)
 
-	session.set_framing_scale(0.5)
+	session.on_scale_level_changed(2)
+	for _i: int in range(60):
+		session.step_frame(
+			0.05, Vector2(960.0, session.flight_state.position.y), Vector2.ZERO, true
+		)
+	assert_lt(session.flight_state.position.y, base_y, "UFO must rise at Scale 2")
+	assert_almost_eq(session.flight_state.position.x, 960.0, 1e-6, "X must remain unchanged")
 	assert_almost_eq(
-		flight.drift.visible_width_px,
-		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * 0.5,
-		1e-6,
-		"drift width must follow framing_scale (G5)"
+		session.beam_state.ground_contact_point.y,
+		expected_ground_z,
+		1e-3,
+		"shadow/ground anchor must stay on ground_z at Scale 2"
 	)
-	assert_almost_eq(
-		flight.drift.airspace_span_px,
-		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
-		1e-6,
-		"drift span must be recomputed from the rescaled airspace bounds"
+	assert_gt(
+		session.beam_state.beam_length,
+		scale1_beam_len,
+		"tractor beam must extend from elevated UFO to ground_z"
 	)
 
 
-func test_reconfigure_drift_refreshes_dimensions_after_airspace_mutation() -> void:
+func test_on_scale_level_changed_preserves_existing_entities_and_beam_refs() -> void:
 	var session: IncursionSession = IncursionSession.create_zone_1()
-	var flight: UfoFlightState = session.flight_state
+	var cfg_s1: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg_s1.species_id = &"garden_ant"
+	cfg_s1.scale_tier = 1
+	var ent_s1: TerrainEntityState = TerrainEntityState.new()
+	ent_s1.reset(&"ant_s1", cfg_s1, Vector2(960.0, 820.0), 820.0, 700.0, 1200.0, 1.0)
+	session.abduction_controller.register_entity(ent_s1)
 
-	# Simulate the belt-scroller rewriting airspace_bounds and framing_scale directly.
-	session.airspace_bounds = SafeAirspaceBounds.new(0.0, 3840.0, 100.0, 700.0, 820.0, false)
-	session.framing_scale = 0.5
+	var cfg_s2: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg_s2.species_id = &"farm_cow"
+	cfg_s2.scale_tier = 2
+	var ent_s2: TerrainEntityState = TerrainEntityState.new()
+	ent_s2.reset(&"cow_s2", cfg_s2, Vector2(1000.0, 820.0), 820.0, 700.0, 1200.0, 1.0)
+	session.abduction_controller.register_entity(ent_s2)
 
-	session.reconfigure_drift()
+	session.beam_state.captured_entity_ids = [&"ant_s1", &"cow_s2"]
+	session.on_scale_level_changed(2)
 
-	assert_almost_eq(
-		flight.drift.visible_width_px,
-		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * 0.5,
-		1e-6,
-		"reconfigure_drift must refresh visible_width_px from the current framing_scale"
-	)
-	assert_almost_eq(
-		flight.drift.airspace_span_px,
-		session.airspace_bounds.max_y - session.airspace_bounds.min_y,
-		1e-6,
-		"reconfigure_drift must refresh airspace_span_px from the current airspace_bounds"
-	)
-
-
-func test_new_incursion_starts_with_zero_drift() -> void:
-	var session: IncursionSession = IncursionSession.create_zone_1()
 	assert_eq(
-		session.flight_state.drift.drift_offset,
-		Vector2.ZERO,
-		"new incursion must start with zero drift offset (FR-008/G5)"
+		session.abduction_controller.entities.size(),
+		2,
+		"All active entities must be preserved on scale-up"
 	)
-	assert_eq(
-		session.flight_state.drift.drift_velocity,
-		Vector2.ZERO,
-		"new incursion must start with zero drift velocity"
-	)
-
-
-func test_pause_freezes_drift_exactly() -> void:
-	var session: IncursionSession = IncursionSession.create_zone_1()
-	var flight: UfoFlightState = session.flight_state
-	flight.drift.drift_offset = Vector2(30.0, -15.0)
-	flight.drift.drift_velocity = Vector2(5.0, -3.0)
-
-	var _d: Array[StringName] = session.set_paused(true)
-	var _e: Array[StringName] = session.step_frame(
-		0.05, Vector2(300.0, 200.0), Vector2(1.0, 0.0), false
-	)
-
-	assert_eq(flight.drift.drift_offset, Vector2(30.0, -15.0), "pause must freeze drift offset")
-	assert_eq(flight.drift.drift_velocity, Vector2(5.0, -3.0), "pause must freeze drift velocity")
+	assert_true(session.beam_state.captured_entity_ids.has(&"ant_s1"))
+	assert_true(session.beam_state.captured_entity_ids.has(&"cow_s2"))

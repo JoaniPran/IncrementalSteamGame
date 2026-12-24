@@ -1,4 +1,4 @@
-[gd_resource type="Resource" script_class="ZoneDefinition" load_steps=7 format=3]
+[gd_resource type="Resource" script_class="ZoneDefinition" load_steps=12 format=3]
 
 [ext_resource type="Script" path="res://src/data/zone_definition.gd" id="1_zone_def"]
 [ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="2_species_script"]
@@ -7,6 +7,11 @@
 [ext_resource type="Resource" path="res://src/data/entities/worm_garden.tres" id="5_worm"]
 [ext_resource type="Resource" path="res://src/data/entities/cat_garden.tres" id="6_cat"]
 [ext_resource type="Resource" path="res://src/data/inorganic_catalogs/zone_1_micro_garden.tres" id="7_catalog"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png" id="8_far"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png" id="9_mid"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg" id="10_ground"]
+[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/garden_horizon_transition_tile.png" id="11_horizon"]
+[ext_resource type="Resource" path="res://src/data/parallax/garden_micro.tres" id="12_parallax"]
 
 [resource]
 script = ExtResource("1_zone_def")
@@ -15,6 +20,11 @@ display_name = "Garden (Micro)"
 required_scale = 1
 framing_scale = 1.0
 parallax_profile_id = &"garden_micro"
+parallax_profile = ExtResource("12_parallax")
 organic_entries = Array[ExtResource("2_species_script")]([ExtResource("3_ant"), ExtResource("4_beetle"), ExtResource("5_worm")])
 inorganic_catalog = ExtResource("7_catalog")
 threat_entries = Array[ExtResource("2_species_script")]([ExtResource("6_cat")])
+far_texture = ExtResource("8_far")
+mid_texture = ExtResource("9_mid")
+ground_texture = ExtResource("10_ground")
+horizon_texture = ExtResource("11_horizon")

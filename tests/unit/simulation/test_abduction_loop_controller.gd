@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods,max-file-lines
 extends GutTest
 
 const CONTROLLER_PATH: String = "res://src/core/simulation/abduction_loop_controller.gd"
@@ -260,6 +261,140 @@ func test_us3_beam_detection_lifting_and_soft_centering() -> void:
 		absf(ent.position.x - 960.0),
 		40.0,
 		"Entity inside beam must be softly centered toward beam axis"
+	)
+
+
+func test_ground_oval_detection_captures_entity_within_narrow_band() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_oval", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# Ground depth matches the beam's ground contact point -> inside the oval band.
+	ent.reset(&"ant_oval_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_ground_oval_detection_captures_entity_in_upper_half() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_upper", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# 10 px above the beam's ground contact point -> inside the upper half of the
+	# oval band (must still capture).
+	ent.reset(&"ant_upper_01", cfg, Vector2(960.0, 810.0), 810.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_ground_oval_detection_captures_entity_in_lower_half() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_lower", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# 15 px below the beam's ground contact point -> inside the lower half of the
+	# oval band. This near semicircle previously went uncaptured.
+	ent.reset(&"ant_lower_01", cfg, Vector2(960.0, 835.0), 835.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_ground_oval_detection_ignores_entity_above_the_band() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_above", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# 40 px above the beam's ground contact point: inside the old wide depth band
+	# but outside the narrow ground-oval band.
+	ent.reset(&"ant_above_01", cfg, Vector2(960.0, 780.0), 780.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	for _i: int in range(10):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+
+func test_ground_oval_detection_ignores_entity_beside_the_beam() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_side", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# Same ground depth, but 150 px to the right of the beam axis (outside
+	# effective_width/2 + body_radius).
+	ent.reset(&"ant_side_01", cfg, Vector2(1110.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	for _i: int in range(10):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+
+func test_consumption_triggers_when_entity_body_touches_lower_hatch() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_touch", 5.0, 1.0, 0.25)
+	cfg.visual_size = Vector2(20.0, 60.0)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	# Anchor sits 60 px below the hatch (its declared body height), so the body
+	# top already touches the hatch. Capture must fire without waiting for the
+	# anchor to reach the hatch center.
+	entity.reset(&"ant_touch_01", cfg, Vector2(960.0, 284.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+
+	assert_eq(entity.cycle_state, TerrainEntityState.CycleState.PROCESSED)
+	assert_eq(events.captured_events.size(), 1)
+
+
+func test_capture_emits_world_pos_at_lower_hatch() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_hatch_pos", 5.0, 1.0, 0.25)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"ant_hatch_pos_01", cfg, Vector2(960.0, 210.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+
+	assert_eq(events.captured_events.size(), 1)
+	var captured: Dictionary = events.captured_events[0]
+	assert_eq(
+		captured.get("world_pos", Vector2.ZERO),
+		beam.hatch_world_origin,
+		"Capture must anchor blood/popup origin to the UFO lower hatch"
 	)
 
 
@@ -1190,3 +1325,42 @@ func test_weight_penalized_lift_freezes_exactly_on_pause() -> void:
 	controller.step(0.5, ufo_pos, beam, true)
 	assert_eq(ent.position, frozen_pos, "pause must freeze weighted lift position")
 	assert_eq(ent.velocity, frozen_vel, "pause must freeze weighted lift velocity")
+
+
+func test_lift_ramp_and_vertical_cap_prevent_instant_abduction_at_scale_2_plus() -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 100.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var params: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		IncursionAbductionParams.new(), 4, 0, 12.0, 1.25
+	)
+	params.centering_stiffness = 0.0
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(params)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"light_scale2", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"light_scale2_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	# First 1/60s tick: ramp_mult is near floor (0.15 -> ~0.27), never instant 100%
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	var initial_speed: float = absf(ent.velocity.y)
+	assert_gt(initial_speed, 0.0, "light entity must start lifting immediately")
+	assert_lt(
+		initial_speed,
+		params.max_lift_speed * 0.5,
+		"initial liftoff speed must be smoothed by the 0.12s ramp"
+	)
+
+	# After ramp completes (> 0.12s), vertical speed must never exceed max_lift_speed cap
+	for _i: int in range(25):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		assert_lte(
+			absf(ent.velocity.y),
+			params.max_lift_speed + 1.0,
+			"vertical lift speed must stay capped at max_lift_speed"
+		)

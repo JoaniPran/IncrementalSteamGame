@@ -18,7 +18,7 @@ Configuración inmutable/validada de umbrales y factores crecientes por nivel de
 | `framing_scale` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.25`, `3: 1.6`, `4: 2.1` | Finito, `> 0.0`, estrictamente creciente |
 | `ufo_visual_scale` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.35`, `3: 1.85`, `4: 2.5` | Finito, `> 0.0`, estrictamente creciente |
 | `beam_width_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.3`, `3: 1.75`, `4: 2.35` | Finito, `> 0.0`, estrictamente creciente |
-| `suction_capacity_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 2.0`, `3: 4.5`, `4: 10.0` | Finito, `> 0.0`, estrictamente creciente |
+| `suction_capacity_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 12.0`, `3: 28.0`, `4: 64.0` | Finito, `> 0.0`, estrictamente creciente; aplica **exclusivamente** a `max_weight_capacity` (no a `suction_power`) |
 | `drone_scale_mult` | `Dictionary[int, float]` | `1: 1.0`, `2: 1.5`, `3: 2.25`, `4: 3.5` | Finito, `> 0.0`, estrictamente creciente |
 
 **Métodos de validación y saneamiento**:
@@ -129,6 +129,6 @@ Límites de navegación del OVNI actualizados proporcionalmente con `framing_sca
   - `upgrade_levels: Dictionary[StringName, int]` (intactos al escalar).
   - `schema_version` y `checksum_sha256` preservados en `SaveStore` (`user://saves/`), separados de `user://settings.cfg`.
 - **`IncursionSession`** (`src/core/simulation/incursion_session.gd`):
-  - Al iniciar en `Escala N` (`1..4`): `configure_scale_progression(...)` fija `current_scale_level = N`, `framing_scale = config.get_framing_scale(N)`, `scale_transition.is_active = false`, `ufo_visual_scale`, `beam_width_mult` y `airspace_bounds` iniciales sin reproducir animación.
-  - Al evolucionar en mitad de ronda: actualiza `current_scale_level`, inicia/reancla `scale_transition`, reclasifica amenazas activas mediante `on_scale_level_changed(target)`, no genera entidades de la zona siguiente en esa ronda, y habilita la zona siguiente en `GameState` para el próximo despliegue.
+  - Al iniciar en `Escala N` (`1..4`): `configure_scale_progression(...)` fija `current_scale_level = N`, `framing_scale = config.get_framing_scale(N)`, `scale_transition.is_active = false`, `ufo_visual_scale`, `beam_width_mult`, `airspace_bounds` iniciales y `flight_state.set_scale_altitude(N, true)` (encaje directo en la altura de esa escala, sin animación).
+  - Al evolucionar en mitad de ronda: actualiza `current_scale_level`, inicia/reancla `scale_transition`, llama a `flight_state.set_scale_altitude(target, false)` para interpolar suavemente hacia la mayor altura sin desplazar `position.x`, reclasifica amenazas activas mediante `on_scale_level_changed(target)`, mantiene la sombra anclada en `(ufo.position.x, ground_z)` y el rayo extendido hasta `ground_z`, no genera entidades de la zona siguiente en esa ronda, y habilita la zona siguiente en `GameState` para el próximo despliegue.
   - En `Nueva Partida` o `Cosecha Total (Prestigio)`: restaura `scale_level = 1`, `irreversible_scrap_floor = 0` y `framing_scale = 1.0`.

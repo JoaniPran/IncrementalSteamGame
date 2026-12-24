@@ -315,3 +315,96 @@ func test_us5_atomic_save_round_trip_preserves_scale_without_modifying_settings_
 			settings_before,
 			"SaveStore scale persistence must not modify user://settings.cfg"
 		)
+
+
+func test_live_mid_round_scale_up_applies_capacity_framing_beam_and_reclassification_immediately(
+) -> void:
+	assert_true(_session.start_new_game(false), "Harness must start a clean cycle")
+	var incursion: IncursionSession = _session.get_active_incursion()
+	assert_not_null(incursion)
+	if incursion == null:
+		return
+
+	# Spawn a heavy entity (weight_ratio = 2.0 > Scale 1 capacity 1.0 -> overloaded at Scale 1),
+	# an active abducting light entity, and a Scale 1 threat (cat).
+	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	heavy_cfg.species_id = &"heavy_scrap_mid"
+	heavy_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.is_organic = false
+	heavy_cfg.weight_ratio = 2.0
+	heavy_cfg.scrap_base = BigNumber.from_non_negative(10.0)
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(
+		&"heavy_mid_01",
+		heavy_cfg,
+		Vector2(incursion.ufo_spawn_anchor.x, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	incursion.abduction_controller.register_entity(heavy_ent)
+
+	var light_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	light_cfg.species_id = &"light_mid"
+	light_cfg.weight_ratio = 0.25
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(
+		&"light_mid_01",
+		light_cfg,
+		Vector2(incursion.ufo_spawn_anchor.x, 760.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	light_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	light_ent.abduction_elapsed_sec = 0.20
+	incursion.abduction_controller.register_entity(light_ent)
+
+	var cat_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cat_cfg.species_id = &"cat_garden"
+	cat_cfg.is_hostile_threat = true
+	cat_cfg.reclassify_at_scale = 2
+	var cat_threat: ThreatState = ThreatState.from_species_config(
+		&"cat_mid_01", cat_cfg, Vector2(1200.0, 820.0), 820.0
+	)
+	incursion.threat_controller.add_threat(cat_threat)
+
+	var width_before: float = incursion.beam_state.effective_width
+	var cap_before: float = incursion.abduction_controller.params.max_weight_capacity
+	assert_lt(cap_before, 2.0, "At Scale 1, heavy entity must exceed capacity")
+
+	# Trigger Scale 1 -> 2 mid-round without ending the incursion and step the transition to completion
+	incursion.add_pending_loot(BigNumber.zero(), BigNumber.from_non_negative(450.0))
+	for _i: int in range(25):
+		_session.step_incursion_controls(0.05, incursion.ufo_spawn_anchor, Vector2.ZERO, false)
+
+	assert_eq(_session.get_current_scale_level(), 2, "Must reach Scale 2 live")
+	assert_gt(
+		incursion.abduction_controller.params.max_weight_capacity,
+		2.0,
+		"Live scale-up must update max_weight_capacity so heavy_ent (2.0) is now liftable"
+	)
+	assert_almost_eq(incursion.framing_scale, 1.25, 1e-4, "Live scale-up must update framing_scale")
+	assert_almost_eq(
+		incursion.flight_state.framing_scale,
+		1.25,
+		1e-4,
+		"Live scale-up must update flight_state.framing_scale"
+	)
+	assert_gt(
+		incursion.beam_state.effective_width,
+		width_before,
+		"Live scale-up must widen beam_state.effective_width"
+	)
+	assert_eq(
+		incursion.threat_controller.threats.size(),
+		0,
+		"Scale 1 threat must be reclassified to passive prey in live incursion"
+	)
+	assert_gte(
+		light_ent.abduction_elapsed_sec,
+		0.20,
+		"Live parameter updates must not reset abduction_elapsed_sec of active ABDUCTING prey"
+	)

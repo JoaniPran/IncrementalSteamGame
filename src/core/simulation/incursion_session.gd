@@ -71,7 +71,7 @@ func _init(
 	airspace_bounds = SafeAirspaceBounds.new()
 	flight_state = UfoFlightState.new(ufo_spawn_anchor)
 	flight_state.set_framing_scale(framing_scale)
-	_configure_drift()
+	flight_state.set_scale_altitude(current_scale_level, true)
 	beam_state = TractorBeamState.new()
 	abduction_controller = AbductionLoopController.new()
 	last_abduction_events = AbductionFrameEvents.new()
@@ -191,18 +191,6 @@ func set_framing_scale(scale: float) -> void:
 		airspace_bounds.horizontal_bounded
 	)
 	flight_state.position = airspace_bounds.clamp_position(flight_state.position)
-	_configure_drift()
-
-
-func _configure_drift() -> void:
-	flight_state.configure_drift(
-		SafeAirspaceBounds.DEFAULT_VIEWPORT_SIZE.x * framing_scale,
-		airspace_bounds.max_y - airspace_bounds.min_y
-	)
-
-
-func reconfigure_drift() -> void:
-	_configure_drift()
 
 
 func step_frame(
@@ -231,7 +219,15 @@ func step_frame(
 		flight_state.speed_multiplier = (
 			abduction_controller.params.abduction_speed_multiplier if is_abducting else 1.0
 		)
+		var prev_alt_y: float = (
+			flight_state.current_altitude_offset_y if flight_state != null else 0.0
+		)
 		flight_state.step(safe_dt, mouse_world_pos, keyboard_dir, airspace_bounds)
+		var alt_delta_y: float = (
+			flight_state.current_altitude_offset_y - prev_alt_y if flight_state != null else 0.0
+		)
+		if belt_scroller_hover_altitude > 0.0:
+			belt_scroller_hover_altitude -= alt_delta_y
 	var effective_ground_y: float = (
 		clampf(flight_state.position.y + belt_scroller_hover_altitude, ground_z_min, ground_z_max)
 		if belt_scroller_hover_altitude > 0.0
@@ -294,6 +290,23 @@ func get_last_threat_events() -> ThreatFrameEvents:
 
 
 func on_scale_level_changed(new_scale: int) -> Array[ThreatState]:
+	if flight_state != null:
+		flight_state.set_scale_altitude(new_scale, false)
+	var active_factors: ScaleEvolutionTransition.ScaleFactors = null
+	if (
+		scale_transition != null
+		and scale_transition.is_active
+		and scale_transition.current_factors != null
+	):
+		active_factors = scale_transition.current_factors
+	else:
+		var cfg: ScaleProgressionConfig = (
+			scale_progression_config
+			if scale_progression_config != null
+			else ScaleProgressionConfig.new()
+		)
+		active_factors = ScaleEvolutionTransition.ScaleFactors.from_config(cfg, new_scale)
+	_sync_scale_factors_to_domain(active_factors)
 	if threat_controller == null:
 		return []
 	var reclassified: Array[ThreatState] = threat_controller.reclassify_for_scale(
@@ -416,6 +429,8 @@ func configure_scale_progression(
 		scale_transition.snap_to_scale(current_scale_level, scale_progression_config)
 		if scale_transition.current_factors != null:
 			set_framing_scale(scale_transition.current_factors.framing_scale)
+	if flight_state != null:
+		flight_state.set_scale_altitude(current_scale_level, true)
 
 
 func get_effective_scrap() -> BigNumber:
@@ -426,8 +441,33 @@ func get_effective_scrap() -> BigNumber:
 
 func step_scale_transition(delta: float) -> bool:
 	if scale_transition != null:
-		return scale_transition.step(delta, is_paused)
+		var was_active: bool = scale_transition.is_active
+		var completed: bool = scale_transition.step(delta, is_paused)
+		if (
+			(was_active or scale_transition.is_active or completed)
+			and scale_transition.current_factors != null
+		):
+			_sync_scale_factors_to_domain(scale_transition.current_factors)
+		return completed
 	return false
+
+
+func _sync_scale_factors_to_domain(factors: ScaleEvolutionTransition.ScaleFactors) -> void:
+	if factors == null:
+		return
+	set_framing_scale(factors.framing_scale)
+	if beam_state != null:
+		var min_y: float = airspace_bounds.min_y if airspace_bounds != null else 80.0
+		var ground_y: float = airspace_bounds.ground_y if airspace_bounds != null else 820.0
+		beam_state.apply_scale_factors(
+			factors.ufo_visual_scale,
+			factors.beam_width_mult,
+			factors.framing_scale,
+			1.0,
+			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			min_y,
+			ground_y
+		)
 
 
 ## Synchronizes mid-round scale progression to GameState so the next zone is
@@ -469,7 +509,6 @@ func finish(reason: FinishReason = FinishReason.AGOTAMIENTO_ANTIMATERIA) -> void
 	is_retreating = true
 	is_invulnerable = true
 	flight_state.velocity = Vector2.ZERO
-	flight_state.reset_drift()
 	@warning_ignore("return_value_discarded")
 	beam_state.force_off()
 	tractor_beam_active = false
