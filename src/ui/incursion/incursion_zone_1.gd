@@ -93,6 +93,12 @@ const SCRAP_SCREW_TEXTURE: Texture2D = preload(
 )
 const SCRAP_TARGET_HEIGHT_PX: float = 52.0
 const CAT_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/cat_placeholder.png")
+const CHICKEN_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/chicken_farm.png")
+const CHICKEN_MIN_BASE_SCALE: float = 0.24
+const BEETLE_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/beetle_garden.png")
+const BEETLE_MIN_BASE_SCALE: float = 0.11
+const WORM_TEXTURE: Texture2D = preload("res://assets/sprites/bio-harvest-2.5D/worm_garden.png")
+const WORM_MIN_BASE_SCALE: float = 0.10
 const CAT_ANIM_FPS: float = 10.0
 const CAT_MIN_BASE_SCALE: float = (
 	SpriteScaleConfig2D.ANT_BASE_SCALE * SpriteScaleConfig2D.CAT_MIN_BASE_SCALE_FACTOR
@@ -197,6 +203,9 @@ var _inorganic_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _cow_rigs: Dictionary[StringName, CowRig] = {}
 var _ant_rigs: Dictionary[StringName, CowRig] = {}
 var _cat_entity_visuals: Dictionary[StringName, CatVisual] = {}
+var _chicken_entity_visuals: Dictionary[StringName, CatVisual] = {}
+var _beetle_entity_visuals: Dictionary[StringName, CatVisual] = {}
+var _worm_entity_visuals: Dictionary[StringName, CatVisual] = {}
 var _cat_threat_visuals: Dictionary[StringName, CatVisual] = {}
 var _cow_walk_phase: float = 0.0
 var _cat_anim_phase: float = 0.0
@@ -380,9 +389,7 @@ func _configure_belt_scroller_session() -> void:
 	var state: GameState = GameSession.get_game_state()
 	var scale_level: int = clampi(state.scale_level if state != null else 1, 1, 4)
 	var alt_offset: float = (
-		incursion.flight_state.current_altitude_offset_y
-		if incursion.flight_state != null
-		else 0.0
+		incursion.flight_state.current_altitude_offset_y if incursion.flight_state != null else 0.0
 	)
 	var hover_alt: float = BASE_HOVER_ALTITUDE - alt_offset
 	incursion.belt_scroller_hover_altitude = hover_alt
@@ -1111,6 +1118,9 @@ func _sync_ground_entities(delta: float = 0.0) -> void:
 			_animate_cow_rig(entity)
 			_animate_ant_rig(entity)
 			_animate_cat_entity(entity, delta)
+			_animate_chicken_entity(entity)
+			_animate_beetle_entity(entity)
+			_animate_worm_entity(entity)
 	for existing_id: Variant in _entity_nodes.keys():
 		if not active_ids.has(existing_id) and existing_id is StringName:
 			var id_sn: StringName = existing_id
@@ -1152,7 +1162,17 @@ func _release_entity_visual(entity_id: StringName) -> void:
 	var erased_cow: bool = _cow_rigs.erase(entity_id)
 	var erased_ant: bool = _ant_rigs.erase(entity_id)
 	var erased_cat: bool = _cat_entity_visuals.erase(entity_id)
-	if erased_cow and erased_ant and erased_cat:
+	var erased_chicken: bool = _chicken_entity_visuals.erase(entity_id)
+	var erased_beetle: bool = _beetle_entity_visuals.erase(entity_id)
+	var erased_worm: bool = _worm_entity_visuals.erase(entity_id)
+	if (
+		erased_cow
+		and erased_ant
+		and erased_cat
+		and erased_chicken
+		and erased_beetle
+		and erased_worm
+	):
 		pass
 
 
@@ -1311,6 +1331,102 @@ func _build_cat_visual(
 	registry[id] = cat_visual
 
 
+func _build_chicken_visual(
+	holder: Node2D,
+	id: StringName,
+	size: Vector2,
+	registry: Dictionary[StringName, CatVisual],
+) -> void:
+	var tex_size: Vector2 = CHICKEN_TEXTURE.get_size()
+	var frame_size: Vector2 = Vector2(
+		tex_size.x / float(ChickenSpriteSheet.COLS), tex_size.y / float(ChickenSpriteSheet.ROWS)
+	)
+	var target_height: float = maxf(size.y, 1.0)
+	var uniform_scale: float = target_height / frame_size.y if frame_size.y > 0.0 else 1.0
+	uniform_scale = maxf(uniform_scale, CHICKEN_MIN_BASE_SCALE)
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new(
+		Vector2(uniform_scale, uniform_scale), CAT_ZONE_REDUCTION_PCT
+	)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "ChickenSprite"
+	sprite.texture = CHICKEN_TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = ChickenSpriteSheet.frame_rect(tex_size, ChickenSpriteSheet.Row.WALK, 0)
+	sprite.centered = false
+	sprite.offset = ChickenSpriteSheet.sprite_offset(tex_size)
+	sprite.scale = scale_config.compose_scale(1)
+	holder.add_child(sprite)
+	var chicken_visual: CatVisual = CatVisual.new()
+	chicken_visual.sprite = sprite
+	chicken_visual.scale_config = scale_config
+	chicken_visual.phase_offset = float(registry.size()) * 0.7
+	registry[id] = chicken_visual
+
+
+func _build_beetle_visual(
+	holder: Node2D,
+	id: StringName,
+	size: Vector2,
+	registry: Dictionary[StringName, CatVisual],
+) -> void:
+	var tex_size: Vector2 = BEETLE_TEXTURE.get_size()
+	var frame_size: Vector2 = Vector2(
+		tex_size.x / float(BeetleSpriteSheet.COLS), tex_size.y / float(BeetleSpriteSheet.ROWS)
+	)
+	var target_height: float = maxf(size.y, 1.0)
+	var uniform_scale: float = target_height / frame_size.y if frame_size.y > 0.0 else 1.0
+	uniform_scale = maxf(uniform_scale, BEETLE_MIN_BASE_SCALE)
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new(
+		Vector2(uniform_scale, uniform_scale), CAT_ZONE_REDUCTION_PCT
+	)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "BeetleSprite"
+	sprite.texture = BEETLE_TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = BeetleSpriteSheet.frame_rect(tex_size, 0)
+	sprite.centered = false
+	sprite.offset = BeetleSpriteSheet.sprite_offset(tex_size)
+	sprite.scale = scale_config.compose_scale(1)
+	holder.add_child(sprite)
+	var beetle_visual: CatVisual = CatVisual.new()
+	beetle_visual.sprite = sprite
+	beetle_visual.scale_config = scale_config
+	beetle_visual.phase_offset = float(registry.size()) * 0.7
+	registry[id] = beetle_visual
+
+
+func _build_worm_visual(
+	holder: Node2D,
+	id: StringName,
+	size: Vector2,
+	registry: Dictionary[StringName, CatVisual],
+) -> void:
+	var tex_size: Vector2 = WORM_TEXTURE.get_size()
+	var frame_size: Vector2 = Vector2(
+		tex_size.x / float(WormSpriteSheet.COLS), tex_size.y / float(WormSpriteSheet.ROWS)
+	)
+	var target_height: float = maxf(size.y, 1.0)
+	var uniform_scale: float = target_height / frame_size.y if frame_size.y > 0.0 else 1.0
+	uniform_scale = maxf(uniform_scale, WORM_MIN_BASE_SCALE)
+	var scale_config: SpriteScaleConfig2D = SpriteScaleConfig2D.new(
+		Vector2(uniform_scale, uniform_scale), CAT_ZONE_REDUCTION_PCT
+	)
+	var sprite: Sprite2D = Sprite2D.new()
+	sprite.name = "WormSprite"
+	sprite.texture = WORM_TEXTURE
+	sprite.region_enabled = true
+	sprite.region_rect = WormSpriteSheet.frame_rect(tex_size, 0)
+	sprite.centered = false
+	sprite.offset = WormSpriteSheet.sprite_offset(tex_size)
+	sprite.scale = scale_config.compose_scale(1)
+	holder.add_child(sprite)
+	var worm_visual: CatVisual = CatVisual.new()
+	worm_visual.sprite = sprite
+	worm_visual.scale_config = scale_config
+	worm_visual.phase_offset = float(registry.size()) * 0.7
+	registry[id] = worm_visual
+
+
 func _build_farmer_visual(holder: Node2D, size: Vector2, body_color: Color) -> void:
 	var hw: float = size.x * 0.5
 	var hh: float = size.y * 0.5
@@ -1399,6 +1515,12 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 		_build_ant_rig(holder, entity.entity_id)
 	elif sp_id == &"cat_garden" or sp_id == &"cat_passive":
 		_build_cat_visual(holder, entity.entity_id, visual_size, _cat_entity_visuals)
+	elif sp_id == &"chicken_farm":
+		_build_chicken_visual(holder, entity.entity_id, visual_size, _chicken_entity_visuals)
+	elif sp_id == &"beetle_garden":
+		_build_beetle_visual(holder, entity.entity_id, visual_size, _beetle_entity_visuals)
+	elif sp_id == &"worm_garden":
+		_build_worm_visual(holder, entity.entity_id, visual_size, _worm_entity_visuals)
 	elif sp_id == &"farmer_shotgun":
 		_build_farmer_visual(holder, visual_size, disp_color)
 	else:
@@ -1588,6 +1710,57 @@ func _animate_cat_entity(entity: TerrainEntityState, delta: float = 0.0) -> void
 		1.0,
 		delta
 	)
+
+
+func _animate_chicken_entity(entity: TerrainEntityState) -> void:
+	var chicken_var: Variant = _chicken_entity_visuals.get(entity.entity_id)
+	if not (chicken_var is CatVisual):
+		return
+	var chicken: CatVisual = chicken_var
+	var tex_size: Vector2 = CHICKEN_TEXTURE.get_size()
+	var row: int = ChickenSpriteSheet.row_for_ground_entity(entity.cycle_state)
+	var column: int = int(_cat_anim_phase + chicken.phase_offset) % ChickenSpriteSheet.COLS
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	chicken.sprite.region_rect = ChickenSpriteSheet.frame_rect(tex_size, row, column)
+	chicken.scale_config.set_flip_from_facing(facing)
+	chicken.sprite.flip_h = false
+	chicken.sprite.scale = chicken.scale_config.compose_scale(_current_cat_tier())
+
+
+func _animate_beetle_entity(entity: TerrainEntityState) -> void:
+	var beetle_var: Variant = _beetle_entity_visuals.get(entity.entity_id)
+	if not (beetle_var is CatVisual):
+		return
+	var beetle: CatVisual = beetle_var
+	var tex_size: Vector2 = BEETLE_TEXTURE.get_size()
+	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var speed_mult: float = 2.0 if is_abducting else 1.0
+	var frame_index: int = (
+		int((_cat_anim_phase * speed_mult) + beetle.phase_offset) % BeetleSpriteSheet.FRAME_COUNT
+	)
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	beetle.sprite.region_rect = BeetleSpriteSheet.frame_rect(tex_size, frame_index)
+	beetle.scale_config.set_flip_from_facing(facing)
+	beetle.sprite.flip_h = false
+	beetle.sprite.scale = beetle.scale_config.compose_scale(_current_cat_tier())
+
+
+func _animate_worm_entity(entity: TerrainEntityState) -> void:
+	var worm_var: Variant = _worm_entity_visuals.get(entity.entity_id)
+	if not (worm_var is CatVisual):
+		return
+	var worm: CatVisual = worm_var
+	var tex_size: Vector2 = WORM_TEXTURE.get_size()
+	var is_abducting: bool = entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING
+	var speed_mult: float = 2.0 if is_abducting else 1.0
+	var frame_index: int = (
+		int((_cat_anim_phase * speed_mult) + worm.phase_offset) % WormSpriteSheet.FRAME_COUNT
+	)
+	var facing: float = -1.0 if entity.patrol_dir < 0.0 else 1.0
+	worm.sprite.region_rect = WormSpriteSheet.frame_rect(tex_size, frame_index)
+	worm.scale_config.set_flip_from_facing(facing)
+	worm.sprite.flip_h = false
+	worm.sprite.scale = worm.scale_config.compose_scale(_current_cat_tier())
 
 
 func _update_cat_sprite(
@@ -1960,6 +2133,9 @@ func _clear_ground_entity_nodes() -> void:
 	_cow_rigs.clear()
 	_ant_rigs.clear()
 	_cat_entity_visuals.clear()
+	_chicken_entity_visuals.clear()
+	_beetle_entity_visuals.clear()
+	_worm_entity_visuals.clear()
 
 
 func _clear_threat_and_projectile_nodes() -> void:
