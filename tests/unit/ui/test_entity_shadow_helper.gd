@@ -16,9 +16,7 @@ func _make_cat_threat(id: StringName) -> ThreatState:
 	cfg.species_id = &"cat_garden"
 	cfg.is_hostile_threat = true
 	cfg.threat_kind = EntitySpeciesConfig.ThreatKind.LEAPER
-	var threat: ThreatState = ThreatState.from_species_config(
-		id, cfg, Vector2(300.0, 500.0), 500.0
-	)
+	var threat: ThreatState = ThreatState.from_species_config(id, cfg, Vector2(300.0, 500.0), 500.0)
 	return threat
 
 

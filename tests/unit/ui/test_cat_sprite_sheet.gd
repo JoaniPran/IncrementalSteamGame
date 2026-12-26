@@ -95,8 +95,7 @@ func test_anchor_stays_at_origin_across_rows_scale_flip_and_pulse() -> void:
 				for tier: int in [1, 2, 4]:
 					var composed: Vector2 = cfg.compose_scale(tier)
 					var anchored: Vector2 = Vector2(
-						anchor_in_local_space.x * composed.x,
-						anchor_in_local_space.y * composed.y
+						anchor_in_local_space.x * composed.x, anchor_in_local_space.y * composed.y
 					)
 					assert_almost_eq(anchored.x, 0.0, 1e-6)
 					assert_almost_eq(anchored.y, 0.0, 1e-6)
@@ -124,12 +123,8 @@ func test_cat_jump_has_no_red_tint_or_charge_pose_while_preserving_other_tints()
 		CatSpriteSheet.threat_modulate(farmer, ThreatState.Phase.ATTACKING),
 		CatSpriteSheet.FARMER_ATTACK_MODULATE
 	)
-	assert_eq(
-		CatSpriteSheet.threat_scale(farmer, ThreatState.Phase.TELEGRAPH), Vector2(1.25, 0.72)
-	)
-	assert_eq(
-		CatSpriteSheet.threat_scale(farmer, ThreatState.Phase.ATTACKING), Vector2(0.86, 1.22)
-	)
+	assert_eq(CatSpriteSheet.threat_scale(farmer, ThreatState.Phase.TELEGRAPH), Vector2(1.25, 0.72))
+	assert_eq(CatSpriteSheet.threat_scale(farmer, ThreatState.Phase.ATTACKING), Vector2(0.86, 1.22))
 
 
 func test_cat_jump_audio_cue_is_preserved() -> void:
@@ -140,24 +135,16 @@ func test_cat_jump_audio_cue_is_preserved() -> void:
 
 func test_landing_transition_blends_smoothly_from_jump_or_fall_to_walk() -> void:
 	assert_true(
-		CatSpriteSheet.is_landing_transition(
-			CatSpriteSheet.Row.JUMP, CatSpriteSheet.Row.WALK
-		)
+		CatSpriteSheet.is_landing_transition(CatSpriteSheet.Row.JUMP, CatSpriteSheet.Row.WALK)
 	)
 	assert_true(
-		CatSpriteSheet.is_landing_transition(
-			CatSpriteSheet.Row.FALL, CatSpriteSheet.Row.WALK
-		)
+		CatSpriteSheet.is_landing_transition(CatSpriteSheet.Row.FALL, CatSpriteSheet.Row.WALK)
 	)
 	assert_false(
-		CatSpriteSheet.is_landing_transition(
-			CatSpriteSheet.Row.WALK, CatSpriteSheet.Row.WALK
-		)
+		CatSpriteSheet.is_landing_transition(CatSpriteSheet.Row.WALK, CatSpriteSheet.Row.WALK)
 	)
 	assert_false(
-		CatSpriteSheet.is_landing_transition(
-			CatSpriteSheet.Row.WALK, CatSpriteSheet.Row.JUMP
-		)
+		CatSpriteSheet.is_landing_transition(CatSpriteSheet.Row.WALK, CatSpriteSheet.Row.JUMP)
 	)
 	var start_weight: float = CatSpriteSheet.landing_blend_weight(0.0)
 	var quarter_weight: float = CatSpriteSheet.landing_blend_weight(

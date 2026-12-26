@@ -1158,11 +1158,7 @@ func test_finish_zeroes_velocity_and_freezes_position() -> void:
 	session.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
 
 	assert_eq(flight.velocity, Vector2.ZERO, "finish() must zero flight velocity")
-	assert_eq(
-		flight.position,
-		Vector2(1100.0, 400.0),
-		"finish() must freeze lateral position"
-	)
+	assert_eq(flight.position, Vector2(1100.0, 400.0), "finish() must freeze lateral position")
 
 
 func test_scale_altitude_keeps_shadow_anchored_at_ground_z_and_extends_beam() -> void:
