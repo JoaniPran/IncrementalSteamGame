@@ -18,8 +18,7 @@ func test_cat_visual_size_is_at_least_twice_ant() -> void:
 	assert_gte(cat_passive.visual_size.x, ant.visual_size.x * 2.0)
 	assert_gte(cat_passive.visual_size.y, ant.visual_size.y * 2.0)
 	assert_gte(
-		SpriteScaleConfig2D.minimum_cat_base_scale(),
-		SpriteScaleConfig2D.ANT_BASE_SCALE * 2.0
+		SpriteScaleConfig2D.minimum_cat_base_scale(), SpriteScaleConfig2D.ANT_BASE_SCALE * 2.0
 	)
 
 

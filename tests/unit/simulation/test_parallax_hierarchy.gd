@@ -10,34 +10,22 @@ func _load_script(path: String) -> GDScript:
 	return load(path) as GDScript
 
 
-func _make_default_profile() -> Resource:
-	var profile_script: GDScript = _load_script(_PROFILE_PATH)
-	assert_not_null(profile_script, "ParallaxProfile script must exist")
-	if profile_script == null:
-		return null
-
-	var profile: Resource = profile_script.new()
-	if profile.has_method("sanitize"):
-		profile.call("sanitize")
+func _make_default_profile() -> ParallaxProfile:
+	var profile: ParallaxProfile = ParallaxProfile.new()
+	profile.sanitize()
 	return profile
 
 
-func _make_hierarchy() -> RefCounted:
-	var script: GDScript = _load_script(_HIERARCHY_PATH)
-	assert_not_null(script, "ParallaxHierarchy script must exist")
-	if script == null:
-		return null
-	return script.new()
+func _make_hierarchy() -> ParallaxHierarchy:
+	return ParallaxHierarchy.new()
 
 
 func test_sun_and_ground_factors_are_constants() -> void:
-	var hierarchy: RefCounted = _make_hierarchy()
-	var profile: Resource = _make_default_profile()
-	if hierarchy == null or profile == null:
-		return
+	var hierarchy: ParallaxHierarchy = _make_hierarchy()
+	var profile: ParallaxProfile = _make_default_profile()
 
-	assert_almost_eq(float(hierarchy.call("sun_factor", profile)), 0.0, 1e-6)
-	assert_almost_eq(float(hierarchy.call("ground_factor", profile)), 1.0, 1e-6)
+	assert_almost_eq(hierarchy.sun_factor(profile), 0.0, 1e-6)
+	assert_almost_eq(hierarchy.ground_factor(profile), 1.0, 1e-6)
 
 
 func test_profile_factors_are_monotonic_across_slots_and_scales() -> void:
@@ -69,20 +57,18 @@ func test_profile_factors_are_monotonic_across_slots_and_scales() -> void:
 
 
 func test_active_layers_retention_promotion_and_retirement() -> void:
-	var hierarchy: RefCounted = _make_hierarchy()
-	var profile: Resource = _make_default_profile()
-	if hierarchy == null or profile == null:
-		return
+	var hierarchy: ParallaxHierarchy = _make_hierarchy()
+	var profile: ParallaxProfile = _make_default_profile()
 
 	# Scale 1: origin 1 in slots {0, 1, 2}
-	var s1_layers: Array = hierarchy.call("active_layers", 1, profile)
+	var s1_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = hierarchy.active_layers(1, profile)
 	var s1_active: Array = s1_layers.filter(
 		func(l: RefCounted) -> bool: return not bool(l.get(&"retired"))
 	)
 	assert_eq(s1_active.size(), 3, "Scale 1 must have 3 active layers (origin 1 slots 0,1,2)")
 
 	# Scale 2: origin 1 promoted {1, 2} + origin 2 {0, 1, 2}; origin 1 past near is retired
-	var s2_layers: Array = hierarchy.call("active_layers", 2, profile)
+	var s2_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = hierarchy.active_layers(2, profile)
 	var has_new_bg_s2: bool = false
 	var promoted_s1_slots: Array[int] = []
 	var has_retired_s1: bool = false
@@ -104,7 +90,7 @@ func test_active_layers_retention_promotion_and_retirement() -> void:
 	assert_true(has_retired_s1, "Origin 1 layer promoted past near must be retired=true")
 
 	# Scale 3: retains {2, 3}, retires <= 1
-	var s3_layers: Array = hierarchy.call("active_layers", 3, profile)
+	var s3_layers: Array[ParallaxHierarchy.DepthLayerSnapshot] = hierarchy.active_layers(3, profile)
 	for layer: RefCounted in s3_layers:
 		var origin: int = int(layer.get(&"origin_scale"))
 		var retired: bool = bool(layer.get(&"retired"))

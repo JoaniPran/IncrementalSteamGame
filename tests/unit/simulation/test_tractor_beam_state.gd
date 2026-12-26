@@ -716,3 +716,19 @@ func test_compute_effective_width_multiplicative_and_sanitized() -> void:
 		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
 		1e-4
 	)
+
+
+func test_update_beam_color_state_updates_and_sanitizes() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.update_beam_color_state(true, 1.75, 0.65)
+	assert_true(beam.has_active_prey)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 1.75, 1e-6)
+	assert_almost_eq(beam.active_radial_efficiency, 0.65, 1e-6)
+
+	beam.update_beam_color_state(true, NAN, 0.5)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 0.0, 1e-6)
+
+	beam.update_beam_color_state(false, 2.0, 0.4)
+	assert_false(beam.has_active_prey)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 0.0, 1e-6)
+	assert_almost_eq(beam.active_radial_efficiency, 1.0, 1e-6)

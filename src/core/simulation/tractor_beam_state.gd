@@ -122,9 +122,7 @@ func force_off() -> Array[StringName]:
 
 
 func update_beam_color_state(
-	p_has_active_prey: bool,
-	p_heaviest_weight_ratio: float,
-	p_radial_efficiency: float
+	p_has_active_prey: bool, p_heaviest_weight_ratio: float, p_radial_efficiency: float
 ) -> void:
 	has_active_prey = p_has_active_prey
 	if not p_has_active_prey:

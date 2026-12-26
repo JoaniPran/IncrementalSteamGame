@@ -21,8 +21,7 @@ var pulse_warming_scale: float = DEFAULT_PULSE_WARMING_SCALE
 
 
 func _init(
-	p_base_scale: Vector2 = Vector2.ONE,
-	p_zone_reduction_pct: float = DEFAULT_ZONE_REDUCTION_PCT
+	p_base_scale: Vector2 = Vector2.ONE, p_zone_reduction_pct: float = DEFAULT_ZONE_REDUCTION_PCT
 ) -> void:
 	base_scale = p_base_scale
 	zone_reduction_pct = p_zone_reduction_pct
@@ -71,10 +70,7 @@ func set_pulse_warming_scale(p_pulse_scale: float) -> void:
 func compose_scale(tier: int = 1) -> Vector2:
 	var safe_base: Vector2 = sanitized_base_scale()
 	var uniform: float = tier_scale_factor(tier) * sanitized_pulse_warming_scale()
-	return Vector2(
-		safe_base.x * uniform * sanitized_flip_sign(),
-		safe_base.y * uniform
-	)
+	return Vector2(safe_base.x * uniform * sanitized_flip_sign(), safe_base.y * uniform)
 
 
 static func _positive_or_one(value: float) -> float:

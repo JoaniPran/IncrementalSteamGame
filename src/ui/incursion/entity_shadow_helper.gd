@@ -7,7 +7,6 @@ const BASE_ALPHA: float = 0.52
 const MIN_ALPHA: float = 0.18
 const SHADOW_RGB: Color = Color(0.05, 0.07, 0.09, 1.0)
 
-
 const CAT_RADII: Vector2 = Vector2(18.0, 6.0)
 
 
@@ -20,9 +19,7 @@ static func sync_shadow(
 	var shadow: Polygon2D = _get_or_create_shadow(
 		shadows, parent, entity.entity_id, _radii_for_entity(entity)
 	)
-	_sync_shadow_pose(
-		shadow, entity.is_active, entity.position, entity.ground_y, y_sort_base_z
-	)
+	_sync_shadow_pose(shadow, entity.is_active, entity.position, entity.ground_y, y_sort_base_z)
 
 
 ## Hostile cats are ThreatState instances in Zone 1 (transient prey cats use
@@ -34,9 +31,7 @@ static func sync_threat_shadow(
 	threat: ThreatState,
 	y_sort_base_z: int,
 ) -> void:
-	var shadow: Polygon2D = _get_or_create_shadow(
-		shadows, parent, threat.threat_id, CAT_RADII
-	)
+	var shadow: Polygon2D = _get_or_create_shadow(shadows, parent, threat.threat_id, CAT_RADII)
 	_sync_shadow_pose(shadow, true, threat.position, threat.ground_y, y_sort_base_z)
 
 
