@@ -30,8 +30,8 @@ var beam_width_mult: Dictionary = {
 	4: 2.35,
 }
 
-#aumenta el peso máximo levantable (max_weight_capacity) y 
-#reclasifica enemigos de escalas anteriores como presas pasivas 
+#aumenta el peso máximo levantable (max_weight_capacity) y
+#reclasifica enemigos de escalas anteriores como presas pasivas
 #(además de desbloquear la siguiente zona).
 
 var suction_capacity_mult: Dictionary = {
@@ -41,10 +41,10 @@ var suction_capacity_mult: Dictionary = {
 	4: 64.0,
 }
 
-#hace Zoom Out de cámara (1 / framing_scale) con anclaje vertical al horizonte, 
-#ajusta la altitud y límites de vuelo (SafeAirspaceBounds), 
-#escala la velocidad de vuelo para mantener constante el cruce de pantalla, 
-#y escala suavemente suction_power / max_lift_speed (1.0 → 2.1) solo para 
+#hace Zoom Out de cámara (1 / framing_scale) con anclaje vertical al horizonte,
+#ajusta la altitud y límites de vuelo (SafeAirspaceBounds),
+#escala la velocidad de vuelo para mantener constante el cruce de pantalla,
+#y escala suavemente suction_power / max_lift_speed (1.0 → 2.1) solo para
 #compensar que el OVNI vuela más alto.
 
 var framing_scale: Dictionary = {
