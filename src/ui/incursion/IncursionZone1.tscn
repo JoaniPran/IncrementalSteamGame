@@ -1,10 +1,13 @@
-[gd_scene load_steps=6 format=3 uid="uid://gy4ipwbgt07d"]
+[gd_scene load_steps=9 format=3 uid="uid://gy4ipwbgt07d"]
 
 [ext_resource type="Script" uid="uid://bld5u1pc4ihop" path="res://src/ui/incursion/incursion_zone_1.gd" id="1_zone1"]
 [ext_resource type="PackedScene" uid="uid://tso8mvreq6g3" path="res://src/ui/incursion/IncursionHud.tscn" id="2_hud"]
 [ext_resource type="PackedScene" uid="uid://c0xxh5m85aajl" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
-[ext_resource type="Texture2D" path="res://assets/sprites/bio-harvest-2.5D/ufo_closed.png" id="4_ufo1"]
+[ext_resource type="Texture2D" uid="uid://bjecej6f7wuw6" path="res://assets/sprites/bio-harvest-2.5D/ufo_closed.png" id="4_ufo1"]
 [ext_resource type="Texture2D" uid="uid://jrslky6ah27t" path="res://assets/sprites/bio-harvest-2.5D/ufo_shadow.png" id="5_shadow"]
+[ext_resource type="Texture2D" uid="uid://dhle1buwoinfh" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg" id="6_garden_ground"]
+[ext_resource type="Texture2D" uid="uid://dgye4fjyg2gc8" path="res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png" id="7_midground_hills"]
+[ext_resource type="Texture2D" uid="uid://tded08yyttpu" path="res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png" id="8_far_mountains"]
 
 [node name="IncursionZone1" type="Node2D"]
 script = ExtResource("1_zone1")
@@ -12,35 +15,40 @@ script = ExtResource("1_zone1")
 [node name="ZoneCamera" type="Camera2D" parent="."]
 unique_name_in_owner = true
 position = Vector2(960, 540)
-limit_top = 0
+limit_top = -1600
 limit_bottom = 1080
 limit_smoothed = true
 
-[node name="OrbitalSkyLayer" type="Node2D" parent="."]
-unique_name_in_owner = true
-z_index = 1
+[node name="SkyBackgroundCanvas" type="CanvasLayer" parent="."]
+layer = -1
 
-[node name="SkyRect" type="ColorRect" parent="OrbitalSkyLayer"]
-offset_left = -800.0
-offset_top = -400.0
-offset_right = 4640.0
-offset_bottom = 820.0
+[node name="OrbitalSkyLayer" type="Node2D" parent="SkyBackgroundCanvas"]
+unique_name_in_owner = true
+z_index = -30
+
+[node name="SkyRect" type="ColorRect" parent="SkyBackgroundCanvas/OrbitalSkyLayer"]
+offset_left = -200.0
+offset_top = -200.0
+offset_right = 2120.0
+offset_bottom = 1080.0
 color = Color(0.18, 0.44, 0.78, 1)
 
-[node name="OrbitalBand" type="ColorRect" parent="OrbitalSkyLayer"]
-offset_left = -800.0
+[node name="OrbitalBand" type="ColorRect" parent="SkyBackgroundCanvas/OrbitalSkyLayer"]
+offset_left = -200.0
 offset_top = 420.0
-offset_right = 4640.0
-offset_bottom = 820.0
+offset_right = 2120.0
+offset_bottom = 1080.0
 color = Color(0.35, 0.68, 0.92, 1)
 
-[node name="OrbitalMoon" type="Polygon2D" parent="OrbitalSkyLayer"]
+[node name="SunPivot" type="Node2D" parent="SkyBackgroundCanvas/OrbitalSkyLayer"]
+unique_name_in_owner = true
 position = Vector2(1560, 190)
+
+[node name="OrbitalMoon" type="Polygon2D" parent="SkyBackgroundCanvas/OrbitalSkyLayer/SunPivot"]
 color = Color(0.98, 0.94, 0.76, 1)
 polygon = PackedVector2Array(-68, 0, -48, -48, 0, -68, 48, -48, 68, 0, 48, 48, 0, 68, -48, 48)
 
-[node name="OrbitalMoonInk" type="Line2D" parent="OrbitalSkyLayer"]
-position = Vector2(1560, 190)
+[node name="OrbitalMoonInk" type="Line2D" parent="SkyBackgroundCanvas/OrbitalSkyLayer/SunPivot"]
 points = PackedVector2Array(-68, 0, -48, -48, 0, -68, 48, -48, 68, 0, 48, 48, 0, 68, -48, 48)
 closed = true
 width = 4.0
@@ -48,70 +56,54 @@ default_color = Color(0.06, 0.06, 0.08, 1)
 
 [node name="FarHorizonParallax" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 2
+z_index = -20
 
-[node name="FarMountains" type="Polygon2D" parent="FarHorizonParallax"]
-color = Color(0.29, 0.43, 0.62, 1)
-polygon = PackedVector2Array(-600, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2600, 460, 3000, 290, 3400, 450, 3820, 310, 4300, 540, 4300, 620, -600, 620)
-
-[node name="FarMountainsInk" type="Line2D" parent="FarHorizonParallax"]
-points = PackedVector2Array(-600, 540, -120, 320, 260, 460, 640, 280, 1020, 440, 1420, 300, 1820, 450, 2200, 310, 2600, 460, 3000, 290, 3400, 450, 3820, 310, 4300, 540)
-width = 3.5
-default_color = Color(0.06, 0.06, 0.08, 1)
-joint_mode = 2
+[node name="FarMountainsSprite" type="Sprite2D" parent="FarHorizonParallax"]
+texture_repeat = 2
+position = Vector2(0, 90)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("8_far_mountains")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 500)
 
 [node name="MidgroundParallax" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 3
+z_index = -10
 
-[node name="MidHills" type="Polygon2D" parent="MidgroundParallax"]
-color = Color(0.27, 0.57, 0.31, 1)
-polygon = PackedVector2Array(-600, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 525, 2920, 430, 3420, 520, 3920, 435, 4420, 545, 4420, 620, -600, 620)
+[node name="MidgroundHills" type="Sprite2D" parent="MidgroundParallax"]
+texture_repeat = 2
+position = Vector2(0, 80)
+scale = Vector2(0.96, 0.96)
+texture = ExtResource("7_midground_hills")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 500)
 
-[node name="MidHillsInk" type="Line2D" parent="MidgroundParallax"]
-points = PackedVector2Array(-600, 545, 80, 440, 520, 525, 980, 430, 1460, 520, 1920, 435, 2420, 525, 2920, 430, 3420, 520, 3920, 435, 4420, 545)
-width = 3.5
-default_color = Color(0.06, 0.06, 0.08, 1)
-joint_mode = 2
+[node name="ForegroundParallax" type="Node2D" parent="."]
+unique_name_in_owner = true
+z_index = -5
 
-[node name="BarnSilhouette" type="Polygon2D" parent="MidgroundParallax"]
-position = Vector2(360, 470)
-color = Color(0.76, 0.24, 0.22, 1)
-polygon = PackedVector2Array(-48, 70, -48, 0, 0, -34, 48, 0, 48, 70)
-
-[node name="BarnInk" type="Line2D" parent="MidgroundParallax"]
-position = Vector2(360, 470)
-points = PackedVector2Array(-48, 70, -48, 0, 0, -34, 48, 0, 48, 70)
-closed = true
-width = 3.0
-default_color = Color(0.06, 0.06, 0.08, 1)
+[node name="ForegroundStrip" type="Sprite2D" parent="ForegroundParallax"]
+visible = false
+texture_repeat = 2
+position = Vector2(0, 345)
+scale = Vector2(0.96, 0.96)
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 250)
 
 [node name="Ground25DLayer" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 4
 
-[node name="GroundDepthBand" type="Polygon2D" parent="Ground25DLayer"]
-color = Color(0.36, 0.72, 0.28, 1)
-polygon = PackedVector2Array(-200, 540, 4040, 540, 4040, 980, -200, 980)
-
-[node name="GroundMidStrip" type="Polygon2D" parent="Ground25DLayer"]
-color = Color(0.31, 0.64, 0.24, 1)
-polygon = PackedVector2Array(-200, 760, 4040, 760, 4040, 980, -200, 980)
-
-[node name="PerspectiveStripeLeft" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(640, 540, 640, 980)
-width = 3.0
-default_color = Color(0.24, 0.52, 0.19, 0.85)
-
-[node name="PerspectiveStripeCenter" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(1920, 540, 1920, 980)
-width = 3.0
-default_color = Color(0.24, 0.52, 0.19, 0.85)
-
-[node name="PerspectiveStripeRight" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(3200, 540, 3200, 980)
-width = 3.0
-default_color = Color(0.24, 0.52, 0.19, 0.85)
+[node name="GroundDepthBand" type="Sprite2D" parent="Ground25DLayer"]
+texture_repeat = 2
+position = Vector2(0, 540)
+scale = Vector2(0.46875, 0.46875)
+texture = ExtResource("6_garden_ground")
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 8192, 938.667)
 
 [node name="GroundVolumeBase" type="ColorRect" parent="Ground25DLayer"]
 offset_left = -200.0
@@ -120,18 +112,24 @@ offset_right = 4040.0
 offset_bottom = 1280.0
 color = Color(0.36, 0.25, 0.16, 1)
 
-[node name="GroundHorizonInk" type="Line2D" parent="Ground25DLayer"]
-points = PackedVector2Array(-200, 540, 4040, 540)
-width = 4.0
-default_color = Color(0.06, 0.06, 0.08, 1)
-
 [node name="GroundFrontEdgeInk" type="Line2D" parent="Ground25DLayer"]
 points = PackedVector2Array(-200, 980, 4040, 980)
 width = 4.0
 default_color = Color(0.06, 0.06, 0.08, 1)
 
+[node name="HorizonTransitionParallax" type="Node2D" parent="."]
+unique_name_in_owner = true
+z_index = 10
+
+[node name="HorizonTransitionStrip" type="Sprite2D" parent="HorizonTransitionParallax"]
+texture_repeat = 2
+position = Vector2(0, 345)
+scale = Vector2(0.96, 0.96)
+centered = false
+region_enabled = true
+region_rect = Rect2(0, 0, 4000, 250)
+
 [node name="ShadowAndRingLayer" type="Node2D" parent="."]
-z_index = 5
 
 [node name="UfoGroundShadow" type="Sprite2D" parent="ShadowAndRingLayer"]
 unique_name_in_owner = true
@@ -145,9 +143,30 @@ position = Vector2(960, 820)
 color = Color(0.22, 1, 0.48, 0.72)
 polygon = PackedVector2Array(-0.55, 0, -0.39, -12, 0, -17, 0.39, -12, 0.55, 0, 0.39, 12, 0, 17, -0.39, 12)
 
+[node name="OverloadSparks" type="CPUParticles2D" parent="ShadowAndRingLayer"]
+unique_name_in_owner = true
+position = Vector2(960, 820)
+emitting = false
+amount = 18
+lifetime = 0.28
+explosiveness = 0.6
+direction = Vector2(0, -1)
+spread = 75.0
+gravity = Vector2(0, 380)
+initial_velocity_min = 120.0
+initial_velocity_max = 260.0
+scale_amount_min = 2.5
+scale_amount_max = 5.0
+color = Color(1, 0.72, 0.18, 1)
+
 [node name="GroundEntities" type="Node2D" parent="."]
 unique_name_in_owner = true
-z_index = 6
+
+[node name="ThreatLayer" type="Node2D" parent="."]
+unique_name_in_owner = true
+
+[node name="ProjectileLayer" type="Node2D" parent="."]
+unique_name_in_owner = true
 
 [node name="TractorBeam" type="Polygon2D" parent="."]
 unique_name_in_owner = true
@@ -185,6 +204,22 @@ bus = &"SFX"
 [node name="PanicVoice2" type="AudioStreamPlayer" parent="AudioPool"]
 bus = &"SFX"
 
+[node name="CatHissSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="FarmerCockSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="FarmerShotSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
+[node name="CowMooSfx" type="AudioStreamPlayer" parent="AudioPool"]
+unique_name_in_owner = true
+bus = &"SFX"
+
 [node name="UfoNode" type="Node2D" parent="."]
 unique_name_in_owner = true
 z_index = 1200
@@ -192,11 +227,12 @@ position = Vector2(960, 520)
 
 [node name="UfoHullSprite" type="Sprite2D" parent="UfoNode"]
 unique_name_in_owner = true
+position = Vector2(2, -45)
 texture = ExtResource("4_ufo1")
 
 [node name="HatchParticles" type="CPUParticles2D" parent="UfoNode"]
 unique_name_in_owner = true
-position = Vector2(0, 24)
+position = Vector2(0, 143)
 emitting = false
 amount = 14
 lifetime = 0.35

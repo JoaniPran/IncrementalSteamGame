@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods
 extends GutTest
 
 
@@ -21,17 +22,20 @@ func test_require_fresh_press_ignores_held_input_until_released() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 
 	# Held on first frame while require_fresh_press is true -> stays OFF
+	@warning_ignore("return_value_discarded")
 	beam.step(0.05, true, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
 	assert_true(beam.require_fresh_press)
 	assert_false(beam.is_suction_enabled())
 
 	# Release clears require_fresh_press
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	assert_false(beam.require_fresh_press)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
 
 	# Fresh press starts DEPLOYING
+	@warning_ignore("return_value_discarded")
 	beam.step(0.02, true, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.DEPLOYING)
 	assert_true(beam.is_suction_enabled())
@@ -42,25 +46,30 @@ func test_deploy_and_retract_timings_respect_spec_thresholds() -> void:
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 
 	# Clear fresh-press guard
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 
 	# Deploy must complete in < 0.1 s
+	@warning_ignore("return_value_discarded")
 	beam.step(0.03, true, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.DEPLOYING)
 	assert_gt(beam.phase_progress, 0.0)
 	assert_lt(beam.phase_progress, 1.0)
 	assert_true(beam.is_suction_enabled())
 
+	@warning_ignore("return_value_discarded")
 	beam.step(0.07, true, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
 	assert_almost_eq(beam.phase_progress, 1.0, 1e-6)
 	assert_true(beam.is_suction_enabled())
 
 	# Retract must complete in < 0.08 s
+	@warning_ignore("return_value_discarded")
 	beam.step(0.02, false, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.RETRACTING)
 	assert_false(beam.is_suction_enabled())
 
+	@warning_ignore("return_value_discarded")
 	beam.step(0.06, false, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
 	assert_almost_eq(beam.phase_progress, 0.0, 1e-6)
@@ -72,9 +81,12 @@ func test_geometry_follows_tilt_with_vertical_shadow_anchor_and_clips_at_ground(
 	var tilt: float = 0.25
 	var ground_y: float = 820.0
 
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 	for _i: int in range(30):
+		@warning_ignore("return_value_discarded")
 		beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
 
 	# Beam axis converges to coupled_beam_angle(tilt) = clamp(0.25 * 0.5, ±0.18) = 0.125
@@ -104,11 +116,13 @@ func test_uniform_rectangular_column_detection_and_suction_effectiveness() -> vo
 	var ground_y: float = 820.0
 
 	# Inactive beam never detects points
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
 	assert_false(beam.is_point_in_beam(Vector2(960.0, 500.0)))
 	assert_almost_eq(beam.get_suction_effectiveness_at(Vector2(960.0, 500.0)), 0.0, 1e-6)
 
 	# Activate beam
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
 
@@ -143,7 +157,9 @@ func test_suction_effectiveness_respects_min_floor_at_max_altitude_and_overload_
 	beam.effective_vertical_reach = 720.0
 	# Maximum UFO altitude (y = 80.0) over ground_y = 820.0 -> along = 716.0
 	var max_alt_ufo: Vector2 = Vector2(960.0, 80.0)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, max_alt_ufo, 0.0, 820.0)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, max_alt_ufo, 0.0, 820.0)
 
 	var ground_eff: float = beam.get_suction_effectiveness_at(Vector2(960.0, 820.0))
@@ -153,6 +169,7 @@ func test_suction_effectiveness_respects_min_floor_at_max_altitude_and_overload_
 
 	beam.is_overloaded = true
 	assert_true(beam.is_overloaded)
+	@warning_ignore("return_value_discarded")
 	beam.force_off()
 	assert_false(beam.is_overloaded)
 
@@ -161,7 +178,9 @@ func test_captured_entities_released_on_retract_and_block_and_auto_fire() -> voi
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
 
 	var detected: Array[StringName] = [&"cow_01", &"sheep_02"]
@@ -178,6 +197,7 @@ func test_captured_entities_released_on_retract_and_block_and_auto_fire() -> voi
 
 	# Auto-fire keeps beam active without held input
 	beam.auto_fire_enabled = true
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, false, false, ufo_pos, 0.0, 820.0)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
 	beam.register_detected_entities([&"cow_03"])
@@ -192,6 +212,7 @@ func test_captured_entities_released_on_retract_and_block_and_auto_fire() -> voi
 	assert_eq(beam.captured_entity_ids.size(), 0)
 
 	# Direct force_off() contract resets phase, progress, and require_fresh_press
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, false, false, ufo_pos, 0.0, 820.0)
 	beam.register_detected_entities([&"cow_04"])
 	var forced_released: Array[StringName] = beam.force_off()
@@ -254,7 +275,9 @@ func test_body_radius_expands_capture_beyond_center_point() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
 
 	# Default width 180 -> half = 90. A point 95 px from the axis is outside by center.
@@ -269,7 +292,9 @@ func test_get_radial_effort_and_effectiveness_at_edge_vs_center() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
 
 	# half width = 90
@@ -287,7 +312,9 @@ func test_suction_effectiveness_multiplies_vertical_by_radial() -> void:
 	beam.effective_vertical_reach = 400.0
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
 
 	# along = 200 - 164 = 36 -> vertical = 1 - 36/400 = 0.91
@@ -311,7 +338,9 @@ func test_trapezoid_vertices_align_to_hatch_and_ring_at_zero_tilt() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.ACTIVE)
 
@@ -353,9 +382,12 @@ func test_trapezoid_vertices_follow_tilted_axis_with_horizontal_bottom() -> void
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var tilt: float = 0.25
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, tilt, ground_y)
 	for _i: int in range(30):
+		@warning_ignore("return_value_discarded")
 		beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
 
 	var verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
@@ -387,8 +419,10 @@ func test_trapezoid_deploy_interpolates_bottom_base_with_progress() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
 	# Deploy 0.03 s out of 0.06 s -> DEPLOYING at progress 0.5
+	@warning_ignore("return_value_discarded")
 	beam.step(0.03, true, false, ufo_pos, 0.0, ground_y)
 	assert_eq(beam.phase, TractorBeamState.BeamPhase.DEPLOYING)
 
@@ -405,7 +439,9 @@ func test_trapezoid_vertices_empty_when_beam_length_invalid() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	# ground_y above the hatch origin -> beam_length == 0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 100.0)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, 100.0)
 	assert_almost_eq(beam.beam_length, 0.0, 1e-6)
 	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)
@@ -415,10 +451,284 @@ func test_trapezoid_vertices_empty_when_width_invalid() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
 	beam.top_width = 0.0
 	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)
 	beam.top_width = 44.0
 	beam.effective_width = 0.0
 	assert_eq(beam.get_beam_trapezoid_vertices().size(), 0)
+
+
+func test_pendulum_is_composed_and_beam_tilt_mirrors_it() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	assert_not_null(beam.pendulum, "TractorBeamState must compose a BeamPendulumState")
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	assert_almost_eq(
+		beam.beam_tilt_angle_rad,
+		beam.pendulum.angle_rad,
+		1e-9,
+		"beam_tilt_angle_rad must mirror pendulum.angle_rad"
+	)
+
+
+func test_normal_step_drives_pendulum_toward_coupled_target() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	var tilt: float = 0.35
+	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
+		beam.step(0.016, false, false, ufo_pos, tilt, ground_y)
+	var target: float = TractorBeamState.coupled_beam_angle(tilt)
+	assert_almost_eq(
+		beam.beam_tilt_angle_rad, target, 1e-3, "beam angle must converge to the coupled target"
+	)
+
+
+func test_pendulum_overshoot_bounded_by_fraction() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	var tilt: float = 0.35
+	var target: float = TractorBeamState.coupled_beam_angle(tilt)
+	var peak: float = 0.0
+	for _i: int in range(40):
+		@warning_ignore("return_value_discarded")
+		beam.step(0.008, false, false, ufo_pos, tilt, ground_y)
+		peak = maxf(peak, beam.beam_tilt_angle_rad)
+	assert_gt(peak, target, "2nd-order pendulum must overshoot the coupled target")
+	assert_lte(
+		peak,
+		target * (1.0 + BeamPendulumState.OVERSHOOT_FRACTION),
+		"beam overshoot must stay within OVERSHOOT_FRACTION"
+	)
+
+
+func test_freeze_path_freezes_pendulum_and_force_off_without_reset() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
+		beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	var frozen_angle: float = beam.pendulum.angle_rad
+	var frozen_vel: float = beam.pendulum.angular_velocity_rad_per_s
+	assert_gt(absf(frozen_angle), 0.0, "setup must drive the pendulum to a non-zero angle")
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, true, true, ufo_pos, 0.35, ground_y)
+	assert_almost_eq(
+		beam.pendulum.angle_rad, frozen_angle, 1e-9, "freeze path must not advance the pendulum"
+	)
+	assert_almost_eq(
+		beam.pendulum.angular_velocity_rad_per_s, frozen_vel, 1e-9, "freeze path must freeze omega"
+	)
+	assert_eq(beam.phase, TractorBeamState.BeamPhase.OFF)
+	assert_true(beam.require_fresh_press)
+
+
+func test_reset_pendulum_zeroes_angle_and_velocity() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
+		beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	beam.reset_pendulum()
+	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-6)
+	assert_almost_eq(beam.pendulum.angular_velocity_rad_per_s, 0.0, 1e-6)
+
+
+func test_pendulum_level_to_zero_levels_beam_angle() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
+	var ground_y: float = 820.0
+	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
+		beam.step(0.016, false, false, ufo_pos, 0.35, ground_y)
+	assert_gt(absf(beam.pendulum.angle_rad), 0.0, "setup must drive the pendulum away from zero")
+	for _i: int in range(100):
+		beam.pendulum.level_to_zero(0.016)
+		beam.beam_tilt_angle_rad = beam.pendulum.angle_rad
+	assert_almost_eq(beam.pendulum.angle_rad, 0.0, 1e-3)
+	assert_almost_eq(beam.beam_tilt_angle_rad, 0.0, 1e-3)
+
+
+func test_apply_scale_factors_scales_hatch_offset_and_world_origin() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_visual_scale: float = 2.5
+	var beam_width_mult: float = 2.35
+	var framing_scale: float = 2.1
+	beam.apply_scale_factors(ufo_visual_scale, beam_width_mult, framing_scale)
+
+	var expected_offset: Vector2 = TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET * ufo_visual_scale
+	assert_almost_eq(beam.hatch_local_offset.x, expected_offset.x, 1e-6)
+	assert_almost_eq(beam.hatch_local_offset.y, expected_offset.y, 1e-6)
+
+	var ufo_pos: Vector2 = Vector2(960.0, -320.0)
+	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+	var expected_origin: Vector2 = ufo_pos + expected_offset
+	assert_almost_eq(beam.hatch_world_origin.x, expected_origin.x, 1e-4)
+	assert_almost_eq(beam.hatch_world_origin.y, expected_origin.y, 1e-4)
+
+
+func test_apply_scale_factors_vertical_reach_covers_scale_4_ceiling() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var framing_scale: float = 2.1
+	var min_sky_y: float = -720.0
+	var ground_y: float = 820.0
+	beam.apply_scale_factors(
+		2.5, 2.35, framing_scale, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, min_sky_y, ground_y
+	)
+
+	var expected_reach: float = maxf(
+		TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH * framing_scale,
+		(ground_y - min_sky_y) * 1.15
+	)
+	assert_almost_eq(beam.effective_vertical_reach, expected_reach, 1e-4)
+	assert_gt(beam.effective_vertical_reach, ground_y - min_sky_y)
+
+	var ceiling_ufo_pos: Vector2 = Vector2(960.0, min_sky_y)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ceiling_ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.1, true, false, ceiling_ufo_pos, 0.0, ground_y)
+	assert_true(beam.is_point_in_beam(Vector2(960.0, ground_y)))
+	assert_gt(beam.get_suction_effectiveness_at(Vector2(960.0, ground_y)), 0.0)
+
+
+func test_apply_scale_factors_ground_contact_y_matches_ground_across_tilts() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ground_y: float = 820.0
+	beam.apply_scale_factors(
+		2.5, 2.35, 2.1, 1.0, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, -720.0, ground_y
+	)
+
+	var tilts: Array[float] = [-0.35, -0.15, 0.0, 0.2, 0.35]
+	var ufo_pos: Vector2 = Vector2(1200.0, -500.0)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	for tilt: float in tilts:
+		for _i: int in range(25):
+			@warning_ignore("return_value_discarded")
+			beam.step(0.016, true, false, ufo_pos, tilt, ground_y)
+		assert_almost_eq(beam.ground_contact_point.y, ground_y, 1e-4)
+		assert_almost_eq(beam.beam_axis_ground_intersect.y, ground_y, 1e-2)
+		assert_gt(beam.beam_length, 0.0)
+
+
+func test_apply_scale_factors_sanitizes_nan_inf_and_negative_inputs() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.apply_scale_factors(NAN, INF, -2.0, -1.0, NAN, INF, NAN)
+
+	assert_false(is_nan(beam.hatch_local_offset.x) or is_inf(beam.hatch_local_offset.x))
+	assert_false(is_nan(beam.hatch_local_offset.y) or is_inf(beam.hatch_local_offset.y))
+	assert_almost_eq(beam.hatch_local_offset.y, TractorBeamState.DEFAULT_HATCH_LOCAL_OFFSET.y, 1e-6)
+	assert_false(is_nan(beam.effective_width) or is_inf(beam.effective_width))
+	assert_almost_eq(beam.effective_width, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, 1e-6)
+	assert_false(is_nan(beam.effective_vertical_reach) or is_inf(beam.effective_vertical_reach))
+	assert_gte(beam.effective_vertical_reach, TractorBeamState.DEFAULT_EFFECTIVE_VERTICAL_REACH)
+
+
+func test_us4_multiplicative_effective_width_combines_base_scale_and_upgrade() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var beam: TractorBeamState = TractorBeamState.new()
+	var base_width: float = 180.0
+	var upgrade_width_mult: float = 1.35
+
+	for scale_level: int in range(
+		ScaleProgressionConfig.MIN_SCALE, ScaleProgressionConfig.MAX_SCALE + 1
+	):
+		var ufo_scale: float = config.get_ufo_visual_scale(scale_level)
+		var beam_mult: float = config.get_beam_width_mult(scale_level)
+		var framing: float = config.get_framing_scale(scale_level)
+		beam.apply_scale_factors(
+			ufo_scale, beam_mult, framing, upgrade_width_mult, base_width, 80.0, 820.0
+		)
+		var expected_width: float = base_width * beam_mult * upgrade_width_mult
+		assert_almost_eq(
+			beam.effective_width,
+			expected_width,
+			1e-4,
+			(
+				"Scale %d effective_width must equal base * beam_width_mult * upgrade_width_mult"
+				% scale_level
+			)
+		)
+
+
+func test_us4_reduced_relative_weight_traction_with_suction_capacity_mult() -> void:
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var beam: TractorBeamState = TractorBeamState.new()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var ground_y: float = 820.0
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_y)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_y)
+
+	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	heavy_cfg.species_id = &"prior_scale_truck"
+	heavy_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.is_organic = false
+	heavy_cfg.effective_mass = BigNumber.from_non_negative(2.0)
+	heavy_cfg.weight_ratio = 2.0
+	heavy_cfg.scrap_base = BigNumber.from_non_negative(10.0)
+
+	# Scale 1: suction_capacity_mult = 1.0 -> mass 2.0 exceeds base capacity 1.0 (overloaded)
+	var ctrl_s1: AbductionLoopController = AbductionLoopController.new()
+	ctrl_s1.params.max_weight_capacity = 1.0 * config.get_suction_capacity_mult(1)
+	var ent_s1: TerrainEntityState = TerrainEntityState.new()
+	ent_s1.reset(&"truck_s1", heavy_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0)
+	ctrl_s1.register_entity(ent_s1)
+	@warning_ignore("return_value_discarded")
+	ctrl_s1.step(0.05, ufo_pos, beam, false)
+	assert_true(ent_s1.is_overloaded, "At Scale 1, mass 2.0 must be overloaded")
+	assert_eq(ent_s1.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+	# Scale 2: suction_capacity_mult = 2.5 -> mass 2.0 is now easily lifted (ABDUCTING)
+	var ctrl_s2: AbductionLoopController = AbductionLoopController.new()
+	var mult_s2: float = config.get_suction_capacity_mult(2)
+	ctrl_s2.params.max_weight_capacity = 1.0 * mult_s2
+	var ent_s2: TerrainEntityState = TerrainEntityState.new()
+	ent_s2.reset(&"truck_s2", heavy_cfg, Vector2(960.0, ground_y), ground_y, 700.0, 1200.0, 1.0)
+	ctrl_s2.register_entity(ent_s2)
+	@warning_ignore("return_value_discarded")
+	ctrl_s2.step(0.05, ufo_pos, beam, false)
+	assert_false(ent_s2.is_overloaded, "At Scale 2, prior-scale mass 2.0 must not be overloaded")
+	assert_eq(ent_s2.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(ent_s2.position.y, ground_y, "Prior-scale entity must lift off ground at Scale 2")
+
+
+func test_compute_effective_width_multiplicative_and_sanitized() -> void:
+	assert_almost_eq(TractorBeamState.compute_effective_width(140.0, 1.5, 2.0), 420.0, 1e-4)
+	assert_almost_eq(
+		TractorBeamState.compute_effective_width(NAN, -1.0, INF),
+		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+		1e-4
+	)
+
+
+func test_update_beam_color_state_updates_and_sanitizes() -> void:
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.update_beam_color_state(true, 1.75, 0.65)
+	assert_true(beam.has_active_prey)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 1.75, 1e-6)
+	assert_almost_eq(beam.active_radial_efficiency, 0.65, 1e-6)
+
+	beam.update_beam_color_state(true, NAN, 0.5)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 0.0, 1e-6)
+
+	beam.update_beam_color_state(false, 2.0, 0.4)
+	assert_false(beam.has_active_prey)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 0.0, 1e-6)
+	assert_almost_eq(beam.active_radial_efficiency, 1.0, 1e-6)

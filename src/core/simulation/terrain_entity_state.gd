@@ -24,6 +24,8 @@ var panic_phase_rad: float = 0.0
 var visual_rotation_rad: float = 0.0
 var visual_scale: Vector2 = Vector2.ONE
 var active_voice_slot: int = -1
+var active_tension_slot: int = -1
+var abduction_elapsed_sec: float = 0.0
 
 
 func reset(
@@ -57,6 +59,12 @@ func reset(
 	visual_rotation_rad = 0.0
 	visual_scale = Vector2.ONE
 	active_voice_slot = -1
+	active_tension_slot = -1
+	abduction_elapsed_sec = 0.0
+
+
+func is_inorganic() -> bool:
+	return config != null and config.kind == EntitySpeciesConfig.EntityKind.INORGANIC
 
 
 static func _is_finite(value: float) -> bool:

@@ -1,4 +1,4 @@
-# gdlint:disable=max-public-methods
+# gdlint:disable=max-public-methods,max-file-lines
 extends Node
 
 signal screen_requested(target_screen: Screen)
@@ -35,6 +35,32 @@ signal incursion_retreat_started(reason: IncursionSession.FinishReason)
 signal incursion_invulnerability_changed(is_invulnerable: bool)
 signal debug_panel_toggled(is_visible: bool)
 signal debug_action_executed(result: DebugActionResult)
+@warning_ignore("unused_signal")
+signal scrap_collected(amount: BigNumber, pending_scrap: BigNumber, effective_scrap: BigNumber)
+signal scale_evolution_started(from_scale: int, to_scale: int)
+signal scale_evolution_reanchored(from_scale: int, to_scale: int)
+signal scale_evolution_progressed(
+	progress: float, visual_scale: float, beam_width_mult: float, framing_scale: float
+)
+signal scale_evolution_completed(new_scale: int)
+@warning_ignore("unused_signal")
+signal incursion_hud_scrap_updated(
+	pending_scrap: BigNumber, current_scale: int, progress_ratio: float
+)
+signal zone_selection_changed(zone_id: StringName, is_unlocked: bool)
+signal threat_telegraph_started(threat_id: StringName, threat_kind: int, position: Vector2)
+signal threat_attack_launched(threat_id: StringName, threat_kind: int, position: Vector2)
+signal threat_reclassified_passive(threat_id: StringName, species_id: StringName)
+signal projectile_spawned(projectile_id: StringName, position: Vector2, velocity: Vector2)
+signal ufo_threat_hit(
+	damage_percent: float,
+	new_integrity_percent: float,
+	lost_biomass: BigNumber,
+	lost_scrap: BigNumber
+)
+signal parallax_hierarchy_changed(
+	active_scale: int, layers: Array[ParallaxHierarchy.DepthLayerSnapshot]
+)
 
 enum Screen {
 	MAIN_MENU = 0,
@@ -54,6 +80,10 @@ const BUS_MASTER: StringName = &"Master"
 const BUS_MUSIC: StringName = &"Music"
 const BUS_SFX: StringName = &"SFX"
 const DEBUG_TOOLS_SETTING_PATH: String = "debug/tools/enable_debug_tools"
+const PARALLAX_PROFILE_GARDEN_PATH: String = "res://src/data/parallax/garden_micro.tres"
+const PARALLAX_PROFILE_FARM_PATH: String = "res://src/data/parallax/farm_small.tres"
+const ZONE_1_DEFINITION_PATH: String = "res://src/data/zones/zone_1_micro_garden.tres"
+const ZONE_2_DEFINITION_PATH: String = "res://src/data/zones/zone_2_farm.tres"
 const UPGRADE_RESOURCE_PATHS: Array[String] = [
 	"res://src/data/upgrades/suction_force.tres",
 	"res://src/data/upgrades/metabolism.tres",
@@ -82,6 +112,8 @@ var _debug_tools_enabled: bool = (
 )
 var _debug_panel_visible: bool = false
 var _active_modal_count: int = 0
+var _parallax_hierarchy: ParallaxHierarchy = ParallaxHierarchy.new()
+var _active_parallax_profile: ParallaxProfile = null
 
 
 func _ready() -> void:
@@ -218,11 +250,18 @@ func start_new_game(confirmed_overwrite: bool = false) -> bool:
 	_game_state = GameState.create_new_game(_clock.now_utc())
 	_startup_save_status = SaveEnvelope.StartupSaveStatus.LOADED_PRIMARY
 	_active_incursion = IncursionSession.create_zone_1()
+	_active_incursion.configure_scale_progression(
+		_game_state.scale_level,
+		_game_state.irreversible_scrap_floor,
+		_active_incursion.scale_progression_config
+	)
 	_apply_upgrade_snapshot()
+	_active_parallax_profile = _resolve_parallax_profile(_game_state.active_zone)
 	_begin_active_antimatter()
 	_persist_reset(_game_state)
 	state_changed.emit(_game_state.duplicate_state())
 	incursion_started.emit(_active_incursion.duplicate_state())
+	_emit_parallax_hierarchy_changed()
 	_current_screen = Screen.INCURSION_ZONE_1
 	screen_requested.emit(Screen.INCURSION_ZONE_1)
 	return true
@@ -232,10 +271,23 @@ func start_incursion() -> bool:
 	_ensure_dependencies()
 	if _game_state == null:
 		return false
-	_active_incursion = IncursionSession.create_zone_1()
+	var target_zone: StringName = _game_state.active_zone
+	if not _game_state.is_zone_unlocked(target_zone):
+		return false
+	if target_zone == GameState.ZONE_2_FARM:
+		_active_incursion = IncursionSession.new(GameState.ZONE_2_FARM, 1.35)
+	else:
+		_active_incursion = IncursionSession.create_zone_1()
+	_active_incursion.configure_scale_progression(
+		_game_state.scale_level,
+		_game_state.irreversible_scrap_floor,
+		_active_incursion.scale_progression_config
+	)
 	_apply_upgrade_snapshot()
+	_active_parallax_profile = _resolve_parallax_profile(target_zone)
 	_begin_active_antimatter()
 	incursion_started.emit(_active_incursion.duplicate_state())
+	_emit_parallax_hierarchy_changed()
 	_current_screen = Screen.INCURSION_ZONE_1
 	screen_requested.emit(Screen.INCURSION_ZONE_1)
 	return true
@@ -292,6 +344,24 @@ func _close_incursion(
 	return true
 
 
+func get_highest_unlocked_zone() -> StringName:
+	_ensure_dependencies()
+	if _game_state == null:
+		return GameState.ZONE_1_MICRO_GARDEN
+	return _game_state.get_highest_unlocked_zone()
+
+
+func select_incursion_zone(zone_id: StringName) -> bool:
+	_ensure_dependencies()
+	if _game_state == null:
+		return false
+	if not _game_state.select_zone(zone_id):
+		return false
+	zone_selection_changed.emit(zone_id, true)
+	state_changed.emit(_game_state.duplicate_state())
+	return true
+
+
 func purchase_upgrade(upgrade_id: StringName) -> bool:
 	_ensure_dependencies()
 	if _game_state == null or not _upgrade_catalog.has(upgrade_id):
@@ -321,8 +391,10 @@ func perform_prestige(earned_chromosomes: BigNumber) -> bool:
 		earned_chromosomes, _upgrade_catalog, _clock.now_utc()
 	)
 	_persist_reset(_game_state)
+	_active_parallax_profile = _resolve_parallax_profile(_game_state.active_zone)
 	prestige_completed.emit(_game_state.mutant_chromosomes)
 	state_changed.emit(_game_state.duplicate_state())
+	_emit_parallax_hierarchy_changed()
 	return true
 
 
@@ -380,11 +452,14 @@ func get_tracked_antimatter_seconds() -> float:
 func _apply_upgrade_snapshot() -> void:
 	if _active_incursion == null or _game_state == null:
 		return
-	var base: IncursionAbductionParams = _active_incursion.abduction_controller.params
+	var base: IncursionAbductionParams = IncursionAbductionParams.new()
+	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
 	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
 		base,
 		_game_state.get_upgrade_level(&"suction_force"),
-		_game_state.get_upgrade_level(&"metabolism")
+		_game_state.get_upgrade_level(&"metabolism"),
+		factors.suction_capacity_mult,
+		factors.framing_scale
 	)
 	_active_incursion.abduction_controller.set_params(resolved)
 
@@ -431,6 +506,7 @@ func step_incursion_controls(
 ) -> void:
 	if _active_incursion == null:
 		return
+	_step_scale_progression(delta)
 	if _current_screen != Screen.INCURSION_ZONE_1:
 		_force_active_beam_off()
 		return
@@ -440,6 +516,17 @@ func step_incursion_controls(
 	var released: Array[StringName] = _active_incursion.step_frame(
 		delta, mouse_world_pos, keyboard_dir, beam_held
 	)
+	if (
+		_game_state != null
+		and _active_incursion != null
+		and _active_incursion.scale_progression_config != null
+	):
+		var max_scale: int = mini(ScaleProgressionConfig.MAX_SCALE, GameState.MAX_SCALE_LEVEL)
+		var post_target: int = _active_incursion.scale_progression_config.resolve_target_scale(
+			_game_state.scale_level, get_effective_scrap(), max_scale
+		)
+		if post_target > _game_state.scale_level:
+			_step_scale_progression(0.0)
 	if _active_incursion.beam_state.phase != prev_phase:
 		tractor_beam_phase_changed.emit(
 			_active_incursion.beam_state.phase, _active_incursion.beam_state.is_suction_enabled()
@@ -449,6 +536,7 @@ func step_incursion_controls(
 	if not released.is_empty():
 		tractor_beam_entities_released.emit(released)
 	_emit_abduction_frame_events(prev_streak)
+	_emit_threat_frame_events()
 
 
 func _emit_abduction_frame_events(prev_streak: int) -> void:
@@ -476,6 +564,71 @@ func _emit_abduction_frame_events(prev_streak: int) -> void:
 	var current_streak: int = _active_incursion.abduction_controller.manual_streak
 	if current_streak != prev_streak:
 		incursion_streak_changed.emit(current_streak)
+
+
+func _emit_threat_frame_events() -> void:
+	if _active_incursion == null:
+		return
+	var t_events: ThreatFrameEvents = _active_incursion.get_last_threat_events()
+	if t_events == null or t_events.is_empty():
+		return
+	for entry: Dictionary in t_events.telegraph_started:
+		var t_id_var: Variant = entry.get("threat_id", &"")
+		var t_id: StringName = t_id_var if t_id_var is StringName else &""
+		var kind_var: Variant = entry.get("threat_kind", 0)
+		var kind: int = kind_var if kind_var is int else 0
+		var pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var pos: Vector2 = pos_var if pos_var is Vector2 else Vector2.ZERO
+		threat_telegraph_started.emit(t_id, kind, pos)
+	for entry: Dictionary in t_events.attack_launched:
+		var a_id_var: Variant = entry.get("threat_id", &"")
+		var a_id: StringName = a_id_var if a_id_var is StringName else &""
+		var a_kind_var: Variant = entry.get("threat_kind", 0)
+		var a_kind: int = a_kind_var if a_kind_var is int else 0
+		var a_pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var a_pos: Vector2 = a_pos_var if a_pos_var is Vector2 else Vector2.ZERO
+		threat_attack_launched.emit(a_id, a_kind, a_pos)
+	for entry: Dictionary in t_events.reclassified_passive:
+		var r_id_var: Variant = entry.get("threat_id", &"")
+		var r_id: StringName = r_id_var if r_id_var is StringName else &""
+		var sp_var: Variant = entry.get("species_id", &"")
+		var sp_id: StringName = sp_var if sp_var is StringName else &""
+		threat_reclassified_passive.emit(r_id, sp_id)
+	for entry: Dictionary in t_events.projectiles_spawned:
+		var p_id_var: Variant = entry.get("projectile_id", &"")
+		var p_id: StringName = p_id_var if p_id_var is StringName else &""
+		var p_pos_var: Variant = entry.get("position", Vector2.ZERO)
+		var p_pos: Vector2 = p_pos_var if p_pos_var is Vector2 else Vector2.ZERO
+		var p_vel_var: Variant = entry.get("velocity", Vector2.ZERO)
+		var p_vel: Vector2 = p_vel_var if p_vel_var is Vector2 else Vector2.ZERO
+		projectile_spawned.emit(p_id, p_pos, p_vel)
+	for entry: Dictionary in t_events.ufo_hits:
+		if _active_incursion == null:
+			break
+		var dmg: float = _variant_to_float(entry.get("damage_percent", 0.0), 0.0)
+		var hit_result: Dictionary = _active_incursion.apply_threat_hit(dmg)
+		if hit_result.get("applied", false):
+			var new_integrity: float = _variant_to_float(
+				hit_result.get("new_integrity_percent", _active_incursion.ufo_integrity_percent),
+				_active_incursion.ufo_integrity_percent
+			)
+			var lost_bio_var: Variant = hit_result.get("lost_biomass", null)
+			var lost_bio: BigNumber = (
+				lost_bio_var if lost_bio_var is BigNumber else BigNumber.zero()
+			)
+			var lost_scrap_var: Variant = hit_result.get("lost_scrap", null)
+			var lost_scrap: BigNumber = (
+				lost_scrap_var if lost_scrap_var is BigNumber else BigNumber.zero()
+			)
+			ufo_threat_hit.emit(dmg, new_integrity, lost_bio, lost_scrap)
+			incursion_streak_changed.emit(0)
+			incursion_biomass_changed.emit(
+				_active_incursion.pending_biomass,
+				_active_incursion.pending_biomass.format_display()
+			)
+			if hit_result.get("triggered_abort", false):
+				abort_incursion_emergency()
+				break
 
 
 static func _variant_to_float(val: Variant, fallback: float) -> float:
@@ -750,6 +903,14 @@ func execute_debug_action(action: DebugHarnessController.Action) -> DebugActionR
 		_game_state = result.next_state
 		state_changed.emit(_game_state)
 
+		if action == DebugHarnessController.Action.ADVANCE_SCALE and _active_incursion != null:
+			_active_incursion.current_scale_level = _game_state.scale_level
+			@warning_ignore("return_value_discarded")
+			_active_incursion.on_scale_level_changed(_active_incursion.current_scale_level)
+			_apply_upgrade_snapshot()
+			_emit_threat_frame_events()
+			_emit_parallax_hierarchy_changed()
+
 	if (
 		action == DebugHarnessController.Action.REFILL_ANTIMATTER
 		and _active_incursion != null
@@ -782,23 +943,23 @@ func _load_upgrade_catalog() -> void:
 
 
 func _persist_cycle_update(state: GameState) -> void:
-	var err: Error = _save_store.write_cycle_update(state)
-	if err == OK:
-		save_completed.emit(state.last_saved_utc)
-	else:
-		var msg: String = "No se pudo guardar el progreso en disco."
-		save_failed.emit(err, msg)
-		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, msg)
+	_emit_persist_result(
+		_save_store.write_cycle_update(state), state, "No se pudo guardar el progreso en disco."
+	)
 
 
 func _persist_reset(state: GameState) -> void:
-	var err: Error = _save_store.write_reset(state)
+	_emit_persist_result(
+		_save_store.write_reset(state), state, "No se pudo guardar el reinicio de partida en disco."
+	)
+
+
+func _emit_persist_result(err: Error, state: GameState, fail_msg: String) -> void:
 	if err == OK:
 		save_completed.emit(state.last_saved_utc)
 	else:
-		var msg: String = "No se pudo guardar el reinicio de partida en disco."
-		save_failed.emit(err, msg)
-		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, msg)
+		save_failed.emit(err, fail_msg)
+		notice_emitted.emit(NoticeKind.SAVE_WRITE_FAILED, fail_msg)
 
 
 func _apply_audio_settings(state: SettingsState) -> void:
@@ -815,3 +976,175 @@ func _apply_bus_volume(bus_name: StringName, percent: int) -> void:
 	AudioServer.set_bus_mute(idx, clamped == 0)
 	if clamped > 0:
 		AudioServer.set_bus_volume_db(idx, linear_to_db(float(clamped) / 100.0))
+
+
+func get_current_scale_level() -> int:
+	if _active_incursion != null:
+		return _active_incursion.current_scale_level
+	if _game_state != null:
+		return _game_state.scale_level
+	return GameState.MIN_SCALE_LEVEL
+
+
+func get_active_scale_factors() -> ScaleEvolutionTransition.ScaleFactors:
+	if _active_incursion != null:
+		var st: ScaleEvolutionTransition = _active_incursion.scale_transition
+		if st != null and st.is_active and st.current_factors != null:
+			return st.current_factors.duplicate_factors()
+		var cfg: ScaleProgressionConfig = (
+			_active_incursion.scale_progression_config
+			if _active_incursion.scale_progression_config != null
+			else ScaleProgressionConfig.new()
+		)
+		return ScaleEvolutionTransition.ScaleFactors.from_config(
+			cfg, _active_incursion.current_scale_level
+		)
+	var default_cfg: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	return ScaleEvolutionTransition.ScaleFactors.from_config(default_cfg, get_current_scale_level())
+
+
+func get_active_drone_scale_mult() -> float:
+	return get_active_scale_factors().drone_scale_mult
+
+
+func get_effective_beam_width() -> float:
+	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
+	return TractorBeamState.compute_effective_width(
+		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, factors.beam_width_mult, 1.0
+	)
+
+
+func get_effective_suction_capacity_mult() -> float:
+	return get_active_scale_factors().suction_capacity_mult
+
+
+func get_active_parallax_layers() -> Array[ParallaxHierarchy.DepthLayerSnapshot]:
+	var zone_id: StringName = (
+		_game_state.active_zone if _game_state != null else GameState.ZONE_1_MICRO_GARDEN
+	)
+	var profile: ParallaxProfile = (
+		_active_parallax_profile
+		if _active_parallax_profile != null
+		else _resolve_parallax_profile(zone_id)
+	)
+	return _parallax_hierarchy.active_layers(get_current_scale_level(), profile)
+
+
+func _resolve_parallax_profile(zone_id: StringName) -> ParallaxProfile:
+	var zone_path: String = (
+		ZONE_2_DEFINITION_PATH if zone_id == GameState.ZONE_2_FARM else ZONE_1_DEFINITION_PATH
+	)
+	var zone_res: Resource = ResourceLoader.load(zone_path)
+	if zone_res is ZoneDefinition:
+		var zone_def: ZoneDefinition = zone_res
+		if zone_def.parallax_profile != null:
+			var linked: ParallaxProfile = zone_def.parallax_profile
+			if linked.depth_slots.is_empty():
+				linked.sanitize()
+			return linked
+	var path: String = (
+		PARALLAX_PROFILE_FARM_PATH
+		if zone_id == GameState.ZONE_2_FARM
+		else PARALLAX_PROFILE_GARDEN_PATH
+	)
+	var res: Resource = ResourceLoader.load(path)
+	if res is ParallaxProfile:
+		var profile: ParallaxProfile = res
+		if profile.depth_slots.is_empty():
+			profile.sanitize()
+		return profile
+	var fallback: ParallaxProfile = ParallaxProfile.new()
+	fallback.sanitize()
+	return fallback
+
+
+func _emit_parallax_hierarchy_changed() -> void:
+	var active_scale: int = get_current_scale_level()
+	parallax_hierarchy_changed.emit(active_scale, get_active_parallax_layers())
+
+
+func get_irreversible_scrap_floor() -> BigNumber:
+	if _game_state != null and _game_state.irreversible_scrap_floor != null:
+		return _game_state.irreversible_scrap_floor
+	return BigNumber.zero()
+
+
+func get_effective_scrap() -> BigNumber:
+	var base: BigNumber = BigNumber.zero()
+	if _game_state != null:
+		var s: BigNumber = _game_state.scrap if _game_state.scrap != null else BigNumber.zero()
+		var f: BigNumber = get_irreversible_scrap_floor()
+		base = BigNumber.max_val(s, f)
+	if _active_incursion != null and _active_incursion.pending_scrap != null:
+		return base.add(_active_incursion.pending_scrap)
+	return base
+
+
+func abort_incursion_emergency() -> void:
+	if _active_incursion == null:
+		return
+	_active_incursion.finish(IncursionSession.FinishReason.ABORTO_EMERGENCIA)
+	if _game_state != null:
+		_game_state = _game_state.liquidate_incursion(
+			_active_incursion, IncursionSession.FinishReason.ABORTO_EMERGENCIA, _clock.now_utc()
+		)
+		_persist_cycle_update(_game_state)
+		state_changed.emit(_game_state)
+	_active_incursion = null
+	incursion_ended.emit(true)
+	request_screen(Screen.MOTHERSHIP)
+
+
+func _step_scale_progression(delta: float) -> void:
+	if _active_incursion == null:
+		return
+	var prev_scale: int = (
+		_game_state.scale_level if _game_state != null else _active_incursion.current_scale_level
+	)
+	var effective_scrap: BigNumber = get_effective_scrap()
+	if _active_incursion.scale_progression_config != null:
+		var max_scale: int = mini(ScaleProgressionConfig.MAX_SCALE, GameState.MAX_SCALE_LEVEL)
+		var target_scale: int = _active_incursion.scale_progression_config.resolve_target_scale(
+			prev_scale, effective_scrap, max_scale
+		)
+		if target_scale > prev_scale:
+			_active_incursion.current_scale_level = target_scale
+			var reanchored: bool = false
+			var st_ref: ScaleEvolutionTransition = _active_incursion.scale_transition
+			if st_ref != null:
+				if not st_ref.is_active or st_ref.to_scale != target_scale:
+					reanchored = st_ref.start(
+						prev_scale, target_scale, _active_incursion.scale_progression_config
+					)
+			if _game_state != null:
+				_game_state.scale_level = maxi(_game_state.scale_level, target_scale)
+				_game_state.irreversible_scrap_floor = BigNumber.max_val(
+					_game_state.irreversible_scrap_floor, effective_scrap
+				)
+				_persist_cycle_update(_game_state)
+			if reanchored:
+				scale_evolution_reanchored.emit(prev_scale, target_scale)
+			else:
+				scale_evolution_started.emit(prev_scale, target_scale)
+			@warning_ignore("return_value_discarded")
+			_active_incursion.on_scale_level_changed(target_scale)
+			_apply_upgrade_snapshot()
+			_emit_threat_frame_events()
+			_emit_parallax_hierarchy_changed()
+
+	var st: ScaleEvolutionTransition = _active_incursion.scale_transition
+	if st != null and st.is_active:
+		var completed: bool = _active_incursion.step_scale_transition(delta)
+		_apply_upgrade_snapshot()
+		var factors: ScaleEvolutionTransition.ScaleFactors = st.current_factors
+		(
+			scale_evolution_progressed
+			. emit(
+				st.progress,
+				factors.ufo_visual_scale,
+				factors.beam_width_mult,
+				factors.framing_scale,
+			)
+		)
+		if completed:
+			scale_evolution_completed.emit(_active_incursion.current_scale_level)

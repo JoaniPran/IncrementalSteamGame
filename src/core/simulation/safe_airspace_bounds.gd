@@ -52,6 +52,10 @@ func _init(
 	horizontal_bounded = p_horizontal_bounded
 
 
+## Computes navigable airspace bounds scaled proportionally by framing_scale and ufo_visual_scale.
+## Spec: specs/008-dynamic-camera-ufo-scaling/data-model.md
+## (SafeAirspaceBounds.min_x, SafeAirspaceBounds.max_x, SafeAirspaceBounds.min_y,
+## SafeAirspaceBounds.max_y, SafeAirspaceBounds.ground_y).
 static func from_viewport(
 	viewport_size: Vector2 = DEFAULT_VIEWPORT_SIZE,
 	framing_scale: float = 1.0,
@@ -60,6 +64,8 @@ static func from_viewport(
 	top_margin: float = DEFAULT_TOP_MARGIN,
 	min_altitude_above_ground: float = DEFAULT_MIN_ALTITUDE_ABOVE_GROUND,
 	horizontal_bounded: bool = true,
+	ufo_visual_scale: float = 1.0,
+	camera_center_x: float = NAN,
 ) -> SafeAirspaceBounds:
 	var safe_viewport: Vector2 = viewport_size
 	if (
@@ -74,6 +80,10 @@ static func from_viewport(
 	if not _is_finite(safe_scale) or safe_scale <= 0.0:
 		safe_scale = 1.0
 
+	var safe_ufo_scale: float = ufo_visual_scale
+	if not _is_finite(safe_ufo_scale) or safe_ufo_scale <= 0.0:
+		safe_ufo_scale = 1.0
+
 	var safe_ground: float = p_ground_y if _is_finite(p_ground_y) else DEFAULT_GROUND_Y
 	var safe_h_margin: float = (
 		maxf(horizontal_margin, 0.0) if _is_finite(horizontal_margin) else DEFAULT_HORIZONTAL_MARGIN
@@ -87,15 +97,15 @@ static func from_viewport(
 		else DEFAULT_MIN_ALTITUDE_ABOVE_GROUND
 	)
 
-	var visible_size: Vector2 = safe_viewport / safe_scale
-	var center_x: float = safe_viewport.x * 0.5
+	var visible_size: Vector2 = safe_viewport * safe_scale
+	var center_x: float = camera_center_x if _is_finite(camera_center_x) else safe_viewport.x * 0.5
 	var half_visible_w: float = visible_size.x * 0.5
-	var scaled_h_margin: float = safe_h_margin / safe_scale
-	var scaled_top_margin: float = safe_top_margin / safe_scale
+	var scaled_h_margin: float = safe_h_margin * safe_scale
+	var scaled_top_margin: float = safe_top_margin * safe_scale
 
 	var new_min_x: float = center_x - half_visible_w + scaled_h_margin
 	var new_max_x: float = center_x + half_visible_w - scaled_h_margin
-	var new_max_y: float = safe_ground - safe_min_alt
+	var new_max_y: float = safe_ground - (safe_min_alt * safe_ufo_scale)
 	var ground_ratio: float = safe_ground / safe_viewport.y
 	var visible_top: float = safe_ground - visible_size.y * ground_ratio
 	var new_min_y: float = visible_top + scaled_top_margin

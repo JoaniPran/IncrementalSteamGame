@@ -47,7 +47,7 @@ func test_us2_full_liquidation_cycle_after_antimatter_depletion() -> void:
 		return
 	var baseline_scale: int = initial_state.scale_level
 	var biomass_gain: BigNumber = BigNumber.try_parse(1.25, 3)
-	var scrap_gain: BigNumber = BigNumber.try_parse(7.5, 2)
+	var scrap_gain: BigNumber = BigNumber.try_parse(2.5, 2)
 	incursion.add_pending_loot(biomass_gain, scrap_gain)
 	var entity: TerrainEntityState = _make_abducting_entity(
 		incursion, &"cow_liquidate_01", incursion.ufo_spawn_anchor + Vector2(0.0, 40.0)

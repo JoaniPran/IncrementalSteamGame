@@ -1,3 +1,4 @@
+# gdlint:disable=max-file-lines
 extends GutTest
 
 const GameSessionScript = preload("res://src/services/game_session.gd")
@@ -569,7 +570,7 @@ func test_us1_tractor_beam_blocked_outside_incursion_zone_1() -> void:
 
 	# Before starting incursion (MAIN_MENU), controls are safely ignored
 	session.call("step_incursion_controls", 0.1, Vector2(960.0, 140.0), Vector2.ZERO, true)
-	assert_null(session.call("get_active_incursion"))
+	assert_true(session.call("get_active_incursion") == null)
 
 	# Start incursion, then complete it to move to MOTHERSHIP
 	assert_true(_variant_is_true(session.call("start_new_game", false)))
@@ -612,11 +613,11 @@ func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> vo
 	assert_true(_variant_is_true(session.call("start_new_game", false)))
 	var incursion: IncursionSession = session.call("get_active_incursion")
 	assert_not_null(incursion)
-	var raw_flight: Variant = incursion.get("flight_state")
-	assert_not_null(raw_flight, "Active incursion must expose flight_state for US2")
+	var flight: UfoFlightState = incursion.flight_state
+	assert_not_null(flight, "Active incursion must expose flight_state for US2")
 
 	if (
-		raw_flight == null
+		flight == null
 		or not session.has_method("set_ufo_tilt_angle")
 		or not session.has_method("set_incursion_framing_scale")
 	):
@@ -626,20 +627,21 @@ func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> vo
 
 	# Future contract commands propagate tilt_angle_rad and framing_scale
 	session.call("set_ufo_tilt_angle", 0.3)
-	assert_almost_eq(float(raw_flight.get("tilt_angle_rad")), 0.3, 1e-6)
+	assert_almost_eq(flight.tilt_angle_rad, 0.3, 1e-6)
 	session.call("set_incursion_framing_scale", 0.5)
-	assert_almost_eq(float(raw_flight.get("framing_scale")), 0.5, 1e-6)
+	assert_almost_eq(flight.framing_scale, 0.5, 1e-6)
 	assert_almost_eq(incursion.framing_scale, 0.5, 1e-6)
 
 	# Active flight moves UFO, then Pause blocks flight
 	session.call("step_incursion_controls", 0.05, Vector2(1300.0, 300.0), Vector2.ZERO, false)
-	var moved_pos: Vector2 = raw_flight.get("position")
+	var moved_pos: Vector2 = flight.position
 	assert_gt(moved_pos.x, incursion.ufo_spawn_anchor.x)
 
+	var paused_vel: Vector2 = flight.velocity
 	session.call("set_incursion_paused", true)
 	session.call("step_incursion_controls", 0.05, Vector2(400.0, 200.0), Vector2(1.0, 0.0), false)
-	assert_eq(raw_flight.get("position"), moved_pos, "Flight must be blocked while paused")
-	assert_eq(raw_flight.get("velocity"), Vector2.ZERO)
+	assert_eq(flight.position, moved_pos, "Flight must be blocked while paused")
+	assert_eq(flight.velocity, paused_vel, "Velocity must freeze (not zero) while paused (G3)")
 
 	# Completing incursion transitions to MOTHERSHIP and blocks flight controls
 	session.call("set_incursion_paused", false)
@@ -650,9 +652,9 @@ func test_us2_flight_blocked_in_pause_and_mothership_and_future_commands() -> vo
 			)
 		)
 	)
-	var mothership_pos: Vector2 = raw_flight.get("position")
+	var mothership_pos: Vector2 = flight.position
 	session.call("step_incursion_controls", 0.05, Vector2(500.0, 200.0), Vector2(1.0, 0.0), false)
-	assert_eq(raw_flight.get("position"), mothership_pos, "Flight must be blocked in MOTHERSHIP")
+	assert_eq(flight.position, mothership_pos, "Flight must be blocked in MOTHERSHIP")
 
 	remove_child(session)
 	session.free()
@@ -814,6 +816,245 @@ func test_us2_abduction_vocal_signals_and_pause_silencing_contract() -> void:
 
 	session.call("set_incursion_paused", true)
 	assert_signal_emitted(session, "abduction_vocal_stopped")
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_scrap_scale_signals_and_commands_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	for sig_name: String in [
+		"scrap_collected",
+		"scale_evolution_started",
+		"scale_evolution_progressed",
+		"scale_evolution_completed",
+		"incursion_hud_scrap_updated",
+	]:
+		assert_true(
+			session.has_signal(sig_name),
+			"GameSession must declare signal %s for SPEC-007a US4" % sig_name
+		)
+
+	for method_name: String in [
+		"abort_incursion_emergency",
+		"get_effective_scrap",
+		"get_current_scale_level",
+		"get_irreversible_scrap_floor",
+	]:
+		assert_true(
+			session.has_method(method_name),
+			"GameSession must implement %s() for SPEC-007a US4" % method_name
+		)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var scale_level_var: Variant = session.call("get_current_scale_level")
+	assert_true(scale_level_var is int)
+	if scale_level_var is int:
+		var scale_level: int = scale_level_var
+		assert_eq(scale_level, 1)
+	var floor_bn: Variant = session.call("get_irreversible_scrap_floor")
+	assert_true(floor_bn is BigNumber)
+	if floor_bn is BigNumber:
+		var floor_value: BigNumber = floor_bn
+		assert_true(floor_value.eq(BigNumber.zero()))
+
+	var eff_bn: Variant = session.call("get_effective_scrap")
+	assert_true(eff_bn is BigNumber)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_abort_incursion_emergency_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+
+	session.call("abort_incursion_emergency")
+	var scale_level_var: Variant = session.call("get_current_scale_level")
+	assert_true(scale_level_var is int)
+	if scale_level_var is int:
+		var scale_level: int = scale_level_var
+		assert_eq(scale_level, 1)
+	var floor_bn: Variant = session.call("get_irreversible_scrap_floor")
+	assert_true(floor_bn is BigNumber)
+	if floor_bn is BigNumber:
+		var floor_value: BigNumber = floor_bn
+		assert_true(floor_value.eq(BigNumber.zero()))
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_atomic_save_on_scale_crossing_contract() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	watch_signals(session)
+
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	# Crossing 400 M.I. threshold should trigger scale_evolution_started and atomic save
+	if incursion != null:
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
+		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted(session, "scale_evolution_started")
+		var scale_level_var: Variant = session.call("get_current_scale_level")
+		assert_true(scale_level_var is int)
+		if scale_level_var is int:
+			var scale_level: int = scale_level_var
+			assert_eq(scale_level, 2)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_game_session_declares_all_scale_evolution_signals() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_signals: Array[String] = [
+		"scale_evolution_started",
+		"scale_evolution_reanchored",
+		"scale_evolution_progressed",
+		"scale_evolution_completed",
+	]
+	for sig_name: String in expected_signals:
+		assert_true(
+			session.has_signal(sig_name),
+			"GameSession must declare scale evolution signal %s" % sig_name
+		)
+
+	remove_child(session)
+	session.free()
+
+
+func test_us1_scale_evolution_reanchored_progressed_and_completed_signals() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	watch_signals(session)
+
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	if incursion != null:
+		# Cross Escala 2 threshold (400 M.I.)
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
+		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted_with_parameters(session, "scale_evolution_started", [1, 2])
+
+		# Step partway through 1.0s transition
+		for _i: int in range(2):
+			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted(session, "scale_evolution_progressed")
+
+		# Cross Escala 3 threshold (4000 M.I.) mid-transition -> must emit reanchored
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 3)
+		session.call("step_incursion_controls", 0.016, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted(session, "scale_evolution_reanchored")
+
+		# Complete the 1.0s re-anchored transition
+		for _j: int in range(6):
+			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+		assert_signal_emitted_with_parameters(session, "scale_evolution_completed", [3])
+
+	remove_child(session)
+	session.free()
+
+
+func test_us4_read_only_scale_and_multiplicative_contract_getters() -> void:
+	var session: GameSessionScript = GameSessionScript.new()
+	session.configure_dependencies(
+		SettingsStore.new(_temp_settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	add_child(session)
+
+	var expected_methods: Array[String] = [
+		"get_current_scale_level",
+		"get_active_scale_factors",
+		"get_active_drone_scale_mult",
+		"get_effective_beam_width",
+		"get_effective_suction_capacity_mult",
+	]
+	for method_name: String in expected_methods:
+		assert_true(
+			session.has_method(method_name),
+			"GameSession must implement %s() for US4 read-only contract" % method_name
+		)
+
+	if (
+		not session.has_method("get_active_scale_factors")
+		or not session.has_method("get_active_drone_scale_mult")
+		or not session.has_method("get_effective_beam_width")
+		or not session.has_method("get_effective_suction_capacity_mult")
+	):
+		remove_child(session)
+		session.free()
+		return
+
+	assert_true(_variant_is_true(session.call("start_new_game", false)))
+	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
+	var scale_1_level: int = int(session.call("get_current_scale_level"))
+	assert_eq(scale_1_level, 1)
+
+	var factors_1: Variant = session.call("get_active_scale_factors")
+	assert_true(factors_1 is ScaleEvolutionTransition.ScaleFactors)
+	if factors_1 is ScaleEvolutionTransition.ScaleFactors:
+		var sf1: ScaleEvolutionTransition.ScaleFactors = factors_1
+		assert_almost_eq(sf1.framing_scale, config.get_framing_scale(1), 1e-4)
+		assert_almost_eq(sf1.ufo_visual_scale, config.get_ufo_visual_scale(1), 1e-4)
+
+	var drone_1: float = float(session.call("get_active_drone_scale_mult"))
+	assert_almost_eq(drone_1, config.get_drone_scale_mult(1), 1e-4)
+	var width_1: float = float(session.call("get_effective_beam_width"))
+	assert_almost_eq(width_1, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, 1e-4)
+	var suction_1: float = float(session.call("get_effective_suction_capacity_mult"))
+	assert_almost_eq(suction_1, config.get_suction_capacity_mult(1), 1e-4)
+
+	# Evolve to Scale 2 and complete the 1.0s transition
+	var incursion: IncursionSession = session.call("get_active_incursion")
+	assert_not_null(incursion)
+	if incursion != null:
+		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
+		for _i: int in range(8):
+			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+
+		assert_eq(int(session.call("get_current_scale_level")), 2)
+		assert_almost_eq(
+			float(session.call("get_active_drone_scale_mult")), config.get_drone_scale_mult(2), 1e-4
+		)
+		assert_almost_eq(
+			float(session.call("get_effective_suction_capacity_mult")),
+			config.get_suction_capacity_mult(2),
+			1e-4
+		)
+		assert_gt(
+			float(session.call("get_effective_beam_width")),
+			width_1,
+			"Effective beam width must grow after Scale 2 evolution"
+		)
 
 	remove_child(session)
 	session.free()

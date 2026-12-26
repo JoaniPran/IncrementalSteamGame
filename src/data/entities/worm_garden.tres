@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="EntitySpeciesDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/data/entity_species_definition.gd" id="1_species_def"]
+
+[resource]
+script = ExtResource("1_species_def")
+species_id = &"worm_garden"
+species_category = 0
+is_organic = true
+kind = 0
+mass_category = 0
+scale_tier = 1
+base_biomass = 25.0
+size_multiplier = 1.25
+weight_ratio = 0.55
+resistance_factor = 1.75
+patrol_speed = 24.0
+visual_size = Vector2(26, 10)
+display_color = Color(0.76, 0.45, 0.48, 1)
+emerges_from_terrain = true

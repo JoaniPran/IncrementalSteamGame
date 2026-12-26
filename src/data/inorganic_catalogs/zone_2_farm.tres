@@ -1,0 +1,89 @@
+[gd_resource type="Resource" script_class="InorganicZoneCatalog" load_steps=6 format=3 uid="uid://bp731mf6is6bn"]
+
+[ext_resource type="Script" uid="uid://sbs3pa3mw2n4" path="res://src/data/inorganic_zone_catalog.gd" id="1_catalog"]
+[ext_resource type="Script" uid="uid://b6yggnvjltp0y" path="res://src/data/entity_species_definition.gd" id="2_species"]
+
+[sub_resource type="Resource" id="Resource_metal_bucket"]
+script = ExtResource("2_species")
+species_id = &"metal_bucket"
+species_category = 4
+is_organic = false
+kind = 1
+mass_category = 1
+scale_tier = 2
+base_biomass = 0.0
+scrap_base = 60.0
+effective_mass = 3.6
+is_static_ground = true
+size_multiplier = 1.4
+weight_ratio = 3.6
+resistance_factor = 1.2
+patrol_speed = 0.0
+visual_size = Vector2(26, 24)
+display_color = Color(0.62, 0.65, 0.68, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
+
+[sub_resource type="Resource" id="Resource_old_bicycle"]
+script = ExtResource("2_species")
+species_id = &"old_bicycle"
+species_category = 4
+is_organic = false
+kind = 1
+mass_category = 1
+scale_tier = 2
+base_biomass = 0.0
+scrap_base = 110.0
+effective_mass = 4.5
+is_static_ground = true
+size_multiplier = 1.8
+weight_ratio = 4.5
+resistance_factor = 1.3
+patrol_speed = 0.0
+visual_size = Vector2(42, 26)
+display_color = Color(0.45, 0.52, 0.58, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
+
+[sub_resource type="Resource" id="Resource_field_shovel"]
+script = ExtResource("2_species")
+species_id = &"field_shovel"
+species_category = 4
+is_organic = false
+kind = 1
+mass_category = 1
+scale_tier = 2
+base_biomass = 0.0
+scrap_base = 75.0
+effective_mass = 3.8
+is_static_ground = true
+size_multiplier = 1.5
+weight_ratio = 3.8
+resistance_factor = 1.2
+patrol_speed = 0.0
+visual_size = Vector2(34, 14)
+display_color = Color(0.5, 0.42, 0.34, 1)
+emerges_from_terrain = false
+lift_vocal_id = &""
+is_hostile_threat = false
+threat_kind = -1
+reclassify_at_scale = 0
+attack_damage_percent = 0.0
+
+[resource]
+script = ExtResource("1_catalog")
+zone_id = &"zone_2_farm"
+scale_tier = 2
+min_inorganic_ratio = 0.15
+max_inorganic_ratio = 0.25
+max_simultaneous_inorganics = 5
+respawn_interval_seconds = 6.0
+entries = Array[ExtResource("2_species")]([SubResource("Resource_metal_bucket"), SubResource("Resource_old_bicycle"), SubResource("Resource_field_shovel")])

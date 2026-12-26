@@ -12,7 +12,6 @@ const DEFAULT_EFFECTIVE_VERTICAL_REACH: float = 720.0
 
 const BEAM_TILT_COUPLING: float = 0.5
 const MAX_BEAM_TILT_RAD: float = 0.18
-const BEAM_TILT_SMOOTHNESS: float = 10.0
 const RADIAL_EDGE_FLOOR: float = 0.25
 const RADIAL_FALLOFF_EXPONENT: float = 2.0
 const SUCTION_COLOR_ORANGE: Color = Color(1.0, 0.45, 0.10)
@@ -29,6 +28,7 @@ var effective_width: float = DEFAULT_EFFECTIVE_WIDTH
 var top_width: float = DEFAULT_TOP_WIDTH
 var effective_vertical_reach: float = DEFAULT_EFFECTIVE_VERTICAL_REACH
 var beam_tilt_angle_rad: float = 0.0
+var pendulum: BeamPendulumState = null
 var hatch_world_origin: Vector2 = Vector2(960.0, 164.0)
 var beam_direction: Vector2 = Vector2.DOWN
 var ground_contact_point: Vector2 = Vector2(960.0, 820.0)
@@ -36,8 +36,53 @@ var beam_axis_ground_intersect: Vector2 = Vector2(960.0, 820.0)
 var beam_length: float = 656.0
 var captured_entity_ids: Array[StringName] = []
 var is_overloaded: bool = false
+var has_overloaded_inorganic: bool = false
 var has_active_prey: bool = false
 var active_radial_efficiency: float = 1.0
+var heaviest_abducting_weight_ratio: float = 0.0
+
+
+func _init() -> void:
+	pendulum = BeamPendulumState.new()
+
+
+func reset_pendulum() -> void:
+	pendulum.reset()
+
+
+## Computes multiplicative beam width per data-model.md
+## (TractorBeamState.effective_width, GameState.upgrade_levels) without mutating
+## Mothership upgrade levels: base_width * beam_width_mult * upgrade_width_mult.
+static func compute_effective_width(
+	base_width: float, beam_width_mult: float, upgrade_width_mult: float = 1.0
+) -> float:
+	var safe_base_width: float = _sanitize_positive(base_width, DEFAULT_EFFECTIVE_WIDTH)
+	var safe_beam_mult: float = _sanitize_positive(beam_width_mult, 1.0)
+	var safe_upgrade_mult: float = _sanitize_positive(upgrade_width_mult, 1.0)
+	return safe_base_width * safe_beam_mult * safe_upgrade_mult
+
+
+func apply_scale_factors(
+	ufo_visual_scale: float,
+	beam_width_mult: float,
+	framing_scale: float,
+	upgrade_width_mult: float = 1.0,
+	base_width: float = DEFAULT_EFFECTIVE_WIDTH,
+	min_sky_y: float = 80.0,
+	ground_y: float = 820.0
+) -> void:
+	var safe_ufo_scale: float = _sanitize_positive(ufo_visual_scale, 1.0)
+	var safe_framing: float = _sanitize_positive(framing_scale, 1.0)
+	var safe_min_sky_y: float = 80.0 if (is_nan(min_sky_y) or is_inf(min_sky_y)) else min_sky_y
+	var safe_ground_y: float = 820.0 if (is_nan(ground_y) or is_inf(ground_y)) else ground_y
+
+	hatch_local_offset = DEFAULT_HATCH_LOCAL_OFFSET * safe_ufo_scale
+	top_width = DEFAULT_TOP_WIDTH * safe_ufo_scale
+	effective_width = compute_effective_width(base_width, beam_width_mult, upgrade_width_mult)
+	var altitude_span: float = maxf(0.0, safe_ground_y - safe_min_sky_y)
+	effective_vertical_reach = maxf(
+		DEFAULT_EFFECTIVE_VERTICAL_REACH * safe_framing, altitude_span * 1.15
+	)
 
 
 static func coupled_beam_angle(tilt: float) -> float:
@@ -53,6 +98,8 @@ static func radial_efficiency(effort: float) -> float:
 
 static func suction_color(efficiency: float) -> Color:
 	var e: float = clampf(_sanitize_effort(efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	if e >= 1.0:
+		return SUCTION_COLOR_GREEN
 	var mid: float = (RADIAL_EDGE_FLOOR + 1.0) * 0.5
 	if e <= mid:
 		var lower_t: float = (e - RADIAL_EDGE_FLOOR) / (mid - RADIAL_EDGE_FLOOR)
@@ -70,7 +117,28 @@ func force_off() -> Array[StringName]:
 	phase_progress = 0.0
 	require_fresh_press = true
 	is_overloaded = false
+	heaviest_abducting_weight_ratio = 0.0
 	return _release_captured_entities()
+
+
+func update_beam_color_state(
+	p_has_active_prey: bool, p_heaviest_weight_ratio: float, p_radial_efficiency: float
+) -> void:
+	has_active_prey = p_has_active_prey
+	if not p_has_active_prey:
+		heaviest_abducting_weight_ratio = 0.0
+		active_radial_efficiency = 1.0
+		return
+	heaviest_abducting_weight_ratio = (
+		0.0
+		if (
+			is_nan(p_heaviest_weight_ratio)
+			or is_inf(p_heaviest_weight_ratio)
+			or p_heaviest_weight_ratio < 0.0
+		)
+		else p_heaviest_weight_ratio
+	)
+	active_radial_efficiency = clampf(_sanitize_effort(p_radial_efficiency), RADIAL_EDGE_FLOOR, 1.0)
 
 
 func register_detected_entities(entity_ids: Array[StringName]) -> void:
@@ -89,17 +157,22 @@ func step(
 	tilt_angle_rad: float,
 	ground_y: float
 ) -> Array[StringName]:
-	var safe_dt: float = 0.0 if (is_nan(dt) or is_inf(dt) or dt < 0.0) else dt
-
-	# Smoothly track the coupled hull tilt (bounded, frame-rate independent).
-	var coupled_target: float = coupled_beam_angle(tilt_angle_rad)
-	var tilt_k: float = 1.0 - exp(-BEAM_TILT_SMOOTHNESS * safe_dt)
-	beam_tilt_angle_rad = lerpf(beam_tilt_angle_rad, coupled_target, tilt_k)
-
-	_update_geometry(ufo_pos, ground_y)
+	var safe_dt: float = (
+		0.0
+		if (is_nan(dt) or is_inf(dt) or dt < 0.0)
+		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
+	)
 
 	if blocked:
+		# Freeze path (pause): keep the pendulum and geometry frozen, and force
+		# the beam off without resetting the pendulum.
 		return force_off()
+
+	# Normal path: drive the pendulum toward the coupled hull tilt, then mirror
+	# its angle as the source of truth for the beam geometry.
+	pendulum.step(coupled_beam_angle(tilt_angle_rad), safe_dt)
+	beam_tilt_angle_rad = pendulum.angle_rad
+	_update_geometry(ufo_pos, ground_y)
 
 	if not input_held:
 		require_fresh_press = false
@@ -208,4 +281,10 @@ func _release_captured_entities() -> Array[StringName]:
 static func _sanitize_effort(value: float) -> float:
 	if is_nan(value) or is_inf(value):
 		return 0.0
+	return value
+
+
+static func _sanitize_positive(value: float, fallback: float) -> float:
+	if is_nan(value) or is_inf(value) or value <= 0.0:
+		return fallback
 	return value

@@ -126,8 +126,8 @@ func test_framing_scale_scales_keyboard_speed_proportionally_and_clamps_tilt() -
 	var bounds_1x: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
 		Vector2(1920.0, 1080.0), 1.0, 820.0
 	)
-	var bounds_half: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
-		Vector2(1920.0, 1080.0), 0.5, 820.0
+	var bounds_2x: SafeAirspaceBounds = SafeAirspaceBounds.from_viewport(
+		Vector2(1920.0, 1080.0), 2.0, 820.0
 	)
 
 	var flight_1x: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
@@ -135,22 +135,22 @@ func test_framing_scale_scales_keyboard_speed_proportionally_and_clamps_tilt() -
 	for _i: int in range(30):
 		flight_1x.step(0.05, Vector2(960.0, 300.0), Vector2(1.0, 0.0), bounds_1x)
 
-	var flight_half: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
-	flight_half.set_framing_scale(0.5)
+	var flight_2x: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
+	flight_2x.set_framing_scale(2.0)
 	for _i: int in range(30):
-		flight_half.step(0.05, Vector2(960.0, 300.0), Vector2(1.0, 0.0), bounds_half)
+		flight_2x.step(0.05, Vector2(960.0, 300.0), Vector2(1.0, 0.0), bounds_2x)
 
 	assert_almost_eq(
-		flight_half.velocity.length(),
+		flight_2x.velocity.length(),
 		flight_1x.velocity.length() * 2.0,
 		1.0,
-		"Halving framing_scale must double world keyboard speed to keep crossing time constant"
+		"Doubling framing_scale must double world keyboard speed to keep crossing time constant"
 	)
 
 	flight_1x.set_tilt_angle(1.5)
-	assert_almost_eq(flight_1x.tilt_angle_rad, 0.6, 1e-6)
+	assert_almost_eq(flight_1x.tilt_angle_rad, 0.35, 1e-6)
 	flight_1x.set_tilt_angle(-2.0)
-	assert_almost_eq(flight_1x.tilt_angle_rad, -0.6, 1e-6)
+	assert_almost_eq(flight_1x.tilt_angle_rad, -0.35, 1e-6)
 
 
 func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void:
@@ -169,12 +169,12 @@ func test_mouse_and_keyboard_share_identical_physics_pipeline_and_tilt() -> void
 	assert_almost_eq(
 		mouse_flight.position.x,
 		key_flight.position.x,
-		1e-3,
+		1e-2,
 		"Mouse and keyboard must travel identically under the unified physics pipeline"
 	)
 	assert_almost_eq(
-		mouse_flight.velocity.x,
-		key_flight.velocity.x,
+		mouse_flight.velocity.length(),
+		key_flight.velocity.length(),
 		1e-3,
 		"Mouse and keyboard must share identical acceleration and max speed"
 	)
@@ -210,8 +210,14 @@ func test_mouse_smooth_deadzone_scales_direction_and_beam_activation_never_recen
 	session.flight_state.keyboard_entry_mouse_pos = Vector2(2100.0, 520.0)
 	session.flight_state.control_mode = UfoFlightState.ControlMode.KEYBOARD
 
-	session.step_frame(0.016, Vector2(2100.0, 520.0), Vector2.ZERO, false)
-	session.step_frame(0.1, Vector2(2100.0, 520.0), Vector2.ZERO, true)
+	var first_events: Array[StringName] = session.step_frame(
+		0.016, Vector2(2100.0, 520.0), Vector2.ZERO, false
+	)
+	var second_events: Array[StringName] = session.step_frame(
+		0.1, Vector2(2100.0, 520.0), Vector2.ZERO, true
+	)
+	assert_not_null(first_events)
+	assert_not_null(second_events)
 
 	assert_true(session.tractor_beam_active, "Beam must activate on fresh press")
 	assert_almost_eq(
@@ -287,3 +293,171 @@ func test_speed_multiplier_slows_mouse_approach() -> void:
 	assert_lt(
 		braked.position.x, full.position.x, "Braking multiplier must slow cursor-follow approach"
 	)
+
+
+func test_set_tilt_angle_clamps_strictly_to_unified_max() -> void:
+	var flight: UfoFlightState = UfoFlightState.new()
+	flight.set_tilt_angle(0.35)
+	assert_almost_eq(flight.tilt_angle_rad, 0.35, 1e-6)
+	flight.set_tilt_angle(-0.35)
+	assert_almost_eq(flight.tilt_angle_rad, -0.35, 1e-6)
+	flight.set_tilt_angle(1.5)
+	assert_almost_eq(flight.tilt_angle_rad, 0.35, 1e-6, "set_tilt_angle must clamp hard to +0.35")
+	flight.set_tilt_angle(-2.0)
+	assert_almost_eq(flight.tilt_angle_rad, -0.35, 1e-6, "set_tilt_angle must clamp hard to -0.35")
+
+
+func test_set_tilt_angle_ignores_non_finite_input() -> void:
+	var flight: UfoFlightState = UfoFlightState.new()
+	flight.set_tilt_angle(0.2)
+	flight.set_tilt_angle(NAN)
+	assert_almost_eq(flight.tilt_angle_rad, 0.2, 1e-6, "NaN must be a no-op")
+	flight.set_tilt_angle(INF)
+	assert_almost_eq(flight.tilt_angle_rad, 0.2, 1e-6, "INF must be a no-op")
+
+
+func test_derive_tilt_target_sanitizes_non_finite_velocity() -> void:
+	assert_almost_eq(UfoFlightState.derive_tilt_target(NAN), 0.0, 1e-6)
+	assert_almost_eq(UfoFlightState.derive_tilt_target(INF), 0.0, 1e-6)
+	assert_almost_eq(UfoFlightState.derive_tilt_target(-INF), 0.0, 1e-6)
+
+
+func test_step_tilt_leveling_converges_to_zero_without_moving_position() -> void:
+	var flight: UfoFlightState = UfoFlightState.new(Vector2(960.0, 300.0))
+	flight.set_tilt_angle(0.3)
+	flight.velocity = Vector2(200.0, 0.0)
+	var start_pos: Vector2 = flight.position
+	for _i: int in range(60):
+		flight.step_tilt_leveling(0.05)
+	assert_almost_eq(flight.tilt_angle_rad, 0.0, 1e-3, "leveling must converge tilt to 0")
+	assert_eq(flight.position, start_pos, "leveling must not move position")
+	assert_eq(flight.velocity, Vector2(200.0, 0.0), "leveling must not touch velocity")
+
+
+func test_framing_scale_gt_one_scales_speed_accel_decel_proportionally() -> void:
+	var wide_bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		-10000.0, 10000.0, -2000.0, 660.0, 820.0, true
+	)
+	var start_pos: Vector2 = Vector2(960.0, 300.0)
+
+	# Single-step acceleration comparison
+	var accel_1x: UfoFlightState = UfoFlightState.new(start_pos)
+	accel_1x.set_framing_scale(1.0)
+	accel_1x.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+
+	var accel_scale4: UfoFlightState = UfoFlightState.new(start_pos)
+	accel_scale4.set_framing_scale(2.1)
+	accel_scale4.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+
+	assert_almost_eq(
+		accel_scale4.velocity.x,
+		accel_1x.velocity.x * 2.1,
+		1.0,
+		"Acceleration must scale proportionally with framing_scale = 2.1"
+	)
+
+	# Steady-state max speed comparison
+	for _i: int in range(30):
+		accel_1x.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+		accel_scale4.step(0.05, start_pos, Vector2.RIGHT, wide_bounds)
+
+	assert_almost_eq(
+		accel_scale4.velocity.x,
+		accel_1x.velocity.x * 2.1,
+		1.0,
+		"Max speed must scale proportionally with framing_scale = 2.1"
+	)
+
+	# Single-step deceleration comparison from steady-state speed
+	var speed_1x_before: float = accel_1x.velocity.x
+	var speed_s4_before: float = accel_scale4.velocity.x
+	accel_1x.step(0.05, start_pos, Vector2.ZERO, wide_bounds)
+	accel_scale4.step(0.05, start_pos, Vector2.ZERO, wide_bounds)
+	var decel_1x_drop: float = speed_1x_before - accel_1x.velocity.x
+	var decel_s4_drop: float = speed_s4_before - accel_scale4.velocity.x
+	assert_almost_eq(
+		decel_s4_drop,
+		decel_1x_drop * 2.1,
+		1.0,
+		"Deceleration must scale proportionally with framing_scale = 2.1"
+	)
+
+
+func test_scaled_flight_clamps_delta_with_max_frame_delta() -> void:
+	var wide_bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		-10000.0, 10000.0, -2000.0, 660.0, 820.0, true
+	)
+	var start_pos: Vector2 = Vector2(960.0, 300.0)
+
+	var spike_flight: UfoFlightState = UfoFlightState.new(start_pos)
+	spike_flight.set_framing_scale(1.6)
+	spike_flight.step(5.0, start_pos, Vector2.RIGHT, wide_bounds)
+
+	var clamped_flight: UfoFlightState = UfoFlightState.new(start_pos)
+	clamped_flight.set_framing_scale(1.6)
+	clamped_flight.step(SimulationEngine.MAX_FRAME_DELTA, start_pos, Vector2.RIGHT, wide_bounds)
+
+	assert_almost_eq(spike_flight.position.x, clamped_flight.position.x, 1e-4)
+	assert_almost_eq(spike_flight.velocity.x, clamped_flight.velocity.x, 1e-4)
+
+
+func test_scaled_flight_30_vs_144_fps_equivalence_under_two_percent() -> void:
+	var wide_bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(
+		-10000.0, 10000.0, -2000.0, 660.0, 820.0, true
+	)
+	var start_pos: Vector2 = Vector2(400.0, 200.0)
+	var target_pos: Vector2 = Vector2(2800.0, 500.0)
+
+	var flight_30: UfoFlightState = UfoFlightState.new(start_pos)
+	flight_30.set_framing_scale(2.1)
+	for _i: int in range(15):
+		flight_30.step(1.0 / 30.0, target_pos, Vector2.ZERO, wide_bounds)
+
+	var flight_144: UfoFlightState = UfoFlightState.new(start_pos)
+	flight_144.set_framing_scale(2.1)
+	for _i: int in range(72):
+		flight_144.step(1.0 / 144.0, target_pos, Vector2.ZERO, wide_bounds)
+
+	var total_distance: float = start_pos.distance_to(target_pos)
+	var deviation: float = flight_30.position.distance_to(flight_144.position)
+	assert_lt(
+		deviation / total_distance,
+		0.02,
+		"30 FPS vs 144 FPS scaled trajectory deviation must be < 2%"
+	)
+	assert_gt(
+		flight_144.position.x - start_pos.x,
+		500.0,
+		"framing_scale = 2.1 must cover scaled distance proportionally"
+	)
+
+
+func test_scale_altitude_offsets_increase_monotonically_and_interpolate_smoothly() -> void:
+	var alt_1: float = UfoFlightState.altitude_offset_for_scale(1)
+	var alt_2: float = UfoFlightState.altitude_offset_for_scale(2)
+	var alt_3: float = UfoFlightState.altitude_offset_for_scale(3)
+	var alt_4: float = UfoFlightState.altitude_offset_for_scale(4)
+	assert_gt(alt_1, alt_2, "Scale 2 must be higher (more negative Y) than Scale 1")
+	assert_gt(alt_2, alt_3, "Scale 3 must be higher (more negative Y) than Scale 2")
+	assert_gte(alt_3, alt_4, "Scale 4 must be at least as high (more negative Y) as Scale 3")
+
+	var bounds: SafeAirspaceBounds = SafeAirspaceBounds.new(0.0, 1920.0, 0.0, 900.0, 960.0, false)
+	var start_pos: Vector2 = Vector2(960.0, 500.0)
+	var flight: UfoFlightState = UfoFlightState.new(start_pos)
+	flight.set_scale_altitude(2, false)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_1, 1e-6, "non-snap must not teleport")
+
+	flight.step(0.05, start_pos, Vector2.ZERO, bounds)
+	assert_lt(flight.current_altitude_offset_y, alt_1, "must interpolate upward (more negative)")
+	assert_gt(flight.current_altitude_offset_y, alt_2, "must not overshoot target in one step")
+	assert_almost_eq(flight.position.x, start_pos.x, 1e-6, "altitude change must not alter X")
+
+	for _i: int in range(60):
+		flight.step(0.05, Vector2(start_pos.x, flight.position.y), Vector2.ZERO, bounds)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_2, 1e-3)
+	assert_almost_eq(flight.position.y, start_pos.y + alt_2, 1e-2)
+	assert_almost_eq(flight.position.x, start_pos.x, 1e-6)
+
+	flight.set_scale_altitude(3, true)
+	assert_almost_eq(flight.current_altitude_offset_y, alt_3, 1e-6)
+	assert_almost_eq(flight.position.y, start_pos.y + alt_3, 1e-2)

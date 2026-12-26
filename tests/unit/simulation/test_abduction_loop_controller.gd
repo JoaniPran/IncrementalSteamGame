@@ -1,3 +1,4 @@
+# gdlint:disable=max-public-methods,max-file-lines
 extends GutTest
 
 const CONTROLLER_PATH: String = "res://src/core/simulation/abduction_loop_controller.gd"
@@ -10,6 +11,7 @@ func _create_controller() -> AbductionLoopController:
 func _make_active_beam(ufo_pos: Vector2) -> TractorBeamState:
 	var beam: TractorBeamState = TractorBeamState.new()
 	beam.require_fresh_press = false
+	@warning_ignore("return_value_discarded")
 	@warning_ignore("return_value_discarded")
 	beam.step(0.1, true, false, ufo_pos, 0.0, 820.0)
 	return beam
@@ -217,6 +219,7 @@ func test_us3_ground_patrol_stays_within_bounds_and_clamps_to_ground() -> void:
 	var controller: AbductionLoopController = _create_controller()
 	var ufo_pos: Vector2 = Vector2(200.0, 200.0)
 	var beam: TractorBeamState = TractorBeamState.new()
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 
 	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_patrol", 5.0, 1.0, 0.25)
@@ -226,6 +229,7 @@ func test_us3_ground_patrol_stays_within_bounds_and_clamps_to_ground() -> void:
 	controller.register_entity(ent)
 
 	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
 		assert_gte(ent.position.x, 900.0)
@@ -248,6 +252,7 @@ func test_us3_beam_detection_lifting_and_soft_centering() -> void:
 	controller.register_entity(ent)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -256,6 +261,140 @@ func test_us3_beam_detection_lifting_and_soft_centering() -> void:
 		absf(ent.position.x - 960.0),
 		40.0,
 		"Entity inside beam must be softly centered toward beam axis"
+	)
+
+
+func test_ground_oval_detection_captures_entity_within_narrow_band() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_oval", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# Ground depth matches the beam's ground contact point -> inside the oval band.
+	ent.reset(&"ant_oval_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_ground_oval_detection_captures_entity_in_upper_half() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_upper", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# 10 px above the beam's ground contact point -> inside the upper half of the
+	# oval band (must still capture).
+	ent.reset(&"ant_upper_01", cfg, Vector2(960.0, 810.0), 810.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_ground_oval_detection_captures_entity_in_lower_half() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_lower", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# 15 px below the beam's ground contact point -> inside the lower half of the
+	# oval band. This near semicircle previously went uncaptured.
+	ent.reset(&"ant_lower_01", cfg, Vector2(960.0, 835.0), 835.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+
+func test_ground_oval_detection_ignores_entity_above_the_band() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_above", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# 40 px above the beam's ground contact point: inside the old wide depth band
+	# but outside the narrow ground-oval band.
+	ent.reset(&"ant_above_01", cfg, Vector2(960.0, 780.0), 780.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	for _i: int in range(10):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+
+func test_ground_oval_detection_ignores_entity_beside_the_beam() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_side", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	# Same ground depth, but 150 px to the right of the beam axis (outside
+	# effective_width/2 + body_radius).
+	ent.reset(&"ant_side_01", cfg, Vector2(1110.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	for _i: int in range(10):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+
+
+func test_consumption_triggers_when_entity_body_touches_lower_hatch() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_touch", 5.0, 1.0, 0.25)
+	cfg.visual_size = Vector2(20.0, 60.0)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	# Anchor sits 60 px below the hatch (its declared body height), so the body
+	# top already touches the hatch. Capture must fire without waiting for the
+	# anchor to reach the hatch center.
+	entity.reset(&"ant_touch_01", cfg, Vector2(960.0, 284.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+
+	assert_eq(entity.cycle_state, TerrainEntityState.CycleState.PROCESSED)
+	assert_eq(events.captured_events.size(), 1)
+
+
+func test_capture_emits_world_pos_at_lower_hatch() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_hatch_pos", 5.0, 1.0, 0.25)
+	var entity: TerrainEntityState = TerrainEntityState.new()
+	entity.reset(&"ant_hatch_pos_01", cfg, Vector2(960.0, 210.0), 820.0, 96.0, 1824.0, 1.0)
+	entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(entity)
+
+	var events: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+
+	assert_eq(events.captured_events.size(), 1)
+	var captured: Dictionary = events.captured_events[0]
+	assert_eq(
+		captured.get("world_pos", Vector2.ZERO),
+		beam.hatch_world_origin,
+		"Capture must anchor blood/popup origin to the UFO lower hatch"
 	)
 
 
@@ -326,6 +465,7 @@ func test_us3_free_fall_on_beam_off_clamps_to_ground_and_resets_streak() -> void
 	controller.register_entity(ent)
 
 	# Turn beam off -> transitions to FREE_FALL and resets manual_streak to 0
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	var release_events: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.FREE_FALL)
@@ -334,6 +474,7 @@ func test_us3_free_fall_on_beam_off_clamps_to_ground_and_resets_streak() -> void
 
 	# Simulate falling until landing on ground_y = 820.0 with zero ground penetration
 	for _i: int in range(180):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		assert_lte(ent.position.y, 820.0, "Free fall must never penetrate below ground_y")
 
@@ -353,6 +494,7 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	ent_30.reset(&"ant_30", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	ctrl_30.register_entity(ent_30)
 	for _i: int in range(90):
+		@warning_ignore("return_value_discarded")
 		ctrl_30.step(1.0 / 30.0, ufo_pos, beam_30, false)
 		assert_lte(ent_30.position.y, 820.0)
 
@@ -363,6 +505,7 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	ent_144.reset(&"ant_144", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	ctrl_144.register_entity(ent_144)
 	for _i: int in range(432):
+		@warning_ignore("return_value_discarded")
 		ctrl_144.step(1.0 / 144.0, ufo_pos, beam_144, false)
 		assert_lte(ent_144.position.y, 820.0)
 
@@ -373,6 +516,7 @@ func test_us3_fps_equivalence_30_vs_144_and_max_frame_delta_no_missed_captures()
 	ent_spike.reset(&"ant_spike", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	ctrl_spike.register_entity(ent_spike)
 	for _i: int in range(40):
+		@warning_ignore("return_value_discarded")
 		ctrl_spike.step(0.25, ufo_pos, beam_spike, false)
 		assert_lte(ent_spike.position.y, 820.0)
 
@@ -406,6 +550,7 @@ func _run_suction_lift(level: int, frame_dt: float, steps: int) -> float:
 	)
 	controller.register_entity(ent)
 	for _i: int in range(steps):
+		@warning_ignore("return_value_discarded")
 		controller.step(frame_dt, ufo_pos, beam, false)
 	return ent.position.y
 
@@ -423,6 +568,7 @@ func test_us3_suction_upgrade_unlocks_boulder_beast_heavy() -> void:
 	)
 	anchored.register_entity(anchored_ent)
 	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
 		anchored.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(anchored_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
@@ -437,6 +583,7 @@ func test_us3_suction_upgrade_unlocks_boulder_beast_heavy() -> void:
 	)
 	lifted.register_entity(lifted_ent)
 	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
 		lifted.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(lifted_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -461,7 +608,20 @@ func test_us3_suction_lift_speed_scales_with_level_and_is_fps_independent() -> v
 
 	var y_level_0: float = _run_suction_lift(0, 1.0 / 60.0, 30)
 	var lift_ratio: float = (820.0 - y_30) / (820.0 - y_level_0)
-	assert_almost_eq(lift_ratio, 1.25, 0.01, "Lift speed must scale by 1 + 0.25 per internal level")
+	# 006b: level scaling is compound (FR-014). Upgrading suction raises both
+	# suction_power (×1.25) and max_weight_capacity (×1.25), which shrinks the
+	# weight_ratio penalty, so the effective lift-speed ratio exceeds the flat 1.25.
+	var penalty_recovery: float = (
+		SuctionPenalty.lift_speed_multiplier(0.25, level_1.max_weight_capacity)
+		/ SuctionPenalty.lift_speed_multiplier(0.25, level_0.max_weight_capacity)
+	)
+	var expected_ratio: float = (level_1.suction_power / level_0.suction_power) * penalty_recovery
+	assert_almost_eq(
+		lift_ratio,
+		expected_ratio,
+		0.01,
+		"Lift speed must scale by suction_power × weight-penalty recovery per level (FR-014)"
+	)
 
 
 func test_us3_suction_negative_levels_sanitize_to_base() -> void:
@@ -570,6 +730,7 @@ func test_us3_has_active_abduction_flag_reflects_abducting_entities() -> void:
 	ent.reset(&"ant_flag_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	controller.register_entity(ent)
 
+	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
 	assert_true(controller.has_active_abduction(), "Abducting prey must set the flag")
@@ -596,6 +757,7 @@ func test_us3_radial_force_center_lifts_faster_than_edge() -> void:
 	controller.register_entity(edge)
 
 	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	assert_eq(center.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
@@ -623,6 +785,7 @@ func test_us3_retention_damps_lateral_velocity_when_ship_moves() -> void:
 	var max_lateral_speed: float = 0.0
 	for _i: int in range(60):
 		ufo_pos = Vector2(ufo_pos.x + 30.0, ufo_pos.y)
+		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		var perp: Vector2 = Vector2(-beam.beam_direction.y, beam.beam_direction.x)
 		var lateral_speed: float = absf(ent.velocity.dot(perp))
@@ -654,6 +817,7 @@ func test_us3_beam_color_reflects_min_radial_efficiency_and_prey_stay_white() ->
 	controller.register_entity(edge)
 
 	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
 	# Beam color reflects the minimum radial efficiency across ABDUCTING prey (edge prey).
@@ -677,6 +841,7 @@ func test_us3_overload_red_beam_without_active_prey_tint() -> void:
 	heavy.reset(&"heavy_color_01", heavy_cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
 	controller.register_entity(heavy)
 
+	@warning_ignore("return_value_discarded")
 	@warning_ignore("return_value_discarded")
 	controller.step(1.0 / 60.0, ufo_pos, beam, false)
 
@@ -706,8 +871,10 @@ func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> v
 
 	# Beam off -> prey ejected laterally, falls and lands.
 	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
 	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
 	for _i: int in range(400):
+		@warning_ignore("return_value_discarded")
 		@warning_ignore("return_value_discarded")
 		controller.step(1.0 / 60.0, ufo_pos, beam, false)
 		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
@@ -722,3 +889,478 @@ func test_us3_landing_after_ejection_recenters_patrol_bounds_without_jump() -> v
 	assert_lte(ent.position.x, ent.patrol_max_x)
 	# Patrol bounds recentered around the landing point, preserving the original span.
 	assert_almost_eq(ent.patrol_max_x - ent.patrol_min_x, orig_span, 1e-3)
+
+
+func _make_us2_inorganic_config(
+	id_val: StringName, weight_val: float, scrap_val: float = 10.0, capture_radius_val: float = 16.0
+) -> EntitySpeciesConfig:
+	var cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	cfg.species_id = id_val
+	cfg.species_category = EntitySpeciesConfig.SpeciesCategory.INORGANIC_SCRAP
+	cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	cfg.is_organic = false
+	cfg.is_static_ground = true
+	cfg.patrol_speed = 0.0
+	# Overload is now keyed off weight_ratio (G2); effective_mass is inert for suction.
+	cfg.weight_ratio = weight_val
+	cfg.scrap_base = BigNumber.from_non_negative(scrap_val)
+	cfg.base_biomass = BigNumber.zero()
+	cfg.visual_size = Vector2(capture_radius_val * 2.0, capture_radius_val * 2.0)
+	return cfg
+
+
+func test_us2_inorganic_weight_boundary_1_0_lifts_vs_1_0001_anchored() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 1.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"inorg_exact_1", 1.0)
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(
+		&"inorg_exact_1_01", light_cfg, Vector2(950.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
+
+	var heavy_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"inorg_over_1", 1.0001)
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(&"inorg_over_1_01", heavy_cfg, Vector2(970.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+
+	controller.register_entity(light_ent)
+	controller.register_entity(heavy_ent)
+
+	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(light_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(light_ent.position.y, 820.0, "Weight 1.0 must lift when suction_power is 1.0")
+	assert_false(light_ent.is_overloaded)
+
+	assert_eq(heavy_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_almost_eq(heavy_ent.position.y, 820.0, 1e-4, "Weight 1.0001 must stay anchored")
+	assert_true(heavy_ent.is_overloaded)
+
+
+func test_us2_mixed_beam_light_inorganic_lifts_while_heavy_overloads() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 1.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(
+		&"mix_light",
+		_make_us2_inorganic_config(&"mix_l", 0.5),
+		Vector2(955.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(
+		&"mix_heavy",
+		_make_us2_inorganic_config(&"mix_h", 2.0),
+		Vector2(965.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+
+	controller.register_entity(light_ent)
+	controller.register_entity(heavy_ent)
+
+	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(light_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(light_ent.position.y, 820.0)
+	assert_eq(heavy_ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_true(heavy_ent.is_overloaded)
+
+
+func test_us2_inorganic_heavy_inertia_sway_keeps_visual_scale_one() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 2.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(
+		&"sway_inorg",
+		_make_us2_inorganic_config(&"sway_cfg", 1.0),
+		Vector2(945.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	controller.register_entity(ent)
+
+	for _i: int in range(30):
+		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(ent.visual_scale, Vector2.ONE, "Inorganic objects must not have elastic stretch")
+
+
+func test_us2_inorganic_early_release_falls_with_zero_mi_and_immediate_audio_cut() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 2.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(
+		&"drop_inorg",
+		_make_us2_inorganic_config(&"drop_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	controller.register_entity(ent)
+
+	for _i: int in range(30):
+		@warning_ignore("return_value_discarded")
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_lt(ent.position.y, 820.0)
+
+	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	var release_events: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.FREE_FALL)
+	var stopped_drop_inorg: bool = false
+	for entry: Dictionary in release_events.magnetic_tension_stopped:
+		if entry.get("entity_id", &"") == &"drop_inorg":
+			stopped_drop_inorg = true
+			break
+	assert_true(stopped_drop_inorg, "Early release must immediately cut magnetic tension audio")
+
+	var landed: bool = false
+	for _i: int in range(300):
+		var ev: AbductionFrameEvents = controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			landed = true
+			assert_eq(
+				ev.captured_events.size(), 0, "Early release fall must grant 0 M.I. / 0 captures"
+			)
+			break
+	assert_true(landed)
+	assert_almost_eq(ent.position.y, 820.0, 1e-4)
+
+
+func test_us2_inorganic_pause_freezes_motion_and_30_vs_144_fps_equivalence() -> void:
+	var c30: AbductionLoopController = _create_controller()
+	var c144: AbductionLoopController = _create_controller()
+	c30.params.max_weight_capacity = 2.0
+	c144.params.max_weight_capacity = 2.0
+
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var b30: TractorBeamState = _make_active_beam(ufo_pos)
+	var b144: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var e30: TerrainEntityState = TerrainEntityState.new()
+	e30.reset(
+		&"fps_inorg",
+		_make_us2_inorganic_config(&"fps_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+	var e144: TerrainEntityState = TerrainEntityState.new()
+	e144.reset(
+		&"fps_inorg",
+		_make_us2_inorganic_config(&"fps_cfg", 1.0),
+		Vector2(960.0, 820.0),
+		820.0,
+		800.0,
+		1100.0,
+		1.0
+	)
+
+	c30.register_entity(e30)
+	c144.register_entity(e144)
+
+	for _i: int in range(15):
+		@warning_ignore("return_value_discarded")
+		c30.step(1.0 / 30.0, ufo_pos, b30, false)
+	for _i: int in range(72):
+		@warning_ignore("return_value_discarded")
+		c144.step(1.0 / 144.0, ufo_pos, b144, false)
+
+	var lift_30: float = 820.0 - e30.position.y
+	var lift_144: float = 820.0 - e144.position.y
+	assert_gt(lift_30, 1.0)
+	var rel_diff: float = absf(lift_30 - lift_144) / maxf(lift_144, 1e-4)
+	assert_lt(rel_diff, 0.02, "30 FPS vs 144 FPS lift delta must be < 2%")
+
+	var frozen_pos: Vector2 = e30.position
+	@warning_ignore("return_value_discarded")
+	c30.step(0.5, ufo_pos, b30, true)
+	assert_eq(e30.position, frozen_pos, "Pause must freeze inorganic motion")
+
+
+func test_us3_mass_scaled_damped_shake_triggers_on_capture_and_freezes_in_pause() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.active_inorganic_bonuses = 1.0
+	controller.params.max_weight_capacity = 10.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	var light_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	light_cfg.species_id = &"scrap_light"
+	light_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	light_cfg.is_organic = false
+	light_cfg.effective_mass = BigNumber.from_non_negative(1.0)
+	light_cfg.scrap_base = BigNumber.from_non_negative(10.0)
+	light_cfg.size_multiplier = 1.0
+
+	var heavy_cfg: EntitySpeciesConfig = EntitySpeciesConfig.new()
+	heavy_cfg.species_id = &"scrap_heavy"
+	heavy_cfg.kind = EntitySpeciesConfig.EntityKind.INORGANIC
+	heavy_cfg.is_organic = false
+	heavy_cfg.effective_mass = BigNumber.from_non_negative(5.0)
+	heavy_cfg.scrap_base = BigNumber.from_non_negative(50.0)
+	heavy_cfg.size_multiplier = 2.0
+
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(&"scrap_light_1", light_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	light_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(light_ent)
+
+	var ev_light: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(ev_light.captured_events.size(), 1)
+	var light_is_inorganic: bool = ev_light.captured_events[0].get("is_inorganic", false)
+	assert_true(light_is_inorganic)
+	var shake_after_light: float = controller.get_shake_amplitude()
+	assert_gt(shake_after_light, 0.0)
+
+	# Pause must freeze shake decay
+	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, true)
+	assert_almost_eq(
+		controller.get_shake_amplitude(),
+		shake_after_light,
+		1e-6,
+		"Pause must freeze damped shake amplitude"
+	)
+
+	# Unpause decays shake
+	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, false)
+	assert_lt(controller.get_shake_amplitude(), shake_after_light)
+
+	# Heavy inorganic produces larger shake than light
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(&"scrap_heavy_1", heavy_cfg, Vector2(960.0, 240.0), 820.0, 800.0, 1100.0, 1.0)
+	heavy_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(heavy_ent)
+	for _i: int in range(10):
+		var ev_heavy: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+		if ev_heavy.captured_events.size() > 0:
+			break
+	assert_gt(controller.get_shake_amplitude(), shake_after_light)
+
+
+## 006b — unified is_heavy (G2), lift_speed via SuctionPenalty (G3), individual penalty (FR-013)
+
+
+func _run_weighted_lift(
+	p_weight_ratio: float, steps: int, p_resistance_factor: float = 1.0
+) -> float:
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+	var params: IncursionAbductionParams = IncursionAbductionParams.new()
+	params.centering_stiffness = 0.0
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(params)
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"weighted_lift", 5.0, 1.0, p_weight_ratio)
+	cfg.resistance_factor = p_resistance_factor
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"weighted_lift", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+	for _i: int in range(steps):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	return ent.position.y
+
+
+func test_unified_is_heavy_inorganic_keys_off_weight_ratio_not_effective_mass() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	controller.params.max_weight_capacity = 1.0
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	# Huge effective_mass but light weight_ratio: unified rule keys off weight_ratio, so it lifts.
+	var light_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"scrap_light_ratio", 0.5)
+	light_cfg.effective_mass = BigNumber.from_non_negative(999.0)
+	var light_ent: TerrainEntityState = TerrainEntityState.new()
+	light_ent.reset(
+		&"scrap_light_ratio_01", light_cfg, Vector2(955.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
+
+	# Tiny effective_mass but weight_ratio > capacity: unified rule anchors it.
+	var heavy_cfg: EntitySpeciesConfig = _make_us2_inorganic_config(&"scrap_heavy_ratio", 1.001)
+	heavy_cfg.effective_mass = BigNumber.from_non_negative(0.001)
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(
+		&"scrap_heavy_ratio_01", heavy_cfg, Vector2(965.0, 820.0), 820.0, 800.0, 1100.0, 1.0
+	)
+
+	controller.register_entity(light_ent)
+	controller.register_entity(heavy_ent)
+
+	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+
+	assert_eq(
+		light_ent.cycle_state,
+		TerrainEntityState.CycleState.ABDUCTING,
+		"weight_ratio 0.5 must lift despite huge effective_mass (G2)"
+	)
+	assert_false(light_ent.is_overloaded)
+	assert_lt(light_ent.position.y, 820.0)
+
+	assert_eq(
+		heavy_ent.cycle_state,
+		TerrainEntityState.CycleState.GROUND_PATROL,
+		"weight_ratio 1.001 must anchor despite tiny effective_mass (G2)"
+	)
+	assert_true(heavy_ent.is_overloaded)
+	assert_almost_eq(heavy_ent.position.y, 820.0, 1e-4)
+
+
+func test_lift_speed_ignores_resistance_factor_uses_weight_penalty() -> void:
+	var hi_res_y: float = _run_weighted_lift(0.10, 30, 10.0)
+	var lo_res_y: float = _run_weighted_lift(0.10, 30, 1.0)
+	assert_almost_eq(
+		hi_res_y, lo_res_y, 0.5, "resistance_factor must no longer affect lift speed (G3)"
+	)
+	assert_lt(hi_res_y, 820.0, "light entity must lift regardless of resistance_factor")
+
+
+func test_individual_weight_penalty_light_lifts_faster_than_heavy() -> void:
+	var light_y: float = _run_weighted_lift(0.10, 40)
+	var heavy_y: float = _run_weighted_lift(1.0, 40)
+	assert_lt(
+		light_y, heavy_y, "ratio 0.10 must out-lift ratio 1.0 under individual penalty (FR-013)"
+	)
+	assert_lt(light_y, 820.0, "light entity must lift near base speed")
+	assert_lt(heavy_y, 820.0, "ratio 1.0 must still lift (guaranteed 10% floor)")
+
+
+func test_ratio_one_floor_entity_releases_and_falls_on_beam_off() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"floor_fall", 5.0, 1.0, 1.0)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"floor_fall_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	for _i: int in range(40):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_lt(ent.position.y, 820.0, "ratio 1.0 must lift at the guaranteed floor")
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+
+	@warning_ignore("return_value_discarded")
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, 820.0)
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_eq(
+		ent.cycle_state,
+		TerrainEntityState.CycleState.FREE_FALL,
+		"beam off must release a floor-lifted entity to free fall (FR-015)"
+	)
+
+	for _i: int in range(200):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		if ent.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			break
+	assert_eq(ent.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_almost_eq(ent.position.y, 820.0, 1e-4)
+
+
+func test_weight_penalized_lift_freezes_exactly_on_pause() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"pause_lift", 5.0, 1.0, 1.0)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"pause_lift_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	for _i: int in range(20):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	assert_lt(ent.position.y, 820.0)
+
+	var frozen_pos: Vector2 = ent.position
+	var frozen_vel: Vector2 = ent.velocity
+	@warning_ignore("return_value_discarded")
+	controller.step(0.5, ufo_pos, beam, true)
+	assert_eq(ent.position, frozen_pos, "pause must freeze weighted lift position")
+	assert_eq(ent.velocity, frozen_vel, "pause must freeze weighted lift velocity")
+
+
+func test_lift_ramp_and_vertical_cap_prevent_instant_abduction_at_scale_2_plus() -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 100.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_vertical_reach = 1000000.0
+
+	var params: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		IncursionAbductionParams.new(), 4, 0, 12.0, 1.25
+	)
+	params.centering_stiffness = 0.0
+	var controller: AbductionLoopController = _create_controller()
+	controller.set_params(params)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"light_scale2", 5.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"light_scale2_01", cfg, Vector2(960.0, 820.0), 820.0, 800.0, 1100.0, 1.0)
+	controller.register_entity(ent)
+
+	# First 1/60s tick: ramp_mult is near floor (0.15 -> ~0.27), never instant 100%
+	@warning_ignore("return_value_discarded")
+	controller.step(1.0 / 60.0, ufo_pos, beam, false)
+	var initial_speed: float = absf(ent.velocity.y)
+	assert_gt(initial_speed, 0.0, "light entity must start lifting immediately")
+	assert_lt(
+		initial_speed,
+		params.max_lift_speed * 0.5,
+		"initial liftoff speed must be smoothed by the 0.12s ramp"
+	)
+
+	# After ramp completes (> 0.12s), vertical speed must never exceed max_lift_speed cap
+	for _i: int in range(25):
+		@warning_ignore("return_value_discarded")
+		controller.step(1.0 / 60.0, ufo_pos, beam, false)
+		assert_lte(
+			absf(ent.velocity.y),
+			params.max_lift_speed + 1.0,
+			"vertical lift speed must stay capped at max_lift_speed"
+		)

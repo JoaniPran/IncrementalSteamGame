@@ -35,6 +35,11 @@ var _initialized: bool = false
 @onready var _upgrades_panel: PanelContainer = %UpgradesPanel
 @onready var _no_active_upgrades_label: Label = %NoActiveUpgradesLabel
 @onready var _upgrades_container: VBoxContainer = %UpgradesContainer
+@onready var _zone_selector_panel: PanelContainer = %ZoneSelectorPanel
+@onready var _zone_selector_title: Label = %ZoneSelectorTitle
+@onready var _zone_1_button: Button = %Zone1Button
+@onready var _zone_2_button: Button = %Zone2Button
+@onready var _zone_status_label: Label = %ZoneStatusLabel
 @onready var _launch_incursion_button: Button = %LaunchIncursionButton
 @onready var _prestige_button: Button = %PrestigeButton
 @onready var _settings_button: Button = %SettingsButton
@@ -68,6 +73,10 @@ func _ready() -> void:
 		push_warning("Could not connect TabEngButton")
 	if _tab_mut_button.pressed.connect(_on_filter_selected.bind(BranchFilter.MUTATIONS)) != OK:
 		push_warning("Could not connect TabMutButton")
+	if _zone_1_button.pressed.connect(_on_zone_selected.bind(GameState.ZONE_1_MICRO_GARDEN)) != OK:
+		push_warning("Could not connect Zone1Button")
+	if _zone_2_button.pressed.connect(_on_zone_selected.bind(GameState.ZONE_2_FARM)) != OK:
+		push_warning("Could not connect Zone2Button")
 
 	if not GameSession.state_changed.is_connected(_on_state_changed):
 		if GameSession.state_changed.connect(_on_state_changed) != OK:
@@ -75,7 +84,11 @@ func _ready() -> void:
 	if not GameSession.settings_changed.is_connected(_on_settings_changed):
 		if GameSession.settings_changed.connect(_on_settings_changed) != OK:
 			push_warning("Could not connect GameSession.settings_changed")
+	if not GameSession.zone_selection_changed.is_connected(_on_zone_selection_changed):
+		if GameSession.zone_selection_changed.connect(_on_zone_selection_changed) != OK:
+			push_warning("Could not connect GameSession.zone_selection_changed")
 
+	_preselect_highest_unlocked_zone()
 	_refresh_tab_styles()
 	_refresh_state(GameSession.get_game_state())
 	_refresh_settings(GameSession.get_settings())
@@ -87,6 +100,8 @@ func _exit_tree() -> void:
 		GameSession.state_changed.disconnect(_on_state_changed)
 	if GameSession.settings_changed.is_connected(_on_settings_changed):
 		GameSession.settings_changed.disconnect(_on_settings_changed)
+	if GameSession.zone_selection_changed.is_connected(_on_zone_selection_changed):
+		GameSession.zone_selection_changed.disconnect(_on_zone_selection_changed)
 
 
 func _setup_fx() -> void:
@@ -102,6 +117,8 @@ func _setup_fx() -> void:
 	_button_fx.register_button(_tab_bio_button, UiButtonFx.SoundRole.CONFIRM)
 	_button_fx.register_button(_tab_eng_button, UiButtonFx.SoundRole.CONFIRM)
 	_button_fx.register_button(_tab_mut_button, UiButtonFx.SoundRole.CONFIRM)
+	_button_fx.register_button(_zone_1_button, UiButtonFx.SoundRole.CONFIRM)
+	_button_fx.register_button(_zone_2_button, UiButtonFx.SoundRole.CONFIRM)
 	_button_fx.register_button(_fullscreen_check_box, UiButtonFx.SoundRole.CONFIRM)
 	_button_fx.register_button(_gore_check_box, UiButtonFx.SoundRole.CONFIRM)
 	_button_fx.register_slider(_master_slider)
@@ -122,6 +139,10 @@ func _apply_scifi_theme() -> void:
 		&"panel",
 		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.CYAN_PRIMARY, 2, 12)
 	)
+	_zone_selector_panel.add_theme_stylebox_override(
+		&"panel",
+		BioUiPalette.create_panel_style(BioUiPalette.PANEL_BG, BioUiPalette.SCRAP_AMBER, 1, 10)
+	)
 	_settings_panel.add_theme_stylebox_override(
 		&"panel",
 		BioUiPalette.create_panel_style(
@@ -138,6 +159,8 @@ func _apply_scifi_theme() -> void:
 	BioUiPalette.apply_comic_label_style(_chromosomes_value_label, BioUiPalette.CYAN_PRIMARY, 22, 6)
 	BioUiPalette.apply_comic_label_style(_round_summary_label, BioUiPalette.TEXT_PRIMARY, 16, 4)
 	BioUiPalette.apply_comic_label_style(_no_active_upgrades_label, BioUiPalette.TEXT_MUTED, 16, 4)
+	BioUiPalette.apply_comic_label_style(_zone_selector_title, BioUiPalette.SCRAP_AMBER, 16, 4)
+	BioUiPalette.apply_comic_label_style(_zone_status_label, BioUiPalette.TEXT_MUTED, 15, 4)
 	BioUiPalette.apply_comic_label_style(_settings_title, BioUiPalette.COMIC_YELLOW, 24, 6)
 
 	BioUiPalette.apply_primary_button_style(_launch_incursion_button, BioUiPalette.CYAN_PRIMARY)
@@ -180,9 +203,17 @@ func _refresh_state(state: GameState) -> void:
 		bio_str = state.biomass.format_display()
 		scrap_str = state.scrap.format_display()
 		chromo_str = state.mutant_chromosomes.format_display()
+		var active_scale: int = GameSession.get_current_scale_level()
+		var active_factors: ScaleEvolutionTransition.ScaleFactors = (
+			GameSession.get_active_scale_factors()
+		)
+		var summary_fmt: String = (
+			"LIQUIDACIÓN DE RONDA // Escala %d (%.2fx) | Reservas activas: "
+			+ "%s Biomasa · %s Chatarra · %s Cromosomas"
+		)
 		_round_summary_label.text = (
-			"LIQUIDACIÓN DE RONDA // Escala %d | Reservas activas: %s Biomasa · %s Chatarra · %s Cromosomas"
-			% [state.scale_level, bio_str, scrap_str, chromo_str]
+			summary_fmt
+			% [active_scale, active_factors.framing_scale, bio_str, scrap_str, chromo_str]
 		)
 	_biomass_value_label.text = bio_str
 	_scrap_value_label.text = scrap_str
@@ -193,7 +224,55 @@ func _refresh_state(state: GameState) -> void:
 		_pop_label(_scrap_value_label)
 	_last_biomass = bio_str
 	_last_scrap = scrap_str
+	_refresh_zone_selector(state)
 	_rebuild_upgrade_cards(state)
+
+
+func _preselect_highest_unlocked_zone() -> void:
+	var state: GameState = GameSession.get_game_state()
+	if state == null:
+		return
+	var highest_zone: StringName = GameSession.get_highest_unlocked_zone()
+	if state.scale_level >= 2 and state.active_zone != highest_zone:
+		@warning_ignore("return_value_discarded")
+		GameSession.select_incursion_zone(highest_zone)
+
+
+func _refresh_zone_selector(state: GameState) -> void:
+	var zone_2_unlocked: bool = state != null and state.is_zone_unlocked(GameState.ZONE_2_FARM)
+	var active_zone: StringName = (
+		state.active_zone if state != null else GameState.ZONE_1_MICRO_GARDEN
+	)
+	_zone_2_button.disabled = not zone_2_unlocked
+	_zone_2_button.text = (
+		"Zona 2: Granja (Pequeño)" if zone_2_unlocked else "Zona 2: Granja [Bloqueada]"
+	)
+	BioUiPalette.apply_tab_button_style(
+		_zone_1_button, BioUiPalette.BIOMASS_NEON, active_zone == GameState.ZONE_1_MICRO_GARDEN
+	)
+	BioUiPalette.apply_tab_button_style(
+		_zone_2_button,
+		BioUiPalette.SCRAP_AMBER,
+		zone_2_unlocked and active_zone == GameState.ZONE_2_FARM
+	)
+	if not zone_2_unlocked:
+		_zone_status_label.text = "Requiere Escala 2 (400 M.I.) para desbloquear Zona 2"
+	elif active_zone == GameState.ZONE_2_FARM:
+		_zone_status_label.text = "Objetivo activo: Zona 2 (Granja · Escala 2)"
+	else:
+		_zone_status_label.text = "Objetivo activo: Zona 1 (Jardín · Escala 1)"
+
+
+func _on_zone_selected(zone_id: StringName) -> void:
+	if not GameSession.select_incursion_zone(zone_id):
+		if _button_fx != null:
+			_button_fx.play_cancel_sfx()
+		return
+	_refresh_zone_selector(GameSession.get_game_state())
+
+
+func _on_zone_selection_changed(_zone_id: StringName, _is_unlocked: bool) -> void:
+	_refresh_zone_selector(GameSession.get_game_state())
 
 
 func _pop_label(label: Label) -> void:

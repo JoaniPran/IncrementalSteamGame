@@ -7,6 +7,8 @@ const BASE_ALPHA: float = 0.52
 const MIN_ALPHA: float = 0.18
 const SHADOW_RGB: Color = Color(0.05, 0.07, 0.09, 1.0)
 
+const CAT_RADII: Vector2 = Vector2(18.0, 6.0)
+
 
 static func sync_shadow(
 	shadows: Dictionary,
@@ -14,34 +16,60 @@ static func sync_shadow(
 	entity: TerrainEntityState,
 	y_sort_base_z: int,
 ) -> void:
-	var shadow: Polygon2D = _get_or_create_shadow(shadows, parent, entity)
-	shadow.visible = entity.is_active
-	if not entity.is_active:
+	var shadow: Polygon2D = _get_or_create_shadow(
+		shadows, parent, entity.entity_id, _radii_for_entity(entity)
+	)
+	_sync_shadow_pose(shadow, entity.is_active, entity.position, entity.ground_y, y_sort_base_z)
+
+
+## Hostile cats are ThreatState instances in Zone 1 (transient prey cats use
+## `sync_shadow`), so they need the same ground-projected oval shared with the
+## Zone 2 passive cat shadow.
+static func sync_threat_shadow(
+	shadows: Dictionary,
+	parent: Node2D,
+	threat: ThreatState,
+	y_sort_base_z: int,
+) -> void:
+	var shadow: Polygon2D = _get_or_create_shadow(shadows, parent, threat.threat_id, CAT_RADII)
+	_sync_shadow_pose(shadow, true, threat.position, threat.ground_y, y_sort_base_z)
+
+
+static func _sync_shadow_pose(
+	shadow: Polygon2D,
+	is_visible: bool,
+	world_position: Vector2,
+	ground_y: float,
+	y_sort_base_z: int,
+) -> void:
+	shadow.visible = is_visible
+	if not is_visible:
 		return
-	var altitude: float = maxf(entity.ground_y - entity.position.y, 0.0)
+	var altitude: float = maxf(ground_y - world_position.y, 0.0)
 	var altitude_norm: float = clampf(altitude / ALTITUDE_SPAN_PX, 0.0, 1.0)
 	var scale_factor: float = lerpf(1.0, MIN_SCALE, altitude_norm)
 	var alpha: float = lerpf(BASE_ALPHA, MIN_ALPHA, altitude_norm)
-	shadow.position = Vector2(entity.position.x, entity.ground_y)
+	shadow.position = Vector2(world_position.x, ground_y)
 	shadow.scale = Vector2(scale_factor, scale_factor)
 	shadow.color = Color(SHADOW_RGB.r, SHADOW_RGB.g, SHADOW_RGB.b, alpha)
-	shadow.z_index = y_sort_base_z + int(entity.ground_y) - 2
+	shadow.z_index = y_sort_base_z + int(ground_y) - 2
 
 
 static func _get_or_create_shadow(
 	shadows: Dictionary,
 	parent: Node2D,
-	entity: TerrainEntityState,
+	id: StringName,
+	radii: Vector2,
 ) -> Polygon2D:
-	var existing: Variant = shadows.get(entity.entity_id)
+	var existing: Variant = shadows.get(id)
 	if existing is Polygon2D:
 		return existing
 	var poly: Polygon2D = Polygon2D.new()
-	poly.name = "%s_Shadow" % String(entity.entity_id)
-	poly.polygon = _build_oval_polygon(_radii_for_entity(entity))
+	poly.name = "%s_Shadow" % String(id)
+	poly.polygon = _build_oval_polygon(radii)
 	poly.color = Color(SHADOW_RGB.r, SHADOW_RGB.g, SHADOW_RGB.b, BASE_ALPHA)
 	parent.add_child(poly)
-	shadows[entity.entity_id] = poly
+	shadows[id] = poly
 	return poly
 
 
@@ -53,7 +81,7 @@ static func _radii_for_entity(entity: TerrainEntityState) -> Vector2:
 		return Vector2(38.0, 12.0)
 	if id_str.begins_with("ant"):
 		return Vector2(20.0, 7.0)
-	return Vector2(18.0, 6.0)
+	return CAT_RADII
 
 
 static func _build_oval_polygon(radii: Vector2) -> PackedVector2Array:
