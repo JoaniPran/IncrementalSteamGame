@@ -5,7 +5,7 @@ enum FinishReason { AGOTAMIENTO_ANTIMATERIA = 0, ABORTO_EMERGENCIA = 1 }
 
 const ZONE_1_ID: StringName = &"zone_1_micro_garden"
 const ZONE_1_FRAMING_SCALE: float = 1.0
-const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 20.0
+const ZONE_1_MAX_ANTIMATTER_SECONDS: float = 40.0
 const ZONE_1_UFO_INTEGRITY_PERCENT: float = 100.0
 const ZONE_1_UFO_SPAWN_ANCHOR: Vector2 = Vector2(960.0, 140.0)
 const RETREAT_DURATION_SECONDS: float = 1.5

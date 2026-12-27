@@ -253,6 +253,7 @@ var _custom_backdrop_instance: Node = null
 @onready var _tractor_beam: Polygon2D = %TractorBeam
 @onready var _beam_ground_ring: Polygon2D = %BeamGroundRing
 @onready var _overload_sparks: CPUParticles2D = %OverloadSparks
+@onready var _prey_spawner: PreySpawner = %PreySpawner
 @onready var _tractor_beam_sfx: AudioStreamPlayer = %TractorBeamSfx
 @onready var _integrity_bar: ProgressBar = %IntegrityBar
 @onready var _ground_entities: Node2D = %GroundEntities
@@ -466,8 +467,15 @@ func _process(delta: float) -> void:
 		_cow_walk_phase = fmod(_cow_walk_phase + (delta * COW_WALK_SPEED_RAD), TAU * 100.0)
 		_cat_anim_phase = fmod(_cat_anim_phase + (delta * CAT_ANIM_FPS), 1000000.0)
 		_update_scale_flash(delta)
-	_sync_from_session(delta)
 	_update_camera_follow(delta)
+	if _prey_spawner != null and incursion != null:
+		var player_dir_x: float = (
+			incursion.flight_state.velocity.x if incursion.flight_state != null else 0.0
+		)
+		var cam_rect: Vector2 = _get_camera_visible_x_and_half_width()
+		@warning_ignore("return_value_discarded")
+		_prey_spawner.step(incursion, cam_rect.x, cam_rect.y, player_dir_x, delta)
+	_sync_from_session(delta)
 	_update_tiled_layers()
 
 
@@ -557,8 +565,27 @@ func _update_scale_flash(delta: float) -> void:
 		_ufo_hull_sprite.modulate = Color.WHITE
 
 
-func _on_scale_evolution_started(_from_scale: int, _to_scale: int) -> void:
+func _on_scale_evolution_started(_from_scale: int, to_scale: int) -> void:
 	_trigger_scale_evolution_feedback()
+	if to_scale == 2 and _prey_spawner != null:
+		var incursion: IncursionSession = GameSession.get_active_incursion()
+		if incursion != null:
+			var cam_rect: Vector2 = _get_camera_visible_x_and_half_width()
+			@warning_ignore("return_value_discarded")
+			_prey_spawner.ensure_scale_transition_cat(incursion, cam_rect.x, cam_rect.y)
+
+
+func _get_camera_visible_x_and_half_width() -> Vector2:
+	var cam_x: float = (
+		_zone_camera.get_screen_center_position().x if _zone_camera != null else 960.0
+	)
+	var zoom_x: float = maxf(_zone_camera.zoom.x, 0.1) if _zone_camera != null else 1.0
+	var vp_width: float = (
+		get_viewport_rect().size.x if get_viewport() != null else CAMERA_VIEWPORT_HALF_WIDTH * 2.0
+	)
+	if vp_width <= 1.0:
+		vp_width = CAMERA_VIEWPORT_HALF_WIDTH * 2.0
+	return Vector2(cam_x, (vp_width * 0.5) / zoom_x)
 
 
 func _on_scale_evolution_reanchored(_from_scale: int, _to_scale: int) -> void:
@@ -1179,6 +1206,15 @@ func _release_entity_visual(entity_id: StringName) -> void:
 func _sync_threats(incursion: IncursionSession, delta: float = 0.0) -> void:
 	if incursion == null or incursion.threat_controller == null or _threat_layer == null:
 		return
+	if incursion.is_finished or incursion.is_retreating or _retreating:
+		_sync_projectiles(incursion)
+		for existing_id: Variant in _threat_nodes.keys():
+			var node_val: Variant = _threat_nodes[existing_id]
+			if node_val is Node2D and is_instance_valid(node_val):
+				var node_2d: Node2D = node_val
+				node_2d.scale = Vector2.ONE
+				node_2d.modulate = Color.WHITE
+		return
 	var active_ids: Dictionary = {}
 	for threat: ThreatState in incursion.threat_controller.threats:
 		if threat == null:
@@ -1509,9 +1545,9 @@ func _get_or_create_entity_visual(entity: TerrainEntityState) -> Node2D:
 	var disp_color: Color = (
 		entity.config.display_color if entity.config != null else Color(0.88, 0.56, 0.26, 1.0)
 	)
-	if String(entity.entity_id).begins_with("cow"):
+	if sp_id == &"cow_large" or String(entity.entity_id).begins_with("cow"):
 		_build_cow_rig(holder, entity.entity_id)
-	elif String(entity.entity_id).begins_with("ant"):
+	elif sp_id == &"ant_standard" or String(entity.entity_id).begins_with("ant"):
 		_build_ant_rig(holder, entity.entity_id)
 	elif sp_id == &"cat_garden" or sp_id == &"cat_passive":
 		_build_cat_visual(holder, entity.entity_id, visual_size, _cat_entity_visuals)
@@ -1843,37 +1879,66 @@ func _spawn_initial_ground_entities() -> void:
 	var zone_def: ZoneDefinition = _get_active_zone_definition()
 	var zone_config: ZoneConfig = zone_def.to_config()
 	var slot_offset: int = 0
-	for species_cfg: EntitySpeciesConfig in zone_config.organic_configs:
-		_spawn_species_config_group(
-			incursion, species_cfg, ORGANIC_SPAWN_COUNT_PER_SPECIES, slot_offset
-		)
-		slot_offset += 1
 	_active_inorganic_catalog = null
 	if zone_config.inorganic_catalog is InorganicZoneCatalog:
 		var catalog: InorganicZoneCatalog = zone_config.inorganic_catalog
 		_active_inorganic_catalog = catalog
 		incursion.configure_inorganic_spawner(catalog)
-		var max_sim: int = incursion.inorganic_spawn_controller.max_simultaneous
-		var spawned_inorganics: int = 0
-		var entry_count: int = catalog.entries.size()
-		if entry_count > 0:
-			for i: int in range(max_sim):
-				var entry_def: EntitySpeciesDefinition = catalog.entries[i % entry_count]
-				if entry_def == null:
-					continue
-				var entry_cfg_raw: RefCounted = entry_def.to_config()
-				if entry_cfg_raw is EntitySpeciesConfig:
-					var entry_cfg: EntitySpeciesConfig = entry_cfg_raw
-					_spawn_species_config_group(incursion, entry_cfg, 1, slot_offset)
-					slot_offset += 1
-					spawned_inorganics += 1
-		incursion.inorganic_spawn_controller.active_inorganic_count = spawned_inorganics
+	if _prey_spawner != null:
+		var h_bounded: bool = (
+			incursion.airspace_bounds.horizontal_bounded
+			if incursion.airspace_bounds != null
+			else false
+		)
+		_prey_spawner.configure(
+			zone_def,
+			PLAYFIELD_MIN_X,
+			PLAYFIELD_MAX_X,
+			GROUND_Z_MIN,
+			GROUND_Z_MAX,
+			DEPTH_LANES_Z,
+			0,
+			h_bounded
+		)
+		var cam_rect: Vector2 = _get_camera_visible_x_and_half_width()
+		@warning_ignore("return_value_discarded")
+		_prey_spawner.populate_initial(incursion, cam_rect.x, cam_rect.y)
+	else:
+		for species_cfg: EntitySpeciesConfig in zone_config.organic_configs:
+			_spawn_species_config_group(
+				incursion, species_cfg, ORGANIC_SPAWN_COUNT_PER_SPECIES, slot_offset
+			)
+			slot_offset += 1
+		if _active_inorganic_catalog != null:
+			var max_sim: int = incursion.inorganic_spawn_controller.max_simultaneous
+			var spawned_inorganics: int = 0
+			var entry_count: int = _active_inorganic_catalog.entries.size()
+			if entry_count > 0:
+				for i: int in range(max_sim):
+					var entry_def: EntitySpeciesDefinition = _active_inorganic_catalog.entries[
+						i % entry_count
+					]
+					if entry_def == null:
+						continue
+					var entry_cfg_raw: RefCounted = entry_def.to_config()
+					if entry_cfg_raw is EntitySpeciesConfig:
+						var entry_cfg: EntitySpeciesConfig = entry_cfg_raw
+						_spawn_species_config_group(incursion, entry_cfg, 1, slot_offset)
+						slot_offset += 1
+						spawned_inorganics += 1
+			incursion.inorganic_spawn_controller.active_inorganic_count = spawned_inorganics
 	if incursion.threat_controller != null:
 		incursion.threat_controller.clear_all()
-		incursion.threat_controller.patrol_min_x = PLAYFIELD_MIN_X
-		incursion.threat_controller.patrol_max_x = PLAYFIELD_MAX_X
-		for threat_cfg: EntitySpeciesConfig in zone_config.threat_configs:
-			_spawn_threat_config_group(incursion, threat_cfg, INITIAL_THREAT_X)
+		var threat_bounded: bool = (
+			incursion.airspace_bounds.horizontal_bounded
+			if incursion.airspace_bounds != null
+			else false
+		)
+		incursion.threat_controller.patrol_min_x = PLAYFIELD_MIN_X if threat_bounded else -1000000.0
+		incursion.threat_controller.patrol_max_x = PLAYFIELD_MAX_X if threat_bounded else 1000000.0
+		if _prey_spawner == null:
+			for threat_cfg: EntitySpeciesConfig in zone_config.threat_configs:
+				_spawn_threat_config_group(incursion, threat_cfg, INITIAL_THREAT_X)
 
 
 func _spawn_species_config_group(

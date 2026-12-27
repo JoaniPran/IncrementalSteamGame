@@ -27,8 +27,21 @@
 | `mid_modulate` | `Color` | `Color.WHITE` | Modulate tint for `MidgroundParallax` |
 | `ground_modulate` | `Color` | `Color.WHITE` | Modulate tint for `Ground25DLayer` |
 | `horizon_modulate` | `Color` | `Color.WHITE` | Modulate tint for `HorizonTransitionParallax` |
+| `target_active_prey` | `int` | `18` (`22` Farm) | Target simultaneous organic Biomass prey count maintained by `PreySpawner` (excludes Scrap and hostiles) |
+| `min_active_scrap` | `int` | `3` | Minimum guaranteed simultaneous inorganic Scrap (M.I.) count maintained independently of `target_active_prey` |
+| `target_active_hostiles` | `int` | `2` | Target simultaneous active hostile threat count for the zone (recycled and respawned near camera when `horizontal_bounded = false`) |
+| `first_hostile_delay_sec` | `float` | `5.0` | Delay in seconds before the first hostile threat enters in the incursion |
+| `hostile_min_separation_px` | `float` | `380.0` (`460.0` Farm) | Minimum horizontal separation between active hostile threats (preferring opposite camera edges when needed) |
+| `cluster_size_min` | `int` | `3` | Minimum prey count per spawned cluster |
+| `cluster_size_max` | `int` | `5` (`6` Farm) | Maximum prey count per spawned cluster |
+| `cluster_radius_px` | `float` | `95.0` (`150.0` Farm) | Horizontal spread radius for each spawned cluster |
+| `cluster_min_separation_px` | `float` | `34.0` (`48.0` Farm) | Minimum horizontal separation between members of the same cluster |
+| `prey_spawn_weights` | `Array[float]` | `[]` | Optional weights parallel to `organic_entries` (uniform `1.0` fallback) |
+| `prey_speed_multiplier` | `float` | `1.0` | Patrol speed multiplier for organic prey in the zone |
+| `offscreen_spawn_margin_px` | `float` | `140.0` (`160.0` Farm) | Safety margin outside camera rect for offscreen spawn |
+| `recycle_distance_margin_px` | `float` | `350.0` (`400.0` Farm) | Distance margin outside camera rect beyond which `GROUND_PATROL` prey and scrap are recycled |
 
-> **Pureza del núcleo (`ZoneConfig`)**: `backdrop_scene`, las `Texture2D` y los `Color` de presentación viven únicamente en `ZoneDefinition` (`src/data/`, consumido por `IncursionZone1`), sin trasladarse a `ZoneConfig` (`src/core/`).
+> **Pureza del núcleo (`ZoneConfig`)**: `backdrop_scene`, las `Texture2D`, los `Color` de presentación y la parametrización de `PreySpawner` (`src/ui/incursion/prey_spawner.gd` dentro de `IncursionZone1.tscn`) viven en `ZoneDefinition` / capa de presentación (`src/data/` y `src/ui/`), sin trasladarse a `ZoneConfig` (`src/core/`). `populate_initial()` garantiza al menos 2 clusters de Biomasa y 1–2 piezas de Chatarra dentro del encuadre inicial de cámara, `PreySpawner` respeta `horizontal_bounded` (`false` en belt-scroller infinito para cubrir todo el recorrido de cámara sin quedar limitado a `80..3760`), los ex-hostiles reclasificados a `PASSIVE_PREY` por escala (ej. Gatos en Escala 2+, Granjeros en Escala 3+) siguen contándose, reciclándose y respawneando de forma pasiva dentro del cupo independiente `target_active_hostiles` con `hostile_min_separation_px`, al evolucionar a Escala 2 asegura la presencia de un Gato pasivo cercano si no hay ninguno próximo, y al finalizar la incursión `IncursionZone1` detiene ataques/spawns conservando en pantalla los sprites y sombras de los hostiles activos hasta reiniciar o salir de la escena.
 
 ### Zone 1 (`zone_1_micro_garden`) Entity Table
 - **Organic Prey**:

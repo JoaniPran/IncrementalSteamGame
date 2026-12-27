@@ -23,6 +23,21 @@ extends Resource
 @export var ground_modulate: Color = Color.WHITE
 @export var horizon_modulate: Color = Color.WHITE
 
+@export_group("Prey Spawning")
+@export_range(1, 100, 1) var target_active_prey: int = 18
+@export_range(0, 20, 1) var min_active_scrap: int = 3
+@export_range(0, 10, 1) var target_active_hostiles: int = 2
+@export_range(0.0, 60.0, 0.5) var first_hostile_delay_sec: float = 5.0
+@export_range(0.0, 1200.0, 10.0) var hostile_min_separation_px: float = 380.0
+@export_range(1, 20, 1) var cluster_size_min: int = 3
+@export_range(1, 20, 1) var cluster_size_max: int = 5
+@export_range(16.0, 500.0, 5.0) var cluster_radius_px: float = 95.0
+@export_range(0.0, 120.0, 2.0) var cluster_min_separation_px: float = 34.0
+@export var prey_spawn_weights: Array[float] = []
+@export_range(0.1, 5.0, 0.05) var prey_speed_multiplier: float = 1.0
+@export_range(32.0, 600.0, 10.0) var offscreen_spawn_margin_px: float = 140.0
+@export_range(100.0, 1200.0, 10.0) var recycle_distance_margin_px: float = 350.0
+
 
 func to_config() -> ZoneConfig:
 	var config: ZoneConfig = ZoneConfig.new()
