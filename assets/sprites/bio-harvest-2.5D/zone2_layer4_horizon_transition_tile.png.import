@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bejw5x6dsehow"
-path="res://.godot/imported/midground_hills_tile.png-845a98c279e61041ff157ec3cbe7f505.ctex"
+uid="uid://62uveutigrub"
+path="res://.godot/imported/zone2_layer4_horizon_transition_tile.png-76962080609162b1c5299c781c1b04a4.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bio-harvest-2.5D/midground_hills_tile.png"
-dest_files=["res://.godot/imported/midground_hills_tile.png-845a98c279e61041ff157ec3cbe7f505.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/zone2_layer4_horizon_transition_tile.png"
+dest_files=["res://.godot/imported/zone2_layer4_horizon_transition_tile.png-76962080609162b1c5299c781c1b04a4.ctex"]
 
 [params]
 

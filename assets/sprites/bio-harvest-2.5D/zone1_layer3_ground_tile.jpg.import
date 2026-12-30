@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://7fd6t31lqkes"
-path="res://.godot/imported/garden_ground_tile.jpg-f176992f36bd8366c7b2a8e6f34f075a.ctex"
+uid="uid://dhle1buwoinfh"
+path="res://.godot/imported/zone1_layer3_ground_tile.jpg-9984ea9d634c1a77e0360612a67d0a08.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bio-harvest-2.5D/garden_ground_tile.jpg"
-dest_files=["res://.godot/imported/garden_ground_tile.jpg-f176992f36bd8366c7b2a8e6f34f075a.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/zone1_layer3_ground_tile.jpg"
+dest_files=["res://.godot/imported/zone1_layer3_ground_tile.jpg-9984ea9d634c1a77e0360612a67d0a08.ctex"]
 
 [params]
 

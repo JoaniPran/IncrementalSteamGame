@@ -5,9 +5,9 @@
 [ext_resource type="PackedScene" uid="uid://c0xxh5m85aajl" path="res://src/ui/incursion/PauseMenu.tscn" id="3_pause"]
 [ext_resource type="Texture2D" uid="uid://bjecej6f7wuw6" path="res://assets/sprites/bio-harvest-2.5D/ufo_closed.png" id="4_ufo1"]
 [ext_resource type="Texture2D" uid="uid://jrslky6ah27t" path="res://assets/sprites/bio-harvest-2.5D/ufo_shadow.png" id="5_shadow"]
-[ext_resource type="Texture2D" uid="uid://dhle1buwoinfh" path="res://assets/sprites/bio-harvest-2.5D/garden_ground_v2_tile.jpg" id="6_garden_ground"]
-[ext_resource type="Texture2D" uid="uid://dgye4fjyg2gc8" path="res://assets/sprites/bio-harvest-2.5D/garden_midground_hills_tile.png" id="7_midground_hills"]
-[ext_resource type="Texture2D" uid="uid://tded08yyttpu" path="res://assets/sprites/bio-harvest-2.5D/garden_far_mountains_tile.png" id="8_far_mountains"]
+[ext_resource type="Texture2D" uid="uid://dhle1buwoinfh" path="res://assets/sprites/bio-harvest-2.5D/zone1_layer3_ground_tile.jpg" id="6_garden_ground"]
+[ext_resource type="Texture2D" uid="uid://dgye4fjyg2gc8" path="res://assets/sprites/bio-harvest-2.5D/zone1_layer2_midground_hills_tile.png" id="7_midground_hills"]
+[ext_resource type="Texture2D" uid="uid://tded08yyttpu" path="res://assets/sprites/bio-harvest-2.5D/zone1_layer1_far_mountains_tile.png" id="8_far_mountains"]
 [ext_resource type="Script" path="res://src/ui/incursion/prey_spawner.gd" id="9_prey_spawner"]
 
 [node name="IncursionZone1" type="Node2D"]

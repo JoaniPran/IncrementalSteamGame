@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b77simsfm284i"
-path="res://.godot/imported/far_mountains_tile.png-88996112988784964d628bf636f1b147.ctex"
+uid="uid://7fd6t31lqkes"
+path="res://.godot/imported/zone2_layer3_ground_tile.jpg-8816d3babb8df2f6876596443fee64d2.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bio-harvest-2.5D/far_mountains_tile.png"
-dest_files=["res://.godot/imported/far_mountains_tile.png-88996112988784964d628bf636f1b147.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/zone2_layer3_ground_tile.jpg"
+dest_files=["res://.godot/imported/zone2_layer3_ground_tile.jpg-8816d3babb8df2f6876596443fee64d2.ctex"]
 
 [params]
 

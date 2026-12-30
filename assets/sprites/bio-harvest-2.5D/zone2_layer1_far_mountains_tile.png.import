@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bawbw0bfv5r6w"
-path="res://.godot/imported/garden_horizon_transition_tile.png-cf7397fd4ecee8cd55e24bac35c7b6ba.ctex"
+uid="uid://b77simsfm284i"
+path="res://.godot/imported/zone2_layer1_far_mountains_tile.png-24fe109aae009ed702af02763a8a04c1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/bio-harvest-2.5D/garden_horizon_transition_tile.png"
-dest_files=["res://.godot/imported/garden_horizon_transition_tile.png-cf7397fd4ecee8cd55e24bac35c7b6ba.ctex"]
+source_file="res://assets/sprites/bio-harvest-2.5D/zone2_layer1_far_mountains_tile.png"
+dest_files=["res://.godot/imported/zone2_layer1_far_mountains_tile.png-24fe109aae009ed702af02763a8a04c1.ctex"]
 
 [params]
 
