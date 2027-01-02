@@ -42,12 +42,8 @@ static func from_game_state(state: GameState) -> SaveEnvelope:
 
 
 static func parse_and_validate(raw_json: String) -> SaveEnvelope:
-	if raw_json.is_empty():
-		return null
 	var parser: JSON = JSON.new()
-	if parser.parse(raw_json) != OK:
-		return null
-	if not (parser.data is Dictionary):
+	if raw_json.is_empty() or parser.parse(raw_json) != OK or not (parser.data is Dictionary):
 		return null
 
 	var root: Dictionary = parser.data
@@ -55,21 +51,16 @@ static func parse_and_validate(raw_json: String) -> SaveEnvelope:
 		return null
 
 	var parsed_version: int = _parse_whole_int(root["schema_version"], -1)
-	if parsed_version < 1:
+	var raw_checksum: Variant = root["checksum_sha256"]
+	var raw_payload: Variant = root["payload"]
+	if parsed_version < 1 or not (raw_checksum is String) or not (raw_payload is Dictionary):
 		return null
 
-	var raw_checksum: Variant = root["checksum_sha256"]
-	if not (raw_checksum is String):
-		return null
 	var checksum_str: String = raw_checksum
 	if checksum_str.length() != Checksum.SHA256_HEX_LENGTH:
 		return null
 
-	var raw_payload: Variant = root["payload"]
-	if not (raw_payload is Dictionary):
-		return null
 	var payload_dict: Dictionary = raw_payload
-
 	var typed_payload: Dictionary[String, Variant] = {}
 	for key: Variant in payload_dict.keys():
 		typed_payload[str(key)] = payload_dict[key]
@@ -78,9 +69,7 @@ static func parse_and_validate(raw_json: String) -> SaveEnvelope:
 	envelope.schema_version = parsed_version
 	envelope.checksum_sha256 = checksum_str
 	envelope.payload = typed_payload
-	if not envelope.is_checksum_valid():
-		return null
-	return envelope
+	return envelope if envelope.is_checksum_valid() else null
 
 
 func is_checksum_valid() -> bool:

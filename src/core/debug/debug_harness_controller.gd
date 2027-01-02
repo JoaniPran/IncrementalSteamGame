@@ -39,72 +39,68 @@ static func execute(
 		Action.INJECT_BIOMASS:
 			if state == null:
 				result.blocked_reason = "missing_state"
-				return result
-			var next_state: GameState = state.duplicate_state()
-			next_state.biomass = next_state.biomass.add(
-				BigNumber.from_non_negative(BIOMASS_INJECTION_AMOUNT)
-			)
-			next_state.sanitize_invariants()
-			result.executed = true
-			result.next_state = next_state
-			result.confirmation_text = "+1.000 Biomasa"
-			return result
+			else:
+				var next_state: GameState = state.duplicate_state()
+				next_state.biomass = next_state.biomass.add(
+					BigNumber.from_non_negative(BIOMASS_INJECTION_AMOUNT)
+				)
+				next_state.sanitize_invariants()
+				result.executed = true
+				result.next_state = next_state
+				result.confirmation_text = "+1.000 Biomasa"
 
 		Action.INJECT_SCRAP:
 			if state == null:
 				result.blocked_reason = "missing_state"
-				return result
-			var next_state: GameState = state.duplicate_state()
-			var preserved_floor: BigNumber = next_state.irreversible_scrap_floor.add(
-				BigNumber.zero()
-			)
-			next_state.scrap = next_state.scrap.add(
-				BigNumber.from_non_negative(SCRAP_INJECTION_AMOUNT)
-			)
-			next_state.irreversible_scrap_floor = preserved_floor
-			next_state.sanitize_invariants()
-			result.executed = true
-			result.next_state = next_state
-			result.confirmation_text = "+1.000 Chatarra"
-			return result
+			else:
+				var next_state: GameState = state.duplicate_state()
+				var preserved_floor: BigNumber = next_state.irreversible_scrap_floor.add(
+					BigNumber.zero()
+				)
+				next_state.scrap = next_state.scrap.add(
+					BigNumber.from_non_negative(SCRAP_INJECTION_AMOUNT)
+				)
+				next_state.irreversible_scrap_floor = preserved_floor
+				next_state.sanitize_invariants()
+				result.executed = true
+				result.next_state = next_state
+				result.confirmation_text = "+1.000 Chatarra"
 
 		Action.INJECT_CHROMOSOMES:
 			if state == null:
 				result.blocked_reason = "missing_state"
-				return result
-			var next_state: GameState = state.duplicate_state()
-			next_state.mutant_chromosomes = next_state.mutant_chromosomes.add(
-				BigNumber.from_non_negative(CHROMOSOMES_INJECTION_AMOUNT)
-			)
-			next_state.sanitize_invariants()
-			result.executed = true
-			result.next_state = next_state
-			result.confirmation_text = "+10 Cromosomas"
-			return result
+			else:
+				var next_state: GameState = state.duplicate_state()
+				next_state.mutant_chromosomes = next_state.mutant_chromosomes.add(
+					BigNumber.from_non_negative(CHROMOSOMES_INJECTION_AMOUNT)
+				)
+				next_state.sanitize_invariants()
+				result.executed = true
+				result.next_state = next_state
+				result.confirmation_text = "+10 Cromosomas"
 
 		Action.REFILL_ANTIMATTER:
 			if incursion == null or incursion.is_finished or incursion.antimatter == null:
 				result.blocked_reason = "no_active_incursion"
-				return result
-			incursion.antimatter.remaining_seconds = incursion.antimatter.max_seconds.add(
-				BigNumber.zero()
-			)
-			result.executed = true
-			result.confirmation_text = "Antimateria 100%"
-			return result
+			else:
+				incursion.antimatter.remaining_seconds = incursion.antimatter.max_seconds.add(
+					BigNumber.zero()
+				)
+				result.executed = true
+				result.confirmation_text = "Antimateria 100%"
 
 		Action.ADVANCE_SCALE:
 			if state == null:
 				result.blocked_reason = "missing_state"
-				return result
-			var next_state: GameState = state.duplicate_state()
-			next_state.scale_level = mini(next_state.scale_level + 1, GameState.MAX_SCALE_LEVEL)
-			next_state.sanitize_invariants()
-			result.executed = true
-			result.next_state = next_state
-			result.confirmation_text = "Escala -> %d" % next_state.scale_level
-			return result
+			else:
+				var next_state: GameState = state.duplicate_state()
+				next_state.scale_level = mini(next_state.scale_level + 1, GameState.MAX_SCALE_LEVEL)
+				next_state.sanitize_invariants()
+				result.executed = true
+				result.next_state = next_state
+				result.confirmation_text = "Escala -> %d" % next_state.scale_level
 
 		_:
 			result.blocked_reason = "invalid_action"
-			return result
+
+	return result

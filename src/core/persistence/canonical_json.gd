@@ -3,28 +3,30 @@ extends RefCounted
 
 
 static func stringify(value: Variant) -> String:
+	var out: String = ""
 	match typeof(value):
 		TYPE_NIL:
-			return "null"
+			out = "null"
 		TYPE_BOOL:
-			return "true" if value else "false"
+			out = "true" if value else "false"
 		TYPE_INT:
-			return str(value)
+			out = str(value)
 		TYPE_FLOAT:
 			var f_val: float = value
 			if is_nan(f_val) or is_inf(f_val):
-				return "null"
-			if floor(f_val) == f_val and absf(f_val) <= 9007199254740991.0:
-				return str(int(f_val))
-			return JSON.stringify(f_val)
+				out = "null"
+			elif floor(f_val) == f_val and absf(f_val) <= 9007199254740991.0:
+				out = str(int(f_val))
+			else:
+				out = JSON.stringify(f_val)
 		TYPE_STRING, TYPE_STRING_NAME:
-			return JSON.stringify(str(value))
+			out = JSON.stringify(str(value))
 		TYPE_ARRAY:
 			var arr: Array = value
 			var parts: Array[String] = []
 			for item: Variant in arr:
 				parts.append(stringify(item))
-			return "[%s]" % ",".join(PackedStringArray(parts))
+			out = "[%s]" % ",".join(PackedStringArray(parts))
 		TYPE_DICTIONARY:
 			var dict: Dictionary = value
 			var string_keys: Array[String] = []
@@ -38,9 +40,10 @@ static func stringify(value: Variant) -> String:
 			for key_str: String in string_keys:
 				var raw_key: Variant = key_map[key_str]
 				entries.append("%s:%s" % [JSON.stringify(key_str), stringify(dict[raw_key])])
-			return "{%s}" % ",".join(PackedStringArray(entries))
+			out = "{%s}" % ",".join(PackedStringArray(entries))
 		_:
-			return JSON.stringify(value)
+			out = JSON.stringify(value)
+	return out
 
 
 static func encode_big_number(value: BigNumber) -> Dictionary:
@@ -53,7 +56,7 @@ static func decode_big_number(data: Variant) -> BigNumber:
 	if not (data is Dictionary):
 		return null
 	var dict: Dictionary = data
-	if not dict.has("e") or not dict.has("m"):
+	if not dict.has("e") or not dict.has("m") or not (dict["m"] is String):
 		return null
 
 	var raw_e: Variant = dict["e"]
@@ -68,10 +71,7 @@ static func decode_big_number(data: Variant) -> BigNumber:
 	else:
 		return null
 
-	var raw_m: Variant = dict["m"]
-	if not (raw_m is String):
-		return null
-	var m_str: String = raw_m
+	var m_str: String = dict["m"]
 	if not m_str.is_valid_float():
 		return null
 	var m_val: float = m_str.to_float()
