@@ -20,7 +20,7 @@ func set_incursion_paused(paused: bool) -> void
 func set_ufo_tilt_angle(angle_rad: float) -> void        # US 2.1.2
 func set_incursion_framing_scale(scale: float) -> void   # US 3.2.4
 func set_tractor_beam_auto_fire(enabled: bool) -> void   # US 5.3.1
-func set_tractor_beam_params(effective_width: float, vertical_reach: float, top_width: float = 44.0) -> void # US 6.1.1 / 6.1.2 (+ Fix #3)
+func set_tractor_beam_params(effective_width: float, vertical_reach: float, top_width: float = 88.0) -> void # US 5.1.2 / 6.1.1 / 6.1.2 (+ Fix #3)
 ```
 
 ### Reglas de bloqueo en `GameSession`
@@ -78,9 +78,9 @@ static func suction_color(efficiency: float) -> Color
 
 ## 5. Contrato de Presentación del Rayo (Fix #2 + Fix #3: tilt, sombra vertical y trapecio)
 
-- `%TractorBeam` (polígono trapezoidal): el polígono se asigna directamente desde el helper puro `beam_state.get_beam_trapezoid_vertices()`. Base superior centrada en `hatch_world_origin` (perpendicular a `beam_direction`, semiancho `top_width/2`); base inferior centrada en `beam_axis_ground_intersect` (eje inclinado sobre `ground_y`, borde horizontal, semiancho `effective_width/2`). Durante despliegue/retracción, el helper interpola la base inferior según `phase_progress`.
+- `%TractorBeam` (haz de luz volumétrico con base curva frontal y shader `tractor_beam_light.gdshader` en `blend_add`): base superior anclada a `top_width` (`88.0` px en Nivel 1) y arco inferior de `24` segmentos alineado 1:1 con `effective_width × effective_depth` de `%BeamGroundRing`; gradiente vertical + *edge feathering* lateral, `beam_anim_time` congelado en Pausa y atenuación progresiva lateral `cone_edge_fade_end_t` en Niveles 3–5 (`0.30 / 0.45 / 0.60`) antes de tocar la elipse del suelo.
 - `%TractorBeam.z_index`: debe permanecer **por detrás del casco** (`z_index < %UfoNode.z_index`), para que el nacimiento superior quede limpio bajo el platillo.
-- `%BeamGroundRing`: se centra en `beam_state.beam_axis_ground_intersect` (sigue el eje inclinado), sin rotar (borde horizontal sobre el suelo); su ancho visual sigue `effective_width`.
+- `%BeamGroundRing` (elipse suave de `48` segmentos con shader `beam_ground_ring_light.gdshader` en `blend_add`): luz radial proyectada + halo perimetral suave + pulso interno congelado en Pausa, en paridad 1:1 exacta con `effective_width × effective_depth` (acotada dentro de `[GROUND_Z_MIN, GROUND_Z_MAX]`).
 - `%UfoGroundShadow`: permanece anclada al eje vertical en `beam_state.ground_contact_point` (`ufo.position.x, ground_y`), sin rotar con el tilt.
 - `_ufo_node.rotation = flight_state.tilt_angle_rad` (tilt del casco derivado del movimiento).
 
@@ -88,6 +88,6 @@ static func suction_color(efficiency: float) -> Color
 
 - El color del `%TractorBeam` y de `%BeamGroundRing` se deriva **exclusivamente del estado del haz** (`TractorBeamState`), nunca del estado de las presas:
   - **Sobrecarga** (`beam_state.is_overloaded == true`): `OVERLOAD_COLOR` rojo `Color(1.0, 0.25, 0.18)` con pulso.
-  - **Abduciendo presa(s)** (`beam_state.has_active_prey == true`): `TractorBeamState.suction_color(beam_state.active_radial_efficiency)` — gradiente continuo de 3 puntos (`naranja` `0.25` → `amarillo` `0.625` → `verde` `1.0`), usando la **mínima** eficiencia radial entre las presas en `ABDUCTING`.
+  - **Abduciendo presa(s)** (`beam_state.has_active_prey == true`): `TractorBeamState.suction_color(beam_state.heaviest_weight_efficiency)` — gradiente continuo de 3 puntos (`naranja` `0.25` → `amarillo` `0.625` → `verde` `1.0`), reflejando el esfuerzo exigido por la presa más pesada actualmente en `ABDUCTING` (`ref. 2.2.2`).
   - **Reposo** (sin presas ni sobrecarga): color base suave celeste/verde.
 - Las presas (`%GroundEntities`) **nunca** aplican `modulate`: su sprite permanece siempre en `Color.WHITE`.

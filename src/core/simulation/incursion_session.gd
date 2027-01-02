@@ -181,6 +181,14 @@ func set_beam_width_level(level: int, p_visible_world_width: float = 0.0) -> voi
 		and p_visible_world_width > 0.0
 	):
 		visible_world_width = p_visible_world_width
+	if abduction_controller != null and abduction_controller.params != null:
+		abduction_controller.params.beam_width_level = beam_width_level
+		abduction_controller.params.beam_width_factor = MothershipUpgradeEffects.beam_width_factor(
+			beam_width_level
+		)
+		abduction_controller.params.max_simultaneous_targets = (
+			MothershipUpgradeEffects.beam_max_simultaneous_targets(beam_width_level)
+		)
 	var factors: ScaleEvolutionTransition.ScaleFactors = (
 		scale_transition.current_factors
 		if (scale_transition != null and scale_transition.current_factors != null)
@@ -485,6 +493,7 @@ func _sync_scale_factors_to_domain(factors: ScaleEvolutionTransition.ScaleFactor
 		var min_y: float = airspace_bounds.min_y if airspace_bounds != null else 80.0
 		var ground_y: float = airspace_bounds.ground_y if airspace_bounds != null else 820.0
 		var upgrade_mult: float = MothershipUpgradeEffects.beam_width_factor(beam_width_level)
+		var z_span: float = maxf(ground_z_max - ground_z_min, 0.0)
 		beam_state.apply_scale_factors(
 			factors.ufo_visual_scale,
 			factors.beam_width_mult,
@@ -493,7 +502,8 @@ func _sync_scale_factors_to_domain(factors: ScaleEvolutionTransition.ScaleFactor
 			TractorBeamState.DEFAULT_TOP_WIDTH,
 			min_y,
 			ground_y,
-			visible_world_width
+			visible_world_width,
+			z_span
 		)
 
 

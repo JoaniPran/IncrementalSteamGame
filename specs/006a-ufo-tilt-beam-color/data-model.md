@@ -136,7 +136,7 @@ si no:                           # camino normal
 - `force_off() -> Array[StringName]`: **no resetea** el péndulo (solo fase OFF + liberar entidades + `require_fresh_press = true`), para que el ángulo del haz no salte al re-desplegar.
 - `reset_pendulum() -> void` (**NUEVO**): `pendulum.reset()` (nueva incursión, G5).
 
-**Constantes conservadas** (sin cambios): `DEPLOY_DURATION_SEC = 0.06`, `RETRACT_DURATION_SEC = 0.05`, `DEFAULT_HATCH_LOCAL_OFFSET = (0,24)`, `DEFAULT_EFFECTIVE_WIDTH = 180.0`, `DEFAULT_TOP_WIDTH = 44.0`, `DEFAULT_EFFECTIVE_VERTICAL_REACH = 720.0`, `BEAM_TILT_COUPLING = 0.5`, `MAX_BEAM_TILT_RAD = 0.18`, gradiente radial y colores.
+**Constantes vigentes** (alineadas con US 5.1.2): `DEPLOY_DURATION_SEC = 0.06`, `RETRACT_DURATION_SEC = 0.05`, `DEFAULT_HATCH_LOCAL_OFFSET = (0,24)`, `DEFAULT_TOP_WIDTH = 88.0`, `DEFAULT_EFFECTIVE_WIDTH = 88.0`, `DEFAULT_TOP_DEPTH = 72.0`, `DEFAULT_EFFECTIVE_VERTICAL_REACH = 720.0`, `BEAM_TILT_COUPLING = 0.5`, `MAX_BEAM_TILT_RAD = 0.18`, gradiente y colores por peso.
 
 **Transiciones de estado del haz** (sin cambios de `002`):
 ```text

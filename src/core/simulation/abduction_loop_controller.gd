@@ -17,7 +17,6 @@ const INORGANIC_GRAVITY_MULT: float = 1.45
 const SHAKE_DECAY_RATE: float = 10.0
 const SHAKE_BASE_AMPLITUDE: float = 4.0
 const SHAKE_MAX_AMPLITUDE: float = 18.0
-const GROUND_OVAL_HALF_HEIGHT: float = 17.0
 
 var entities: Array[TerrainEntityState] = []
 var params: IncursionAbductionParams = IncursionAbductionParams.new()
@@ -110,10 +109,69 @@ func _step_substep(
 	var any_overloaded: bool = false
 	beam_state.has_overloaded_inorganic = false
 
+	var active_abducting_count: int = 0
+	var processed_ids: Dictionary = {}
+
+	# Phase 1: resolve existing ABDUCTING entities first (completions/exits free slots in this tick,
+	# remaining valid entities retain their slot without eviction).
+	for entity: TerrainEntityState in entities:
+		if (
+			entity == null
+			or not entity.is_active
+			or entity.config == null
+			or entity.cycle_state != TerrainEntityState.CycleState.ABDUCTING
+		):
+			continue
+		processed_ids[entity.get_instance_id()] = true
+		var is_inorganic: bool = entity.is_inorganic()
+		if (not entity.config.is_organic and not is_inorganic) or entity.config.is_hostile_threat:
+			entity.is_overloaded = false
+			entity.overload_shake_phase = 0.0
+			entity.cycle_state = TerrainEntityState.CycleState.GROUND_PATROL
+			_step_ground_patrol(entity, sub_dt)
+			continue
+		var body_radius: float = _body_radius_for_entity(entity)
+		var capture_reach: float = capture_radius + _body_height_for_entity(entity)
+		var in_beam: bool = beam_enabled and _within_ground_ellipse(entity, beam_state, body_radius)
+		var is_heavy: bool = SuctionPenalty.is_overloaded(
+			entity.config.weight_ratio, params.max_weight_capacity
+		)
+		if (
+			beam_enabled
+			and not is_heavy
+			and entity.position.distance_to(hatch_origin) <= capture_reach
+		):
+			entity.position = hatch_origin
+			_capture_entity(entity, events)
+			continue
+		if not beam_enabled or not in_beam or is_heavy:
+			_release_entity_to_free_fall(entity, events)
+			_step_free_fall(entity, sub_dt, events)
+			continue
+		var suction_eff: float = beam_state.get_suction_effectiveness_at(
+			entity.position, params.min_suction_effectiveness, body_radius
+		)
+		if _step_abducting_entity(
+			entity,
+			sub_dt,
+			beam_state,
+			body_radius,
+			hatch_origin,
+			beam_dir,
+			capture_reach,
+			vocal_threshold,
+			suction_eff,
+			events
+		):
+			active_abducting_count += 1
+
+	# Phase 2: evaluate non-ABDUCTING entities, gather eligible candidates inside the X+Z ellipse.
+	var candidates: Array[Dictionary] = []
 	for entity: TerrainEntityState in entities:
 		if entity == null or not entity.is_active or entity.config == null:
 			continue
-
+		if processed_ids.has(entity.get_instance_id()):
+			continue
 		var is_inorganic: bool = entity.is_inorganic()
 		if (not entity.config.is_organic and not is_inorganic) or entity.config.is_hostile_threat:
 			entity.is_overloaded = false
@@ -122,34 +180,17 @@ func _step_substep(
 			_step_ground_patrol(entity, sub_dt)
 			continue
 
+		_release_entity_voice(entity, events)
+		_release_entity_tension(entity, events)
+
 		var body_radius: float = _body_radius_for_entity(entity)
-		var body_height: float = _body_height_for_entity(entity)
-		var capture_reach: float = capture_radius + body_height
-		var suction_eff: float = (
-			beam_state.get_suction_effectiveness_at(
-				entity.position, params.min_suction_effectiveness, body_radius
-			)
-			if beam_enabled
-			else 0.0
-		)
-		var depth_radius: float = GROUND_OVAL_HALF_HEIGHT
-		var in_depth: bool = (
-			absf(entity.ground_y - beam_state.ground_contact_point.y) <= depth_radius
-		)
-		# The beam axis terminates at the ground contact point, so the near
-		# (lower) half of the ground oval sits beyond `beam_length` and reads a
-		# zero suction effectiveness there. Gate capture on the lateral footprint
-		# plus the depth band instead, so the oval's lower semicircle stays
-		# reachable without reopening the wide upper depth band.
-		var in_lateral: bool = _within_ground_oval_lateral(entity, beam_state, body_radius)
-		var in_beam: bool = beam_enabled and in_depth and in_lateral
+		var capture_reach: float = capture_radius + _body_height_for_entity(entity)
+		var in_beam: bool = beam_enabled and _within_ground_ellipse(entity, beam_state, body_radius)
 		var is_heavy: bool = SuctionPenalty.is_overloaded(
 			entity.config.weight_ratio, params.max_weight_capacity
 		)
 
 		if entity.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
-			_release_entity_voice(entity, events)
-			_release_entity_tension(entity, events)
 			if in_beam and is_heavy:
 				entity.is_overloaded = true
 				entity.overload_shake_phase += sub_dt * OVERLOAD_SHAKE_SPEED_RAD
@@ -162,121 +203,206 @@ func _step_substep(
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			if in_beam and not is_heavy:
-				entity.abduction_elapsed_sec = 0.0
-				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+				(
+					candidates
+					. append(
+						{
+							"entity": entity,
+							"dist_sq": _ground_ellipse_dist_sq(entity, beam_state, body_radius),
+							"id": String(entity.entity_id),
+							"body_radius": body_radius,
+							"capture_reach": capture_reach,
+						}
+					)
+				)
 			else:
 				_step_ground_patrol(entity, sub_dt)
-				continue
+			continue
 
 		if entity.cycle_state == TerrainEntityState.CycleState.FREE_FALL:
-			_release_entity_voice(entity, events)
-			_release_entity_tension(entity, events)
 			entity.is_overloaded = false
 			entity.overload_shake_phase = 0.0
 			var near_hatch: bool = (
-				beam_enabled and entity.position.distance_to(hatch_origin) <= capture_reach
-			)
-			if (in_beam or near_hatch) and not is_heavy:
-				entity.abduction_elapsed_sec = 0.0
-				entity.cycle_state = TerrainEntityState.CycleState.ABDUCTING
-			else:
-				_step_free_fall(entity, sub_dt, events)
-				continue
-
-		if entity.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
-			if beam_enabled and not is_heavy:
-				if entity.position.distance_to(hatch_origin) <= capture_reach:
-					entity.position = hatch_origin
-					_capture_entity(entity, events)
-					continue
-			if not beam_enabled or not in_beam or is_heavy:
-				_release_entity_to_free_fall(entity, events)
-				_step_free_fall(entity, sub_dt, events)
-				continue
-
-			entity.is_overloaded = false
-			entity.overload_shake_phase = 0.0
-			var mid_elapsed: float = entity.abduction_elapsed_sec + (sub_dt * 0.5)
-			entity.abduction_elapsed_sec += sub_dt
-			var prev_pos: Vector2 = entity.position
-			var along: float = (entity.position - hatch_origin).dot(beam_dir)
-			var axis_point: Vector2 = hatch_origin + (beam_dir * along)
-			var lateral_offset: Vector2 = axis_point - entity.position
-			var raw_lift_speed: float = (
-				params.suction_power
-				* (0.5 + suction_eff)
-				* SuctionPenalty.lift_speed_multiplier(
-					entity.config.weight_ratio, params.max_weight_capacity
+				beam_enabled
+				and entity.position.distance_to(hatch_origin) <= capture_reach
+				and (
+					absf(entity.position.x - hatch_origin.x)
+					<= (beam_state.top_width * 0.5) + maxf(body_radius, 0.0)
 				)
 			)
-			if is_inorganic:
-				raw_lift_speed *= INORGANIC_LIFT_SPEED_MULT
-			var capped_speed: float = minf(raw_lift_speed, params.max_lift_speed)
-			var ramp_t: float = clampf(
-				mid_elapsed / IncursionAbductionParams.DEFAULT_LIFT_RAMP_SECONDS, 0.0, 1.0
-			)
-			var ramp_mult: float = lerpf(
-				IncursionAbductionParams.DEFAULT_LIFT_RAMP_FLOOR, 1.0, ramp_t
-			)
-			var lift_speed: float = capped_speed * ramp_mult
-			var target_vel: Vector2 = (
-				(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
-			)
-
-			# Retention: smooth velocity toward target (exponential damping -> no slingshot).
-			var damp_factor: float = 1.0 - exp(-params.drag_response * sub_dt)
-			entity.velocity = entity.velocity.lerp(target_vel, damp_factor)
-
-			# Cap the lateral/tangential speed so turning the ship never flings prey out.
-			var perp_dir: Vector2 = Vector2(-beam_dir.y, beam_dir.x)
-			var lateral_cap: float = params.suction_power * params.lateral_speed_cap_factor
-			var axial_speed: float = entity.velocity.dot(beam_dir)
-			var lateral_speed: float = entity.velocity.dot(perp_dir)
-			var clamped_lateral: float = clampf(lateral_speed, -lateral_cap, lateral_cap)
-			entity.velocity = (beam_dir * axial_speed) + (perp_dir * clamped_lateral)
-
-			var next_pos: Vector2 = entity.position + (entity.velocity * sub_dt)
-			if next_pos.y > entity.ground_y:
-				next_pos.y = entity.ground_y
-
-			var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
-			if dist_to_hatch <= capture_reach:
-				entity.position = hatch_origin
-				_capture_entity(entity, events)
-				continue
-
-			entity.position = next_pos
-			if is_inorganic:
-				entity.panic_phase_rad += sub_dt * INORGANIC_SWAY_SPEED_RAD
-				entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_INORGANIC_SWAY_RAD
-				entity.visual_scale = Vector2.ONE
+			if (in_beam or near_hatch) and not is_heavy:
+				(
+					candidates
+					. append(
+						{
+							"entity": entity,
+							"dist_sq": _ground_ellipse_dist_sq(entity, beam_state, body_radius),
+							"id": String(entity.entity_id),
+							"body_radius": body_radius,
+							"capture_reach": capture_reach,
+						}
+					)
+				)
 			else:
-				entity.panic_phase_rad += sub_dt * PANIC_OSCILLATION_SPEED_RAD
-				entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
-				entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
+				_step_free_fall(entity, sub_dt, events)
 
-			var height_above_ground: float = entity.ground_y - entity.position.y
-			if height_above_ground >= vocal_threshold:
-				if is_inorganic and entity.active_tension_slot == -1:
-					var acquired_tension: Dictionary = polyphony.try_acquire_magnetic_tension(
-						entity.entity_id
-					)
-					if not acquired_tension.is_empty():
-						var slot_var: Variant = acquired_tension.get("slot_index", -1)
-						if slot_var is int:
-							entity.active_tension_slot = slot_var
-						events.magnetic_tension_started.append(acquired_tension)
-				elif not is_inorganic and entity.active_voice_slot == -1:
-					var acquired: Dictionary = polyphony.try_acquire_voice(
-						entity.entity_id, int(entity.config.species_category)
-					)
-					if not acquired.is_empty():
-						var slot_var: Variant = acquired.get("slot_index", -1)
-						if slot_var is int:
-							entity.active_voice_slot = slot_var
-						events.vocal_started.append(acquired)
+	# Phase 3: assign free slots deterministically (lowest ellipse dist_sq, tie-break entity_id).
+	var max_targets: int = maxi(params.max_simultaneous_targets, 1)
+	var free_slots: int = maxi(0, max_targets - active_abducting_count)
+	if candidates.size() > 1:
+		candidates.sort_custom(_compare_candidates)
+
+	for idx: int in range(candidates.size()):
+		var entry: Dictionary = candidates[idx]
+		var cand: TerrainEntityState = entry["entity"]
+		if idx < free_slots:
+			cand.abduction_elapsed_sec = 0.0
+			cand.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+			var c_radius: float = entry["body_radius"]
+			var c_reach: float = entry["capture_reach"]
+			var c_eff: float = beam_state.get_suction_effectiveness_at(
+				cand.position, params.min_suction_effectiveness, c_radius
+			)
+			@warning_ignore("return_value_discarded")
+			_step_abducting_entity(
+				cand,
+				sub_dt,
+				beam_state,
+				c_radius,
+				hatch_origin,
+				beam_dir,
+				c_reach,
+				vocal_threshold,
+				c_eff,
+				events
+			)
+		elif cand.cycle_state == TerrainEntityState.CycleState.GROUND_PATROL:
+			_step_ground_patrol(cand, sub_dt)
+		else:
+			_step_free_fall(cand, sub_dt, events)
 
 	return any_overloaded
+
+
+func _step_abducting_entity(
+	entity: TerrainEntityState,
+	sub_dt: float,
+	beam_state: TractorBeamState,
+	body_radius: float,
+	hatch_origin: Vector2,
+	beam_dir: Vector2,
+	capture_reach: float,
+	vocal_threshold: float,
+	suction_eff: float,
+	events: AbductionFrameEvents
+) -> bool:
+	var is_inorganic: bool = entity.is_inorganic()
+	entity.is_overloaded = false
+	entity.overload_shake_phase = 0.0
+	var mid_elapsed: float = entity.abduction_elapsed_sec + (sub_dt * 0.5)
+	entity.abduction_elapsed_sec += sub_dt
+	var prev_pos: Vector2 = entity.position
+	var along: float = (entity.position - hatch_origin).dot(beam_dir)
+	var axis_point: Vector2 = hatch_origin + (beam_dir * along)
+	var lateral_offset: Vector2 = axis_point - entity.position
+	var raw_lift_speed: float = (
+		params.suction_power
+		* (0.5 + suction_eff)
+		* SuctionPenalty.lift_speed_multiplier(
+			entity.config.weight_ratio, params.max_weight_capacity
+		)
+	)
+	if is_inorganic:
+		raw_lift_speed *= INORGANIC_LIFT_SPEED_MULT
+	var capped_speed: float = minf(raw_lift_speed, params.max_lift_speed)
+	var ramp_t: float = clampf(
+		mid_elapsed / IncursionAbductionParams.DEFAULT_LIFT_RAMP_SECONDS, 0.0, 1.0
+	)
+	var ramp_mult: float = lerpf(IncursionAbductionParams.DEFAULT_LIFT_RAMP_FLOOR, 1.0, ramp_t)
+	var lift_speed: float = capped_speed * ramp_mult
+	var target_vel: Vector2 = (
+		(-beam_dir * lift_speed) + (lateral_offset * params.centering_stiffness)
+	)
+
+	# Retention: smooth velocity toward target (exponential damping -> no slingshot).
+	var damp_factor: float = 1.0 - exp(-params.drag_response * sub_dt)
+	entity.velocity = entity.velocity.lerp(target_vel, damp_factor)
+
+	# Cap the lateral/tangential speed so turning the ship never flings prey out.
+	var perp_dir: Vector2 = Vector2(-beam_dir.y, beam_dir.x)
+	var lateral_cap: float = params.suction_power * params.lateral_speed_cap_factor
+	var axial_speed: float = entity.velocity.dot(beam_dir)
+	var lateral_speed: float = entity.velocity.dot(perp_dir)
+	var clamped_lateral: float = clampf(lateral_speed, -lateral_cap, lateral_cap)
+	entity.velocity = (beam_dir * axial_speed) + (perp_dir * clamped_lateral)
+
+	var next_pos: Vector2 = entity.position + (entity.velocity * sub_dt)
+	if next_pos.y > entity.ground_y:
+		next_pos.y = entity.ground_y
+
+	var dist_to_hatch: float = _distance_point_to_segment(hatch_origin, prev_pos, next_pos)
+	if dist_to_hatch <= capture_reach:
+		entity.position = hatch_origin
+		_capture_entity(entity, events)
+		return false
+
+	if next_pos.y <= hatch_origin.y:
+		var hatch_half: float = (beam_state.top_width * 0.5) + maxf(body_radius, 0.0)
+		if absf(next_pos.x - hatch_origin.x) <= hatch_half:
+			entity.position = hatch_origin
+			_capture_entity(entity, events)
+		else:
+			entity.position = Vector2(next_pos.x, hatch_origin.y)
+			_release_entity_to_free_fall(entity, events)
+			_step_free_fall(entity, sub_dt, events)
+		return false
+
+	entity.position = next_pos
+	if not beam_state.is_point_in_beam_volume(entity.position, entity.ground_y, body_radius):
+		_release_entity_to_free_fall(entity, events)
+		_step_free_fall(entity, sub_dt, events)
+		return false
+	if is_inorganic:
+		entity.panic_phase_rad += sub_dt * INORGANIC_SWAY_SPEED_RAD
+		entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_INORGANIC_SWAY_RAD
+		entity.visual_scale = Vector2.ONE
+	else:
+		entity.panic_phase_rad += sub_dt * PANIC_OSCILLATION_SPEED_RAD
+		entity.visual_rotation_rad = sin(entity.panic_phase_rad) * MAX_PANIC_ROTATION_RAD
+		entity.visual_scale = Vector2(PANIC_STRETCH_X, PANIC_STRETCH_Y)
+
+	var height_above_ground: float = entity.ground_y - entity.position.y
+	if height_above_ground >= vocal_threshold:
+		if is_inorganic and entity.active_tension_slot == -1:
+			var acquired_tension: Dictionary = polyphony.try_acquire_magnetic_tension(
+				entity.entity_id
+			)
+			if not acquired_tension.is_empty():
+				var slot_var: Variant = acquired_tension.get("slot_index", -1)
+				if slot_var is int:
+					entity.active_tension_slot = slot_var
+				events.magnetic_tension_started.append(acquired_tension)
+		elif not is_inorganic and entity.active_voice_slot == -1:
+			var acquired: Dictionary = polyphony.try_acquire_voice(
+				entity.entity_id, int(entity.config.species_category)
+			)
+			if not acquired.is_empty():
+				var slot_var: Variant = acquired.get("slot_index", -1)
+				if slot_var is int:
+					entity.active_voice_slot = slot_var
+				events.vocal_started.append(acquired)
+
+	return true
+
+
+static func _compare_candidates(a: Dictionary, b: Dictionary) -> bool:
+	var da: float = a["dist_sq"]
+	var db: float = b["dist_sq"]
+	if not is_equal_approx(da, db):
+		return da < db
+	var id_a: String = a["id"]
+	var id_b: String = b["id"]
+	return id_a < id_b
 
 
 func _step_ground_patrol(entity: TerrainEntityState, sub_dt: float) -> void:
@@ -537,16 +663,19 @@ static func _body_height_for_entity(entity: TerrainEntityState) -> float:
 	return maxf(entity.config.visual_size.y, 0.0)
 
 
-## Lateral membership of the ground oval footprint, independent of along-axis
-## distance. `TractorBeamState.is_point_in_beam` rejects any probe whose `along`
-## exceeds `beam_length`, which wrongly excludes the near (lower) half of the
-## oval that projects past the beam's ground contact point.
-static func _within_ground_oval_lateral(
+## Elliptical membership on the 2.5D ground footprint:
+## (dx / rx)^2 + (dz / rz)^2 <= 1.0, matching BeamGroundRing 1:1 in X and Z.
+static func _ground_ellipse_dist_sq(
+	entity: TerrainEntityState, beam_state: TractorBeamState, body_radius: float
+) -> float:
+	if entity == null or beam_state == null:
+		return INF
+	return beam_state.beam_volume_distance_sq(entity.position, entity.ground_y, body_radius)
+
+
+static func _within_ground_ellipse(
 	entity: TerrainEntityState, beam_state: TractorBeamState, body_radius: float
 ) -> bool:
-	if entity == null or beam_state == null or beam_state.effective_width <= 0.0:
+	if entity == null or beam_state == null:
 		return false
-	var rel: Vector2 = entity.position - beam_state.hatch_world_origin
-	var perp_dir: Vector2 = Vector2(-beam_state.beam_direction.y, beam_state.beam_direction.x)
-	var lateral: float = absf(rel.dot(perp_dir))
-	return lateral <= (beam_state.effective_width * 0.5) + maxf(body_radius, 0.0)
+	return beam_state.is_point_in_beam_volume(entity.position, entity.ground_y, body_radius)

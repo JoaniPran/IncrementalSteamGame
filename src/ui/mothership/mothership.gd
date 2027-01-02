@@ -337,12 +337,29 @@ func _rebuild_upgrade_cards(state: GameState) -> void:
 		var next_cost: BigNumber = UpgradeCalculator.calculate_cost(def, level)
 		var cost_text: String = "MAX" if is_max else next_cost.format_display()
 		var max_display_level: int = def.max_level + 1 if def.max_level > 0 else level + 1
+		var extra_info: String = ""
+		if def.id == &"beam_width":
+			var cur_cap: int = MothershipUpgradeEffects.beam_max_simultaneous_targets(level)
+			if is_max:
+				extra_info = " — Presas simultáneas: %d (MAX)" % cur_cap
+			else:
+				var next_cap: int = MothershipUpgradeEffects.beam_max_simultaneous_targets(
+					level + 1
+				)
+				extra_info = " — Presas simultáneas: %d → %d" % [cur_cap, next_cap]
 		var info_label: Label = Label.new()
 		info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		BioUiPalette.apply_comic_label_style(info_label, BioUiPalette.TEXT_PRIMARY, 17, 4)
 		info_label.text = (
-			"%s (Nivel %d/%d) — Coste: %s — %s"
-			% [def.display_name, level + 1, max_display_level, cost_text, def.description]
+			"%s (Nivel %d/%d) — Coste: %s%s — %s"
+			% [
+				def.display_name,
+				level + 1,
+				max_display_level,
+				cost_text,
+				extra_info,
+				def.description
+			]
 		)
 		row.add_child(info_label)
 

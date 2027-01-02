@@ -6,6 +6,7 @@ const BASE_MAX_WEIGHT_CAPACITY: float = 1.0
 const BASE_MAX_LIFT_SPEED: float = 720.0
 const DEFAULT_LIFT_RAMP_SECONDS: float = 0.12
 const DEFAULT_LIFT_RAMP_FLOOR: float = 0.15
+const DEFAULT_MAX_SIMULTANEOUS_TARGETS: int = 2
 
 var suction_power: float = BASE_SUCTION_POWER
 var max_lift_speed: float = BASE_MAX_LIFT_SPEED
@@ -27,6 +28,7 @@ var cat_leap_damage_percent: float = 25.0
 var farmer_pellet_damage_percent: float = 15.0
 var beam_width_level: int = 0
 var beam_width_factor: float = 1.0
+var max_simultaneous_targets: int = DEFAULT_MAX_SIMULTANEOUS_TARGETS
 
 
 func sanitize() -> void:
@@ -59,6 +61,7 @@ func sanitize() -> void:
 		)
 		else 1.0
 	)
+	max_simultaneous_targets = maxi(max_simultaneous_targets, 1)
 
 
 static func _sanitize_non_negative(value: float) -> float:

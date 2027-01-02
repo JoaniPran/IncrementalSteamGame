@@ -2,6 +2,7 @@ extends GutTest
 
 const GameSessionScript = preload("res://src/services/game_session.gd")
 const IncursionZone1Scene: PackedScene = preload("res://src/ui/incursion/IncursionZone1.tscn")
+const MothershipScene: PackedScene = preload("res://src/ui/mothership/Mothership.tscn")
 
 var _harness: CycleHarness = null
 var _session: GameSessionScript = null
@@ -42,6 +43,17 @@ func _make_entity(
 func _fund_scrap_via_liquidation(amount: float) -> void:
 	var scrap_val: BigNumber = BigNumber.from_non_negative(amount)
 	assert_true(_session.complete_incursion(BigNumber.zero(), scrap_val, scrap_val, false))
+
+
+static func _polygon_bottom_span_x(verts: PackedVector2Array) -> float:
+	if verts.size() < 4:
+		return 0.0
+	var min_x: float = INF
+	var max_x: float = -INF
+	for i: int in range(2, verts.size()):
+		min_x = minf(min_x, verts[i].x)
+		max_x = maxf(max_x, verts[i].x)
+	return maxf(0.0, max_x - min_x)
 
 
 func test_us512_purchase_atomic_save_prestige_and_scale_propagation() -> void:
@@ -197,6 +209,11 @@ func test_us512_real_scene_incursion_zone_1_widens_visual_cone_ring_and_capture(
 	zone.set_process(false)
 	var beam_poly: Polygon2D = zone.get_node("%TractorBeam") as Polygon2D
 	var ring_poly: Polygon2D = zone.get_node("%BeamGroundRing") as Polygon2D
+	var beam_mat: ShaderMaterial = beam_poly.material as ShaderMaterial
+	var ring_mat: ShaderMaterial = ring_poly.material as ShaderMaterial
+	assert_gte(ring_poly.polygon.size(), 32, "Ground ring ellipse must be smooth (>= 32 verts)")
+	assert_not_null(beam_mat, "TractorBeam must use volumetric ShaderMaterial")
+	assert_not_null(ring_mat, "BeamGroundRing must use projected light ShaderMaterial")
 
 	# Level 1 (Scale 1): vertical tube 88 px == top_width == bottom_width == ring.scale.x
 	assert_true(GameSession.start_new_game(true))
@@ -207,12 +224,27 @@ func test_us512_real_scene_incursion_zone_1_widens_visual_cone_ring_and_capture(
 	inc_l1.step_frame(0.1, inc_l1.flight_state.position, Vector2.ZERO, true)
 	zone.call("_sync_from_session", 0.016)
 	var verts_l1: PackedVector2Array = beam_poly.polygon
-	assert_eq(verts_l1.size(), 4)
+	assert_gt(verts_l1.size(), 4, "Beam polygon must have curved front arc bottom")
 	var top_l1: float = (verts_l1[1] - verts_l1[0]).length()
-	var bot_l1: float = (verts_l1[2] - verts_l1[3]).length()
+	var bot_l1: float = _polygon_bottom_span_x(verts_l1)
 	assert_almost_eq(top_l1, 88.0, 1e-3, "Level 1 visual top width must be 88 px")
 	assert_almost_eq(bot_l1, 88.0, 1e-3, "Level 1 visual bottom width must equal top (tube)")
-	assert_almost_eq(ring_poly.scale.x, 88.0, 1e-3, "Level 1 BeamGroundRing must match 88 px")
+	assert_almost_eq(ring_poly.scale.x, 88.0, 1e-3, "Level 1 BeamGroundRing X must match 88 px")
+	assert_almost_eq(ring_poly.scale.y, 72.0, 1e-3, "Level 1 BeamGroundRing Y must match 72 px")
+	var raw_anim_before: Variant = beam_mat.get_shader_parameter(&"beam_anim_time")
+	@warning_ignore("return_value_discarded")
+	inc_l1.set_paused(true)
+	zone.call("_sync_from_session", 0.25)
+	var raw_anim_after: Variant = beam_mat.get_shader_parameter(&"beam_anim_time")
+	assert_true(raw_anim_before is float and raw_anim_after is float)
+	if raw_anim_before is float and raw_anim_after is float:
+		var anim_before_f: float = raw_anim_before
+		var anim_after_f: float = raw_anim_after
+		assert_almost_eq(
+			anim_after_f, anim_before_f, 1e-6, "Shader beam_anim_time must freeze during Pause"
+		)
+	@warning_ignore("return_value_discarded")
+	inc_l1.set_paused(false)
 
 	# Level 2 (Scale 1, 1 purchase -> 1.50x = 132 px): top stays 88 px, bottom & ring = 132 px
 	var scrap_200: BigNumber = BigNumber.from_non_negative(200.0)
@@ -227,11 +259,13 @@ func test_us512_real_scene_incursion_zone_1_widens_visual_cone_ring_and_capture(
 	zone.call("_sync_from_session", 0.016)
 	var verts_l2: PackedVector2Array = beam_poly.polygon
 	var top_l2: float = (verts_l2[1] - verts_l2[0]).length()
-	var bot_l2: float = (verts_l2[2] - verts_l2[3]).length()
+	var bot_l2: float = _polygon_bottom_span_x(verts_l2)
 	assert_almost_eq(top_l2, 88.0, 1e-3, "Level 2 visual top width must stay anchored at 88 px")
 	assert_almost_eq(bot_l2, 132.0, 1e-3, "Level 2 visual bottom width must grow to 1.50x (132 px)")
-	assert_almost_eq(ring_poly.scale.x, 132.0, 1e-3, "Level 2 BeamGroundRing must match 132 px")
+	assert_almost_eq(ring_poly.scale.x, 132.0, 1e-3, "Level 2 BeamGroundRing X must match 132 px")
+	assert_almost_eq(ring_poly.scale.y, 108.0, 1e-3, "Level 2 BeamGroundRing Y must match 108 px")
 	assert_almost_eq(inc_l2.beam_state.effective_width, 132.0, 1e-3)
+	assert_almost_eq(inc_l2.beam_state.effective_depth, 108.0, 1e-3)
 
 	# Level 5 (4 purchases -> 5.0625x): top stays anchored to hatch, bottom & ring grow by 5.0625x
 	var scrap_2500: BigNumber = BigNumber.from_non_negative(2500.0)
@@ -244,6 +278,14 @@ func test_us512_real_scene_incursion_zone_1_widens_visual_cone_ring_and_capture(
 		TractorBeamState.DEFAULT_TOP_WIDTH * GameSession.get_active_scale_factors().ufo_visual_scale
 	)
 	var expected_bot_l5: float = expected_top_l5 * 5.0625
+	var expected_depth_l5: float = minf(
+		(
+			TractorBeamState.DEFAULT_TOP_DEPTH
+			* GameSession.get_active_scale_factors().ufo_visual_scale
+			* 5.0625
+		),
+		400.0
+	)
 	@warning_ignore("return_value_discarded")
 	inc_l5.step_frame(0.016, inc_l5.flight_state.position, Vector2.ZERO, false)
 	@warning_ignore("return_value_discarded")
@@ -251,11 +293,117 @@ func test_us512_real_scene_incursion_zone_1_widens_visual_cone_ring_and_capture(
 	zone.call("_sync_from_session", 0.016)
 	var verts_l5: PackedVector2Array = beam_poly.polygon
 	var top_l5: float = (verts_l5[1] - verts_l5[0]).length()
-	var bot_l5: float = (verts_l5[2] - verts_l5[3]).length()
+	var bot_l5: float = _polygon_bottom_span_x(verts_l5)
 	assert_almost_eq(top_l5, expected_top_l5, 1e-3)
 	assert_almost_eq(bot_l5, expected_bot_l5, 1e-2)
 	assert_almost_eq(ring_poly.scale.x, expected_bot_l5, 1e-2)
+	assert_almost_eq(ring_poly.scale.y, expected_depth_l5, 1e-2)
 	assert_almost_eq(inc_l5.beam_state.effective_width, expected_bot_l5, 1e-2)
+	assert_almost_eq(inc_l5.beam_state.effective_depth, expected_depth_l5, 1e-2)
+	var raw_fade_l5: Variant = beam_mat.get_shader_parameter(&"cone_edge_fade_end_t")
+	assert_true(raw_fade_l5 is float)
+	if raw_fade_l5 is float:
+		var fade_l5: float = raw_fade_l5
+		assert_gte(fade_l5, 0.55, "Level 5 cone lateral edge must fade to 0 well above ground")
+
+	# Retreat / beam off must hide beam & ground ring and zero shader intensity immediately
+	inc_l5.finish(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	zone.call("_sync_from_session", 0.016)
+	assert_false(beam_poly.visible)
+	assert_false(ring_poly.visible)
+	var raw_int: Variant = beam_mat.get_shader_parameter(&"intensity")
+	if raw_int is float:
+		var int_val: float = raw_int
+		assert_almost_eq(int_val, 0.0, 1e-6)
+
+	var cap_l1: int = MothershipUpgradeEffects.beam_max_simultaneous_targets(0)
+	var cap_l2: int = MothershipUpgradeEffects.beam_max_simultaneous_targets(1)
+	var cap_l5: int = MothershipUpgradeEffects.beam_max_simultaneous_targets(4)
+	assert_eq(inc_l1.abduction_controller.params.max_simultaneous_targets, cap_l1)
+	assert_eq(inc_l2.abduction_controller.params.max_simultaneous_targets, cap_l2)
+	assert_eq(inc_l5.abduction_controller.params.max_simultaneous_targets, cap_l5)
+
+	# Verify Mothership upgrade card displays simultaneous target cap progression and MAX
+	var mothership: Control = MothershipScene.instantiate() as Control
+	add_child(mothership)
+	var state_l1: GameState = GameState.create_new_game(0)
+	mothership.call("_rebuild_upgrade_cards", state_l1)
+	var expected_l1_text: String = "Presas simultáneas: %d → %d" % [cap_l1, cap_l2]
+	var found_l1_cap: bool = false
+	for card: Node in mothership.get_node("%UpgradesContainer").get_children():
+		for child: Node in card.find_children("*", "Label", true, false):
+			var lbl: Label = child as Label
+			if lbl != null and lbl.text.contains(expected_l1_text):
+				found_l1_cap = true
+	assert_true(found_l1_cap, "Mothership Level 1 card must display '%s'" % expected_l1_text)
+
+	state_l1.upgrade_levels[&"beam_width"] = 4
+	mothership.call("_rebuild_upgrade_cards", state_l1)
+	var expected_max_text: String = "Presas simultáneas: %d (MAX)" % cap_l5
+	var found_max_cap: bool = false
+	for card: Node in mothership.get_node("%UpgradesContainer").get_children():
+		for child: Node in card.find_children("*", "Label", true, false):
+			var lbl: Label = child as Label
+			if lbl != null and lbl.text.contains(expected_max_text):
+				found_max_cap = true
+	assert_true(found_max_cap, "Mothership MAX card must display '%s'" % expected_max_text)
+
+	remove_child(mothership)
+	mothership.free()
+	remove_child(zone)
+	zone.free()
+
+
+func test_real_scene_lateral_x_displacement_drops_abducting_entity_and_prevents_infinite_rise(
+) -> void:
+	var tmp_dir: String = "user://gut_us512_lat_drop_%d" % Time.get_ticks_usec()
+	var settings_path: String = tmp_dir.path_join("settings.cfg")
+	GameSession.configure_dependencies(
+		SettingsStore.new(settings_path), ClockProvider.MockClockProvider.new(1796683200)
+	)
+	assert_true(GameSession.start_new_game(true))
+	var inc: IncursionSession = GameSession.get_active_incursion()
+	var zone: Node2D = IncursionZone1Scene.instantiate() as Node2D
+	add_child(zone)
+	zone.set_process(false)
+
+	# Sync once so belt-scroller hover altitude & ground_contact_point.y are settled
+	@warning_ignore("return_value_discarded")
+	inc.step_frame(0.016, inc.flight_state.position, Vector2.ZERO, false)
+	zone.call("_sync_from_session", 0.016)
+	var ufo_start: Vector2 = inc.flight_state.position
+	var ground_z: float = inc.beam_state.ground_contact_point.y
+	var prey: TerrainEntityState = _make_entity(
+		&"lat_drop_prey", ufo_start.x, 0.25, EntitySpeciesConfig.EntityKind.ORGANIC
+	)
+	prey.ground_y = ground_z
+	prey.position = Vector2(ufo_start.x, ground_z)
+	inc.abduction_controller.register_entity(prey)
+
+	# Activate beam and lift prey partway
+	for _i: int in range(12):
+		@warning_ignore("return_value_discarded")
+		inc.step_frame(1.0 / 60.0, ufo_start, Vector2.ZERO, true)
+		zone.call("_sync_from_session", 1.0 / 60.0)
+
+	assert_eq(prey.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_lt(prey.position.y, ground_z)
+
+	# Move UFO far to the right in X while keeping beam held
+	var ufo_right: Vector2 = Vector2(ufo_start.x + 350.0, ufo_start.y)
+	inc.flight_state.position = ufo_right
+	for _f: int in range(90):
+		@warning_ignore("return_value_discarded")
+		inc.step_frame(1.0 / 60.0, ufo_right, Vector2.ZERO, true)
+		zone.call("_sync_from_session", 1.0 / 60.0)
+		assert_gte(
+			prey.position.y,
+			inc.beam_state.hatch_world_origin.y,
+			"Entity must never rise above UFO hatch after lateral X displacement"
+		)
+
+	assert_ne(prey.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_almost_eq(prey.position.y, ground_z, 1e-2, "Dropped entity must return to ground")
 
 	remove_child(zone)
 	zone.free()

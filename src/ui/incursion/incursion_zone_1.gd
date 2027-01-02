@@ -133,10 +133,19 @@ const INITIAL_COW_X: Array[float] = [740.0, 1980.0, 3040.0]
 const INITIAL_BOULDER_X: Array[float] = [1320.0, 2740.0]
 const INITIAL_SCRAP_X: Array[float] = [480.0, 1180.0, 2180.0, 3440.0]
 
-const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 0.32)
-const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 0.55)
-const BEAM_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.42)
-const RING_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 0.72)
+const TRACTOR_BEAM_SHADER: Shader = preload(
+	"res://src/ui/incursion/shaders/tractor_beam_light.gdshader"
+)
+const BEAM_GROUND_RING_SHADER: Shader = preload(
+	"res://src/ui/incursion/shaders/beam_ground_ring_light.gdshader"
+)
+const BEAM_BASE_COLOR: Color = Color(0.35, 0.95, 0.65, 1.0)
+const RING_BASE_COLOR: Color = Color(0.45, 1.0, 0.72, 1.0)
+const BEAM_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 1.0)
+const RING_OVERLOAD_COLOR: Color = Color(1.0, 0.25, 0.18, 1.0)
+const BEAM_ELLIPSE_SEGMENTS: int = 48
+const BEAM_FRONT_ARC_SEGMENTS: int = 24
+const CONE_EDGE_FADE_END_T_BY_LEVEL: Array[float] = [0.04, 0.10, 0.30, 0.45, 0.60]
 const OVERLOAD_SHAKE_AMPLITUDE_PX: float = 4.0
 const OVERLOAD_PULSE_SPEED_RAD: float = 16.0
 const GORE_RED_COLOR: Color = Color(0.88, 0.12, 0.14, 1.0)
@@ -237,6 +246,10 @@ var _active_beam_width_mult: float = 1.0
 var _scale_flash_active: bool = false
 var _scale_flash_elapsed: float = 0.0
 var _scale_evolution_sfx: AudioStreamPlayer = null
+var _beam_light_material: ShaderMaterial = null
+var _ring_light_material: ShaderMaterial = null
+var _beam_unit_white_tex: ImageTexture = null
+var _beam_anim_time: float = 0.0
 var _custom_backdrop_instance: Node = null
 
 @onready var _zone_camera: Camera2D = %ZoneCamera
@@ -288,8 +301,8 @@ func _ready() -> void:
 	_horizontal_tiler = HorizontalTiler.new(TILE_WIDTH)
 	_apply_zone_background_textures()
 	_setup_tiled_layers()
-	_tractor_beam.visible = false
-	_beam_ground_ring.visible = false
+	_setup_beam_visuals()
+	_hide_beam_visuals()
 	_tractor_beam_sfx.bus = GameSession.BUS_SFX
 	if _tractor_beam_sfx.stream == null:
 		_tractor_beam_sfx.stream = _create_beam_loop_stream()
@@ -741,8 +754,7 @@ func _on_tractor_beam_overload_changed(is_overloaded: bool) -> void:
 func _on_incursion_retreat_started(_reason: int) -> void:
 	_retreating = true
 	_beam_overloaded = false
-	_tractor_beam.visible = false
-	_beam_ground_ring.visible = false
+	_hide_beam_visuals()
 	if _tractor_beam_sfx.playing:
 		_tractor_beam_sfx.stop()
 	for player: AudioStreamPlayer in _panic_voice_players:
@@ -827,8 +839,7 @@ func _setup_audio_pool() -> void:
 func _sync_from_session(delta: float = 0.0) -> void:
 	var incursion: IncursionSession = GameSession.get_active_incursion()
 	if incursion == null:
-		_tractor_beam.visible = false
-		_beam_ground_ring.visible = false
+		_hide_beam_visuals()
 		if _tractor_beam_sfx.playing:
 			_tractor_beam_sfx.stop()
 		return
@@ -864,7 +875,8 @@ func _sync_from_session(delta: float = 0.0) -> void:
 			TractorBeamState.DEFAULT_TOP_WIDTH,
 			min_sky_y,
 			GROUND_Z_MAX,
-			visible_width
+			visible_width,
+			maxf(GROUND_Z_MAX - GROUND_Z_MIN, 0.0)
 		)
 	if incursion.flight_state != null:
 		var flight_position: Vector2 = incursion.flight_state.position
@@ -883,7 +895,7 @@ func _sync_from_session(delta: float = 0.0) -> void:
 	_sync_ufo_scale_sprite(incursion)
 	_sync_hatch_particles(incursion.beam_state)
 	_sync_ufo_shadow_and_parallax(incursion)
-	_sync_tractor_beam(incursion.beam_state)
+	_sync_tractor_beam(incursion.beam_state, delta, incursion.is_paused, incursion.beam_width_level)
 	_consume_pending_inorganic_spawns(incursion)
 	_sync_ground_entities(delta)
 	_sync_threats(incursion, delta)
@@ -1072,40 +1084,154 @@ func _update_tiled_layers() -> void:
 			tiled.copies[i].visible = false
 
 
-func _sync_tractor_beam(beam: TractorBeamState) -> void:
+func _setup_beam_visuals() -> void:
+	var white_img: Image = Image.create(1, 1, false, Image.FORMAT_RGBA8)
+	white_img.set_pixel(0, 0, Color.WHITE)
+	_beam_unit_white_tex = ImageTexture.create_from_image(white_img)
+
+	_beam_light_material = ShaderMaterial.new()
+	_beam_light_material.shader = TRACTOR_BEAM_SHADER
+	_beam_light_material.set_shader_parameter(&"intensity", 0.0)
+	_beam_light_material.set_shader_parameter(&"beam_anim_time", 0.0)
+	_beam_light_material.set_shader_parameter(
+		&"cone_edge_fade_end_t", CONE_EDGE_FADE_END_T_BY_LEVEL[0]
+	)
+	_tractor_beam.texture = _beam_unit_white_tex
+	_tractor_beam.material = _beam_light_material
+	_tractor_beam.color = Color.WHITE
+
+	_ring_light_material = ShaderMaterial.new()
+	_ring_light_material.shader = BEAM_GROUND_RING_SHADER
+	_ring_light_material.set_shader_parameter(&"intensity", 0.0)
+	_ring_light_material.set_shader_parameter(&"beam_anim_time", 0.0)
+	var ellipse_pts: PackedVector2Array = _build_unit_ellipse_polygon(BEAM_ELLIPSE_SEGMENTS)
+	var ellipse_uvs: PackedVector2Array = PackedVector2Array()
+	if ellipse_uvs.resize(ellipse_pts.size()) == OK:
+		for i: int in range(ellipse_pts.size()):
+			ellipse_uvs[i] = ellipse_pts[i] + Vector2(0.5, 0.5)
+	_beam_ground_ring.polygon = ellipse_pts
+	_beam_ground_ring.uv = ellipse_uvs
+	_beam_ground_ring.texture = _beam_unit_white_tex
+	_beam_ground_ring.material = _ring_light_material
+	_beam_ground_ring.color = Color.WHITE
+
+
+func _hide_beam_visuals() -> void:
+	_tractor_beam.visible = false
+	_beam_ground_ring.visible = false
+	if _beam_light_material != null:
+		_beam_light_material.set_shader_parameter(&"intensity", 0.0)
+	if _ring_light_material != null:
+		_ring_light_material.set_shader_parameter(&"intensity", 0.0)
+
+
+static func _build_unit_ellipse_polygon(segments: int) -> PackedVector2Array:
+	var count: int = maxi(segments, 16)
+	var pts: PackedVector2Array = PackedVector2Array()
+	var resize_err: int = pts.resize(count)
+	if resize_err != OK:
+		return PackedVector2Array()
+	for i: int in range(count):
+		var angle: float = TAU * float(i) / float(count)
+		pts[i] = Vector2(cos(angle) * 0.5, sin(angle) * 0.5)
+	return pts
+
+
+static func _cone_edge_fade_end_t(beam_width_level: int) -> float:
+	var idx: int = clampi(beam_width_level, 0, CONE_EDGE_FADE_END_T_BY_LEVEL.size() - 1)
+	return CONE_EDGE_FADE_END_T_BY_LEVEL[idx]
+
+
+func _sync_tractor_beam(
+	beam: TractorBeamState, delta: float = 0.0, is_paused: bool = false, beam_width_level: int = 0
+) -> void:
 	if beam == null:
-		_tractor_beam.visible = false
-		_beam_ground_ring.visible = false
+		_hide_beam_visuals()
 		if _tractor_beam_sfx.playing:
 			_tractor_beam_sfx.stop()
 		return
 
 	var progress: float = clampf(beam.phase_progress, 0.0, 1.0)
 	var show_beam: bool = beam.phase != TractorBeamState.BeamPhase.OFF and progress > 0.0
+	var suction_active: bool = beam.is_suction_enabled()
 	var is_ov: bool = beam.is_overloaded or _beam_overloaded
+	var ring_w: float = maxf(beam.effective_width, 0.0)
+	var ring_h: float = minf(
+		maxf(beam.effective_depth, 0.0), maxf(GROUND_Z_MAX - GROUND_Z_MIN, 0.0)
+	)
+	var half_h: float = ring_h * 0.5
+	var ring_pos: Vector2 = beam.beam_axis_ground_intersect
+	ring_pos.y = clampf(ring_pos.y, GROUND_Z_MIN + half_h, GROUND_Z_MAX - half_h)
+
+	if suction_active and not is_paused and delta > 0.0:
+		_beam_anim_time += delta
+
 	_tractor_beam.visible = show_beam
 	if show_beam:
-		_tractor_beam.polygon = beam.get_beam_trapezoid_vertices()
-		var pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
+		var pulse: float = 0.78 + (0.22 * sin(_overload_pulse_phase)) if is_ov else 1.0
 		var beam_col: Color = _beam_surface_color(beam, is_ov, BEAM_OVERLOAD_COLOR, BEAM_BASE_COLOR)
-		_tractor_beam.color = Color(
-			beam_col.r, beam_col.g, beam_col.b, beam_col.a * progress * pulse
-		)
+		var base_verts: PackedVector2Array = beam.get_beam_trapezoid_vertices()
+		if base_verts.size() == 4:
+			var top_left: Vector2 = base_verts[0]
+			var top_right: Vector2 = base_verts[1]
+			var top_center: Vector2 = (top_left + top_right) * 0.5
+			var bot_center: Vector2 = top_center.lerp(ring_pos, progress)
+			var bot_rx: float = (base_verts[2] - base_verts[3]).length() * 0.5
+			var bot_ry: float = half_h * progress
 
-	var suction_active: bool = beam.is_suction_enabled()
+			var arc_count: int = BEAM_FRONT_ARC_SEGMENTS + 1
+			var curved_pts: PackedVector2Array = PackedVector2Array()
+			var curved_uvs: PackedVector2Array = PackedVector2Array()
+			var pts_err: int = curved_pts.resize(2 + arc_count)
+			var uvs_err: int = curved_uvs.resize(2 + arc_count)
+			if pts_err == OK and uvs_err == OK:
+				curved_pts[0] = top_left
+				curved_uvs[0] = Vector2(0.0, 1.0)
+				curved_pts[1] = top_right
+				curved_uvs[1] = Vector2(1.0, 1.0)
+				for seg_i: int in range(arc_count):
+					var angle: float = PI * float(seg_i) / float(BEAM_FRONT_ARC_SEGMENTS)
+					var arc_pt: Vector2 = (
+						bot_center + Vector2(cos(angle) * bot_rx, sin(angle) * bot_ry)
+					)
+					curved_pts[2 + seg_i] = arc_pt
+					curved_uvs[2 + seg_i] = Vector2(0.5 + (0.5 * cos(angle)), 0.0)
+			_tractor_beam.polygon = curved_pts
+			_tractor_beam.uv = curved_uvs
+			_tractor_beam.vertex_colors = PackedColorArray()
+			_tractor_beam.color = Color.WHITE
+		else:
+			_tractor_beam.polygon = base_verts
+			_tractor_beam.uv = PackedVector2Array()
+
+		if _beam_light_material != null:
+			_beam_light_material.set_shader_parameter(&"beam_color", beam_col)
+			_beam_light_material.set_shader_parameter(&"intensity", progress * pulse)
+			_beam_light_material.set_shader_parameter(&"beam_anim_time", _beam_anim_time)
+			_beam_light_material.set_shader_parameter(
+				&"cone_edge_fade_end_t", _cone_edge_fade_end_t(beam_width_level)
+			)
+	elif _beam_light_material != null:
+		_beam_light_material.set_shader_parameter(&"intensity", 0.0)
+
 	_beam_ground_ring.visible = suction_active
 	if suction_active:
-		var ring_pulse: float = 0.75 + (0.25 * sin(_overload_pulse_phase)) if is_ov else 1.0
+		var ring_pulse: float = 0.78 + (0.22 * sin(_overload_pulse_phase)) if is_ov else 1.0
 		var ring_col: Color = _beam_surface_color(beam, is_ov, RING_OVERLOAD_COLOR, RING_BASE_COLOR)
-		_beam_ground_ring.position = beam.beam_axis_ground_intersect
-		_beam_ground_ring.scale = Vector2(maxf(beam.effective_width, 0.0), 1.0)
-		_beam_ground_ring.color = Color(
-			ring_col.r, ring_col.g, ring_col.b, ring_col.a * progress * ring_pulse
-		)
+		_beam_ground_ring.position = ring_pos
+		_beam_ground_ring.scale = Vector2(ring_w, ring_h)
+		_beam_ground_ring.color = Color.WHITE
+		if _ring_light_material != null:
+			_ring_light_material.set_shader_parameter(&"ring_color", ring_col)
+			_ring_light_material.set_shader_parameter(&"intensity", progress * ring_pulse)
+			_ring_light_material.set_shader_parameter(&"beam_anim_time", _beam_anim_time)
 		if not _tractor_beam_sfx.playing and _tractor_beam_sfx.stream != null:
 			_tractor_beam_sfx.play()
-	elif _tractor_beam_sfx.playing:
-		_tractor_beam_sfx.stop()
+	else:
+		if _ring_light_material != null:
+			_ring_light_material.set_shader_parameter(&"intensity", 0.0)
+		if _tractor_beam_sfx.playing:
+			_tractor_beam_sfx.stop()
 
 
 func _beam_surface_color(

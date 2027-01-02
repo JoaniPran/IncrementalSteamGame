@@ -334,3 +334,50 @@ func test_us512_beam_width_factor_and_effective_bottom_width_45pct_cap() -> void
 	)
 	assert_eq(resolved.beam_width_level, 3)
 	assert_almost_eq(resolved.beam_width_factor, 3.375, 1e-6)
+
+
+func test_us512_compute_effective_beam_depth_scales_and_clamps_to_z_span() -> void:
+	var top_depth: float = 72.0
+	var z_span: float = 400.0
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth, 0, z_span), 72.0, 1e-4
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth, 1, z_span), 108.0, 1e-4
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth, 2, z_span), 162.0, 1e-4
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth, 3, z_span), 243.0, 1e-4
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth, 4, z_span), 364.5, 1e-4
+	)
+	# Scaled UFO (1.35x) at Level 5: 72 * 1.35 * 5.0625 = 492.075 -> clamped strictly to 400.0
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth * 1.35, 4, z_span),
+		400.0,
+		1e-4,
+		"Effective depth must clamp strictly to 100% of playable Z band"
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(-5.0, 2, z_span), 0.0, 1e-6
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_depth(top_depth, 2, 0.0), 162.0, 1e-4
+	)
+
+
+func test_us512_beam_max_simultaneous_targets_curve_and_clamping() -> void:
+	var table: Array[int] = MothershipUpgradeEffects.BEAM_MAX_SIMULTANEOUS_TARGETS_BY_LEVEL
+	assert_eq(table.size(), 5)
+	assert_eq(MothershipUpgradeEffects.beam_max_simultaneous_targets(-5), table[0])
+	for lvl: int in range(table.size()):
+		assert_eq(MothershipUpgradeEffects.beam_max_simultaneous_targets(lvl), table[lvl])
+	assert_eq(MothershipUpgradeEffects.beam_max_simultaneous_targets(99), table[table.size() - 1])
+
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		_make_base_params(), 0, 0, 1.0, 1.0, 1.0, 1.0, 2
+	)
+	assert_eq(resolved.max_simultaneous_targets, table[2])

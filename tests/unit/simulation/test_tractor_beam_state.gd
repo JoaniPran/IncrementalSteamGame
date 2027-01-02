@@ -742,3 +742,72 @@ func test_update_beam_color_state_updates_and_sanitizes() -> void:
 	assert_false(beam.has_active_prey)
 	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 0.0, 1e-6)
 	assert_almost_eq(beam.active_radial_efficiency, 1.0, 1e-6)
+
+
+func test_us512_effective_depth_and_ground_ellipse_membership() -> void:
+	assert_almost_eq(TractorBeamState.compute_effective_depth(72.0, 1.0, 1.0, 400.0), 72.0, 1e-4)
+	assert_almost_eq(TractorBeamState.compute_effective_depth(72.0, 1.0, 2.25, 400.0), 162.0, 1e-4)
+	assert_almost_eq(
+		TractorBeamState.compute_effective_depth(72.0, 2.5, 5.0625, 400.0),
+		400.0,
+		1e-4,
+		"Effective depth must clamp to ground_z_span"
+	)
+
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 100.0
+	beam.effective_depth = 80.0
+	# rx = 50, rz = 40
+	assert_true(beam.is_in_ground_ellipse(0.0, 0.0), "Center is inside ellipse")
+	assert_true(beam.is_in_ground_ellipse(50.0, 0.0), "Exact X edge is inside ellipse")
+	assert_true(beam.is_in_ground_ellipse(0.0, 40.0), "Exact Z edge is inside ellipse")
+	assert_false(beam.is_in_ground_ellipse(50.1, 0.0), "Past X edge is outside")
+	assert_false(beam.is_in_ground_ellipse(0.0, 40.1), "Past Z edge is outside")
+	# Corner of bounding box (40, 32) has (0.8)^2 + (0.8)^2 = 1.28 > 1.0 -> outside ellipse!
+	assert_false(
+		beam.is_in_ground_ellipse(40.0, 32.0),
+		"Bounding-box corner outside ellipse must be rejected"
+	)
+	# Diagonal inside ellipse: (30, 24) has (0.6)^2 + (0.6)^2 = 0.72 <= 1.0 -> inside!
+	assert_true(beam.is_in_ground_ellipse(30.0, 24.0), "Diagonal point inside ellipse must pass")
+	assert_almost_eq(beam.ground_ellipse_distance_sq(30.0, 24.0), 0.72, 1e-6)
+	assert_true(is_inf(beam.ground_ellipse_distance_sq(NAN, 0.0)))
+	assert_false(beam.is_in_ground_ellipse(NAN, 0.0))
+	assert_false(beam.is_in_ground_ellipse(0.0, INF))
+
+
+func test_beam_volume_cone_interpolates_width_by_height_and_rejects_above_hatch() -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var ground_z: float = 800.0
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.apply_scale_factors(1.0, 1.0, 1.0, 5.0625)  # top=88, bottom=445.5
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_z)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_z)
+
+	assert_almost_eq(beam.width_at_height_t(0.0), 445.5, 1e-3)
+	assert_almost_eq(beam.width_at_height_t(0.5), (445.5 + 88.0) * 0.5, 1e-3)
+	assert_almost_eq(beam.width_at_height_t(1.0), 88.0, 1e-3)
+	assert_almost_eq(beam.width_at_height_t(NAN), 445.5, 1e-3)
+
+	# Mid-height (y = 512 -> t ~= 0.5, half-width ~= 133.4 px):
+	# dx = 180 px is inside ground base (222.75 px) but OUTSIDE mid-height cone -> rejected!
+	var mid_y: float = (beam.hatch_world_origin.y + ground_z) * 0.5
+	assert_true(beam.is_point_in_beam_volume(Vector2(960.0 + 180.0, ground_z), ground_z))
+	assert_false(
+		beam.is_point_in_beam_volume(Vector2(960.0 + 180.0, mid_y), ground_z),
+		"Point outside interpolated cone wall at mid-height must be rejected"
+	)
+	assert_true(beam.is_point_in_beam_volume(Vector2(960.0 + 100.0, mid_y), ground_z))
+
+	# Above UFO hatch (y < hatch_world_origin.y) must NEVER be inside beam volume!
+	assert_false(
+		beam.is_point_in_beam_volume(Vector2(960.0, beam.hatch_world_origin.y - 1.0), ground_z),
+		"Point above UFO hatch must never be inside beam volume"
+	)
+	assert_true(
+		is_inf(
+			beam.beam_volume_distance_sq(Vector2(960.0, beam.hatch_world_origin.y - 10.0), ground_z)
+		)
+	)

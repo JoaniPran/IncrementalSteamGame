@@ -107,7 +107,7 @@ Nueva incursión         ancla      0          0                0 (reset)       
 func set_ufo_tilt_angle(angle_rad: float) -> void              # US 2.1.2 (ahora clamp ±0.35)
 func set_incursion_framing_scale(scale: float) -> void         # US 3.2.4
 func set_tractor_beam_auto_fire(enabled: bool) -> void         # US 5.3.1
-func set_tractor_beam_params(effective_width: float, vertical_reach: float, top_width: float = 44.0) -> void  # US 6.1.1/6.1.2
+func set_tractor_beam_params(effective_width: float, vertical_reach: float, top_width: float = 88.0) -> void  # US 5.1.2 / 6.1.1 / 6.1.2
 ```
 
 - El factor de escala/zoom, el ángulo de inclinación, el acople del haz y la velocidad máxima se modelan con defaults de **Escala 1** (encuadre 1x, sin mejoras), conforme a las *Assumptions* del spec.

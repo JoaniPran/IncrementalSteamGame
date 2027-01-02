@@ -8,6 +8,8 @@ const RETRACT_DURATION_SEC: float = 0.05
 const DEFAULT_HATCH_LOCAL_OFFSET: Vector2 = Vector2(0.0, 24.0)
 const DEFAULT_TOP_WIDTH: float = 88.0
 const DEFAULT_EFFECTIVE_WIDTH: float = DEFAULT_TOP_WIDTH
+const DEFAULT_TOP_DEPTH: float = 72.0
+const DEFAULT_GROUND_Z_SPAN: float = 400.0
 const DEFAULT_EFFECTIVE_VERTICAL_REACH: float = 720.0
 const BASE_VIEWPORT_WIDTH_PX: float = 1920.0
 const DEFAULT_MAX_SCREEN_WIDTH_RATIO: float = 0.45
@@ -28,6 +30,8 @@ var require_fresh_press: bool = true
 var hatch_local_offset: Vector2 = DEFAULT_HATCH_LOCAL_OFFSET
 var effective_width: float = DEFAULT_EFFECTIVE_WIDTH
 var top_width: float = DEFAULT_TOP_WIDTH
+var top_depth: float = DEFAULT_TOP_DEPTH
+var effective_depth: float = DEFAULT_TOP_DEPTH
 var effective_vertical_reach: float = DEFAULT_EFFECTIVE_VERTICAL_REACH
 var beam_tilt_angle_rad: float = 0.0
 var pendulum: BeamPendulumState = null
@@ -78,6 +82,22 @@ static func compute_effective_width(
 	return raw_width
 
 
+static func compute_effective_depth(
+	base_depth: float,
+	ufo_visual_scale: float,
+	upgrade_width_mult: float = 1.0,
+	ground_z_span: float = DEFAULT_GROUND_Z_SPAN
+) -> float:
+	var safe_base: float = _sanitize_positive(base_depth, DEFAULT_TOP_DEPTH)
+	var safe_scale: float = _sanitize_positive(ufo_visual_scale, 1.0)
+	var safe_upgrade: float = _sanitize_positive(upgrade_width_mult, 1.0)
+	var raw_depth: float = safe_base * safe_scale * safe_upgrade
+	var safe_span: float = _sanitize_positive(ground_z_span, 0.0)
+	if safe_span > 0.0:
+		return minf(raw_depth, safe_span)
+	return raw_depth
+
+
 func apply_scale_factors(
 	ufo_visual_scale: float,
 	_beam_width_mult: float,
@@ -86,7 +106,8 @@ func apply_scale_factors(
 	base_width: float = DEFAULT_EFFECTIVE_WIDTH,
 	min_sky_y: float = 80.0,
 	ground_y: float = 820.0,
-	visible_world_width: float = 0.0
+	visible_world_width: float = 0.0,
+	ground_z_span: float = DEFAULT_GROUND_Z_SPAN
 ) -> void:
 	var safe_ufo_scale: float = _sanitize_positive(ufo_visual_scale, 1.0)
 	var safe_framing: float = _sanitize_positive(framing_scale, 1.0)
@@ -107,6 +128,10 @@ func apply_scale_factors(
 	top_width = safe_base_top * safe_ufo_scale
 	effective_width = compute_effective_width(
 		top_width, 1.0, upgrade_width_mult, resolved_visible, DEFAULT_MAX_SCREEN_WIDTH_RATIO
+	)
+	top_depth = DEFAULT_TOP_DEPTH * safe_ufo_scale
+	effective_depth = compute_effective_depth(
+		DEFAULT_TOP_DEPTH, safe_ufo_scale, upgrade_width_mult, ground_z_span
 	)
 	var altitude_span: float = maxf(0.0, safe_ground_y - safe_min_sky_y)
 	effective_vertical_reach = maxf(
@@ -243,6 +268,82 @@ func step(
 				phase = BeamPhase.OFF
 
 	return released
+
+
+func width_at_height_t(height_t: float) -> float:
+	var t: float = 0.0 if (is_nan(height_t) or is_inf(height_t)) else clampf(height_t, 0.0, 1.0)
+	return lerpf(effective_width, top_width, t)
+
+
+func beam_volume_distance_sq(
+	world_point: Vector2, ground_z: float, body_radius: float = 0.0
+) -> float:
+	if (
+		not is_suction_enabled()
+		or beam_length <= 0.0
+		or effective_width <= 0.0
+		or effective_depth <= 0.0
+		or is_nan(world_point.x)
+		or is_inf(world_point.x)
+		or is_nan(world_point.y)
+		or is_inf(world_point.y)
+		or is_nan(ground_z)
+		or is_inf(ground_z)
+	):
+		return INF
+	if world_point.y < hatch_world_origin.y:
+		return INF
+	var rel: Vector2 = world_point - hatch_world_origin
+	var along: float = rel.dot(beam_direction)
+	if along < 0.0:
+		return INF
+	var total_span: float = maxf(ground_z - hatch_world_origin.y, 1.0)
+	var height_above_ground: float = maxf(ground_z - world_point.y, 0.0)
+	var height_t: float = clampf(height_above_ground / total_span, 0.0, 1.0)
+	var width_at_h: float = width_at_height_t(height_t)
+	if width_at_h <= 0.0:
+		return INF
+	var safe_body: float = (
+		maxf(body_radius, 0.0) if (not is_nan(body_radius) and not is_inf(body_radius)) else 0.0
+	)
+	var perp_dir: Vector2 = Vector2(-beam_direction.y, beam_direction.x)
+	var dx: float = absf(rel.dot(perp_dir))
+	var dz: float = absf(ground_z - ground_contact_point.y)
+	var rx: float = (width_at_h * 0.5) + safe_body
+	var rz: float = effective_depth * 0.5
+	var nx: float = dx / rx
+	var nz: float = dz / rz
+	return (nx * nx) + (nz * nz)
+
+
+func is_point_in_beam_volume(
+	world_point: Vector2, ground_z: float, body_radius: float = 0.0
+) -> bool:
+	return beam_volume_distance_sq(world_point, ground_z, body_radius) <= 1.0
+
+
+func ground_ellipse_distance_sq(dx: float, dz: float, body_radius: float = 0.0) -> float:
+	if (
+		is_nan(dx)
+		or is_inf(dx)
+		or is_nan(dz)
+		or is_inf(dz)
+		or effective_width <= 0.0
+		or effective_depth <= 0.0
+	):
+		return INF
+	var safe_body: float = (
+		maxf(body_radius, 0.0) if (not is_nan(body_radius) and not is_inf(body_radius)) else 0.0
+	)
+	var rx: float = (effective_width * 0.5) + safe_body
+	var rz: float = effective_depth * 0.5
+	var nx: float = dx / rx
+	var nz: float = dz / rz
+	return (nx * nx) + (nz * nz)
+
+
+func is_in_ground_ellipse(dx: float, dz: float, body_radius: float = 0.0) -> bool:
+	return ground_ellipse_distance_sq(dx, dz, body_radius) <= 1.0
 
 
 func is_point_in_beam(world_point: Vector2, body_radius: float = 0.0) -> bool:

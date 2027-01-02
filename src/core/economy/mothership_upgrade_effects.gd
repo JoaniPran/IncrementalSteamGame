@@ -7,6 +7,7 @@ const POPULATION_DENSITY_STEP: float = 0.25
 const BEAM_WIDTH_GROWTH_FACTOR: float = 1.50
 const BEAM_WIDTH_MAX_LEVEL: int = 4
 const BEAM_MAX_SCREEN_WIDTH_RATIO: float = 0.45
+const BEAM_MAX_SIMULTANEOUS_TARGETS_BY_LEVEL: Array[int] = [1, 2, 4, 6, 8]
 const MIN_ENABLED_SCALE_ZONE: int = 1
 const MAX_ENABLED_SCALE_ZONE: int = 4
 
@@ -33,6 +34,12 @@ static func chassis_enabled_scale_cap(level: int) -> int:
 
 static func population_density_multiplier(level: int) -> float:
 	return 1.0 + (POPULATION_DENSITY_STEP * float(maxi(level, 0)))
+
+
+static func beam_max_simultaneous_targets(level: int) -> int:
+	var max_idx: int = BEAM_MAX_SIMULTANEOUS_TARGETS_BY_LEVEL.size() - 1
+	var idx: int = clampi(level, 0, max_idx)
+	return BEAM_MAX_SIMULTANEOUS_TARGETS_BY_LEVEL[idx]
 
 
 static func beam_width_factor(level: int, growth_factor: float = BEAM_WIDTH_GROWTH_FACTOR) -> float:
@@ -75,6 +82,28 @@ static func compute_effective_beam_bottom_width(
 	if safe_visible > 0.0 and safe_ratio > 0.0:
 		return minf(raw_bottom, safe_visible * safe_ratio)
 	return raw_bottom
+
+
+static func compute_effective_beam_depth(
+	top_depth: float,
+	level: int,
+	ground_z_span: float,
+	growth_factor: float = BEAM_WIDTH_GROWTH_FACTOR
+) -> float:
+	var safe_top: float = (
+		top_depth if (not is_nan(top_depth) and not is_inf(top_depth) and top_depth > 0.0) else 0.0
+	)
+	if safe_top <= 0.0:
+		return 0.0
+	var raw_depth: float = safe_top * beam_width_factor(level, growth_factor)
+	var safe_span: float = (
+		ground_z_span
+		if (not is_nan(ground_z_span) and not is_inf(ground_z_span) and ground_z_span > 0.0)
+		else 0.0
+	)
+	if safe_span > 0.0:
+		return minf(raw_depth, safe_span)
+	return raw_depth
 
 
 static func resolve_params(
@@ -133,5 +162,6 @@ static func resolve_params(
 	resolved.lateral_speed_cap_factor = base.lateral_speed_cap_factor
 	resolved.beam_width_level = clampi(beam_width_level, 0, BEAM_WIDTH_MAX_LEVEL)
 	resolved.beam_width_factor = beam_width_factor(beam_width_level)
+	resolved.max_simultaneous_targets = beam_max_simultaneous_targets(beam_width_level)
 	resolved.sanitize()
 	return resolved

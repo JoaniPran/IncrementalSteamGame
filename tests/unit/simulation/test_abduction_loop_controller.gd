@@ -809,6 +809,7 @@ func test_us3_beam_color_reflects_min_radial_efficiency_and_prey_stay_white() ->
 	var controller: AbductionLoopController = _create_controller()
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.top_width = 180.0
 	beam.effective_width = 180.0
 	beam.effective_vertical_reach = 1000000.0
 
@@ -1412,4 +1413,291 @@ func test_us541_composite_biomass_multipliers_and_min_one_rounding() -> void:
 	assert_true(
 		tiny_reward.eq(BigNumber.from_non_negative(1.0)),
 		"Valid organic capture must never truncate below 1 Biomass"
+	)
+
+
+func test_us512_z_lane_expansion_blocks_adjacent_lane_at_level_1_and_captures_at_level_3_to_5(
+) -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var center_z: float = 760.0
+	var adjacent_z: float = 840.0  # +80 px adjacent Z lane
+
+	# Level 1 (1.00x -> effective_depth = 72 px, rz = 36 px < 80 px): adjacent lane NOT captured
+	var ctrl_l1: AbductionLoopController = _create_controller()
+	var beam_l1: TractorBeamState = TractorBeamState.new()
+	beam_l1.apply_scale_factors(1.0, 1.0, 1.0, 1.0)
+	@warning_ignore("return_value_discarded")
+	beam_l1.step(0.016, false, false, ufo_pos, 0.0, center_z)
+	@warning_ignore("return_value_discarded")
+	beam_l1.step(0.1, true, false, ufo_pos, 0.0, center_z)
+
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"lane_ant", 5.0, 1.0, 0.15)
+	var ent_center_l1: TerrainEntityState = TerrainEntityState.new()
+	ent_center_l1.reset(&"c_l1", cfg, Vector2(960.0, center_z), center_z, 800.0, 1100.0, 1.0)
+	var ent_adj_l1: TerrainEntityState = TerrainEntityState.new()
+	ent_adj_l1.reset(&"a_l1", cfg, Vector2(960.0, adjacent_z), adjacent_z, 800.0, 1100.0, 1.0)
+	ctrl_l1.register_entity(ent_center_l1)
+	ctrl_l1.register_entity(ent_adj_l1)
+	@warning_ignore("return_value_discarded")
+	ctrl_l1.step(0.05, ufo_pos, beam_l1, false)
+
+	assert_eq(ent_center_l1.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(
+		ent_adj_l1.cycle_state,
+		TerrainEntityState.CycleState.GROUND_PATROL,
+		"Level 1 beam must NOT capture entity on adjacent Z lane (+80 px)"
+	)
+
+	# Level 3 (2.25x -> effective_depth = 162 px, rz = 81 px >= 80 px): BOTH lanes captured!
+	var ctrl_l3: AbductionLoopController = _create_controller()
+	var beam_l3: TractorBeamState = TractorBeamState.new()
+	beam_l3.apply_scale_factors(1.0, 1.0, 1.0, MothershipUpgradeEffects.beam_width_factor(2))
+	@warning_ignore("return_value_discarded")
+	beam_l3.step(0.016, false, false, ufo_pos, 0.0, center_z)
+	@warning_ignore("return_value_discarded")
+	beam_l3.step(0.1, true, false, ufo_pos, 0.0, center_z)
+
+	var ent_center_l3: TerrainEntityState = TerrainEntityState.new()
+	ent_center_l3.reset(&"c_l3", cfg, Vector2(960.0, center_z), center_z, 800.0, 1100.0, 1.0)
+	var ent_adj_l3: TerrainEntityState = TerrainEntityState.new()
+	ent_adj_l3.reset(&"a_l3", cfg, Vector2(960.0, adjacent_z), adjacent_z, 800.0, 1100.0, 1.0)
+	ctrl_l3.register_entity(ent_center_l3)
+	ctrl_l3.register_entity(ent_adj_l3)
+	@warning_ignore("return_value_discarded")
+	ctrl_l3.step(0.05, ufo_pos, beam_l3, false)
+
+	assert_eq(ent_center_l3.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(
+		ent_adj_l3.cycle_state,
+		TerrainEntityState.CycleState.ABDUCTING,
+		"Level 3+ beam must capture adjacent Z lane (+80 px) simultaneously with center lane"
+	)
+
+
+func test_us512_simultaneous_cap_priority_tiebreak_retention_relay_color_and_clusters() -> void:
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var ground_z: float = 760.0
+
+	# 1) Level 1 cap = 2: 5 prey inside ellipse -> only 2 closest abducted, 3 stay on ground.
+	# Tie-break at identical distance prefers ascending entity_id ("prey_a" before "prey_b").
+	var ctrl: AbductionLoopController = _create_controller()
+	ctrl.params.max_simultaneous_targets = 2
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.apply_scale_factors(1.0, 1.0, 1.0, 2.25)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_pos, 0.0, ground_z)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.1, true, false, ufo_pos, 0.0, ground_z)
+
+	var light_cfg: EntitySpeciesConfig = _make_organic_config(&"cap_light", 5.0, 1.0, 0.10)
+	var heavy_cfg: EntitySpeciesConfig = _make_organic_config(&"cap_heavy", 10.0, 1.0, 0.85)
+	var hostile_cfg: EntitySpeciesConfig = _make_organic_config(&"cap_hostile", 5.0, 1.0, 0.10)
+	hostile_cfg.is_hostile_threat = true
+
+	var p_center: TerrainEntityState = TerrainEntityState.new()
+	p_center.reset(
+		&"prey_0_center", light_cfg, Vector2(960.0, ground_z), ground_z, 800.0, 1100.0, 1.0
+	)
+	var p_tie_b: TerrainEntityState = TerrainEntityState.new()
+	p_tie_b.reset(&"prey_b", light_cfg, Vector2(980.0, ground_z), ground_z, 800.0, 1100.0, 1.0)
+	var p_tie_a: TerrainEntityState = TerrainEntityState.new()
+	p_tie_a.reset(&"prey_a", light_cfg, Vector2(940.0, ground_z), ground_z, 800.0, 1100.0, 1.0)
+	var p_far_heavy: TerrainEntityState = TerrainEntityState.new()
+	p_far_heavy.reset(
+		&"prey_heavy_wait", heavy_cfg, Vector2(1010.0, ground_z), ground_z, 800.0, 1100.0, 1.0
+	)
+	var p_far_2: TerrainEntityState = TerrainEntityState.new()
+	p_far_2.reset(&"prey_far", light_cfg, Vector2(1020.0, ground_z), ground_z, 800.0, 1100.0, 1.0)
+	var hostile: TerrainEntityState = TerrainEntityState.new()
+	hostile.reset(
+		&"hostile_center", hostile_cfg, Vector2(960.0, ground_z), ground_z, 800.0, 1100.0, 1.0
+	)
+
+	for e: TerrainEntityState in [p_tie_b, p_far_heavy, p_center, p_far_2, p_tie_a, hostile]:
+		ctrl.register_entity(e)
+
+	@warning_ignore("return_value_discarded")
+	ctrl.step(0.016, ufo_pos, beam, false)
+
+	assert_eq(p_center.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(
+		p_tie_a.cycle_state,
+		TerrainEntityState.CycleState.ABDUCTING,
+		"Deterministic tie-break must pick prey_a before prey_b"
+	)
+	assert_eq(p_tie_b.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_eq(p_far_heavy.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_eq(p_far_2.cycle_state, TerrainEntityState.CycleState.GROUND_PATROL)
+	assert_eq(
+		hostile.cycle_state,
+		TerrainEntityState.CycleState.GROUND_PATROL,
+		"Active hostile must never take a slot"
+	)
+	# Heavy prey waiting outside cap must NOT affect heaviest_weight_efficiency
+	assert_almost_eq(
+		beam.heaviest_abducting_weight_ratio,
+		0.10,
+		1e-4,
+		"Waiting heavy prey outside cap must not affect beam weight color"
+	)
+
+	# 2) Slot retention: adding a brand-new entity at exact center must NOT evict p_tie_a
+	var p_new_center: TerrainEntityState = TerrainEntityState.new()
+	p_new_center.reset(
+		&"prey_00_new", light_cfg, Vector2(960.0, ground_z), ground_z, 800.0, 1100.0, 1.0
+	)
+	ctrl.register_entity(p_new_center)
+	@warning_ignore("return_value_discarded")
+	ctrl.step(0.016, ufo_pos, beam, false)
+	assert_eq(p_tie_a.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_eq(
+		p_new_center.cycle_state,
+		TerrainEntityState.CycleState.GROUND_PATROL,
+		"New closer prey must NOT evict an entity already ABDUCTING"
+	)
+
+	# 3) Immediate same-tick relay: when p_center reaches hatch, p_new_center takes its slot!
+	p_center.position = beam.hatch_world_origin
+	@warning_ignore("return_value_discarded")
+	ctrl.step(0.016, ufo_pos, beam, false)
+	assert_eq(p_center.cycle_state, TerrainEntityState.CycleState.PROCESSED)
+	assert_eq(
+		p_new_center.cycle_state,
+		TerrainEntityState.CycleState.ABDUCTING,
+		"Freed slot must relay immediately in the same tick to the highest-priority candidate"
+	)
+
+	# 4) Full cluster (8 prey inside ellipse): lifts min(8, beam_max_simultaneous_targets(lvl))
+	for lvl: int in [0, 2, 4]:
+		var expected_lifted: int = mini(
+			8, MothershipUpgradeEffects.beam_max_simultaneous_targets(lvl)
+		)
+		var c_cluster: AbductionLoopController = _create_controller()
+		c_cluster.params.max_simultaneous_targets = (
+			MothershipUpgradeEffects.beam_max_simultaneous_targets(lvl)
+		)
+		var b_cluster: TractorBeamState = TractorBeamState.new()
+		b_cluster.apply_scale_factors(1.0, 1.0, 1.0, 5.0625)
+		@warning_ignore("return_value_discarded")
+		b_cluster.step(0.016, false, false, ufo_pos, 0.0, ground_z)
+		@warning_ignore("return_value_discarded")
+		b_cluster.step(0.1, true, false, ufo_pos, 0.0, ground_z)
+		for i: int in range(8):
+			var ce: TerrainEntityState = TerrainEntityState.new()
+			ce.reset(
+				StringName("cl_%d" % i),
+				light_cfg,
+				Vector2(920.0 + float(i * 12), ground_z),
+				ground_z,
+				700.0,
+				1200.0,
+				1.0
+			)
+			c_cluster.register_entity(ce)
+		@warning_ignore("return_value_discarded")
+		c_cluster.step(0.016, ufo_pos, b_cluster, false)
+		var lifted_count: int = 0
+		for e: TerrainEntityState in c_cluster.entities:
+			if e.cycle_state == TerrainEntityState.CycleState.ABDUCTING:
+				lifted_count += 1
+		assert_eq(
+			lifted_count,
+			expected_lifted,
+			"Cluster of 8 at level %d must lift %d targets" % [lvl, expected_lifted]
+		)
+
+
+func test_lateral_x_displacement_drops_to_free_fall_and_prevents_infinite_rise() -> void:
+	var ground_z: float = 800.0
+	var ufo_start: Vector2 = Vector2(960.0, 200.0)
+	var heavy_cfg: EntitySpeciesConfig = _make_organic_config(&"lat_heavy", 10.0, 1.0, 0.85)
+	var light_cfg: EntitySpeciesConfig = _make_organic_config(&"lat_light", 5.0, 1.0, 0.10)
+
+	# 1) Level 1 (tube 88 px): abduct heavy entity (cap = 1), then move UFO laterally outside X.
+	var ctrl: AbductionLoopController = _create_controller()
+	ctrl.params.max_simultaneous_targets = 1
+	var beam: TractorBeamState = TractorBeamState.new()
+	beam.apply_scale_factors(1.0, 1.0, 1.0, 1.0)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, false, false, ufo_start, 0.0, ground_z)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.1, true, false, ufo_start, 0.0, ground_z)
+
+	var heavy_ent: TerrainEntityState = TerrainEntityState.new()
+	heavy_ent.reset(&"h_lat", heavy_cfg, Vector2(960.0, ground_z), ground_z, 600.0, 1400.0, 1.0)
+	var waiting_light: TerrainEntityState = TerrainEntityState.new()
+	waiting_light.reset(
+		&"l_wait", light_cfg, Vector2(1180.0, ground_z), ground_z, 600.0, 1400.0, 1.0
+	)
+	ctrl.register_entity(heavy_ent)
+	ctrl.register_entity(waiting_light)
+
+	for _i: int in range(10):
+		@warning_ignore("return_value_discarded")
+		ctrl.step(1.0 / 60.0, ufo_start, beam, false)
+	assert_eq(heavy_ent.cycle_state, TerrainEntityState.CycleState.ABDUCTING)
+	assert_almost_eq(beam.heaviest_abducting_weight_ratio, 0.85, 1e-4)
+	var height_at_release: float = heavy_ent.position.y
+	assert_lt(height_at_release, ground_z)
+
+	# Move UFO to x = 1180 (heavy_ent at x ~= 960 is now far outside X; waiting_light is centered!)
+	var ufo_shifted: Vector2 = Vector2(1180.0, 200.0)
+	@warning_ignore("return_value_discarded")
+	beam.step(0.016, true, false, ufo_shifted, 0.0, ground_z)
+	@warning_ignore("return_value_discarded")
+	ctrl.step(1.0 / 60.0, ufo_shifted, beam, false)
+
+	assert_eq(
+		heavy_ent.cycle_state,
+		TerrainEntityState.CycleState.FREE_FALL,
+		"Entity left outside beam in X must immediately release to FREE_FALL"
+	)
+	assert_eq(
+		waiting_light.cycle_state,
+		TerrainEntityState.CycleState.ABDUCTING,
+		"Freed slot must immediately relay to eligible candidate inside moved beam"
+	)
+	assert_almost_eq(
+		beam.heaviest_abducting_weight_ratio,
+		0.10,
+		1e-4,
+		"Beam weight color must update immediately after dropping heavy entity"
+	)
+
+	# Simulate 2 seconds: heavy_ent must fall to ground and NEVER rise above UFO hatch!
+	for _s: int in range(120):
+		@warning_ignore("return_value_discarded")
+		ctrl.step(1.0 / 60.0, ufo_shifted, beam, false)
+		assert_gte(
+			heavy_ent.position.y,
+			beam.hatch_world_origin.y,
+			"Dropped entity must never rise above UFO hatch"
+		)
+	assert_almost_eq(heavy_ent.position.y, ground_z, 1e-3, "Dropped entity must land on ground")
+
+	# 2) Level 5 cone mid-height exit: entity inside ground base (222.75 px) but outside
+	# interpolated mid-height cone (~133.4 px) must drop immediately to FREE_FALL.
+	var ctrl_l5: AbductionLoopController = _create_controller()
+	ctrl_l5.params.max_simultaneous_targets = 9
+	var beam_l5: TractorBeamState = TractorBeamState.new()
+	beam_l5.apply_scale_factors(1.0, 1.0, 1.0, 5.0625)
+	@warning_ignore("return_value_discarded")
+	beam_l5.step(0.016, false, false, ufo_start, 0.0, ground_z)
+	@warning_ignore("return_value_discarded")
+	beam_l5.step(0.1, true, false, ufo_start, 0.0, ground_z)
+
+	var mid_y: float = (beam_l5.hatch_world_origin.y + ground_z) * 0.5
+	var cone_ent: TerrainEntityState = TerrainEntityState.new()
+	cone_ent.reset(
+		&"cone_mid", light_cfg, Vector2(960.0 + 180.0, mid_y), ground_z, 600.0, 1400.0, 1.0
+	)
+	cone_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	ctrl_l5.register_entity(cone_ent)
+
+	@warning_ignore("return_value_discarded")
+	ctrl_l5.step(1.0 / 60.0, ufo_start, beam_l5, false)
+	assert_eq(
+		cone_ent.cycle_state,
+		TerrainEntityState.CycleState.FREE_FALL,
+		"Mid-height entity outside interpolated Level 5 cone wall must drop to FREE_FALL"
 	)

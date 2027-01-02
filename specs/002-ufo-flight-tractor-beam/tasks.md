@@ -162,16 +162,16 @@ description: "Task list for Desplazamiento del OVNI y Proyección del Rayo Tract
 
 ## Phase 9: Fix #3 — Haz Visual Trapezoidal (Cono Truncado)
 
-**Purpose**: Cambiar la forma del nodo visual `%TractorBeam` de rectángulo a **trapecio (cono/pirámide truncada)** para que la base superior no sobresalga por los costados del casco inferior de la nave (regla formal **FR-018**). Se añade un helper puro `TractorBeamState.get_beam_trapezoid_vertices()` (base superior `top_width = 44.0` centrada en `hatch_world_origin` perpendicular a `beam_direction`, base inferior `bottom_width = effective_width` centrada en `beam_axis_ground_intersect` con borde horizontal), se centra el anillo en `beam_axis_ground_intersect` (solo la sombra permanece vertical) y la hitbox física rectangular uniforme permanece sin cambios. Se implementa sobre la rama activa `fix/tractor-beam-hitbox-and-drag` con TDD estricto.
+**Purpose**: Evolucionar la geometría del rayo tractor (`%TractorBeam`) con base superior `DEFAULT_TOP_WIDTH = 88.0` (tubo vertical en Nivel 1 → cono exponencial en US 5.1.2), shaders `blend_add` volumétricos, elipse proyectada de `48` segmentos en `%BeamGroundRing` y contención física 1:1 X+Z (`beam_volume_distance_sq()`).
 
 ### Tests for Fix #3 (TDD — Red First) ⚠️
 
-- [x] T085 [FIX3] Extender `tests/unit/simulation/test_tractor_beam_state.gd` (junto a su `.uid`) cubriendo: `top_width` por defecto `44.0` con `top_width < effective_width`; `get_beam_trapezoid_vertices()` con `4` vértices, base superior centrada en `hatch_world_origin` (perpendicular a `beam_direction`, semiancho `top_width/2`), base inferior centrada en `beam_axis_ground_intersect` (borde horizontal, semiancho `effective_width/2`); alineación de ambas bases bajo `beam_angle = 0` y `beam_angle ≠ 0` (eje inclinado, anillo en `beam_axis_ground_intersect` ≠ `ground_contact_point`); interpolación del despliegue según `phase_progress`; y `PackedVector2Array` vacío cuando `beam_length <= 0` o anchos inválidos.
+- [x] T085 [FIX3] Extender `tests/unit/simulation/test_tractor_beam_state.gd` (junto a su `.uid`) cubriendo `DEFAULT_TOP_WIDTH = 88.0` (Nivel 1 tubo vertical `top_width == effective_width`, Niveles 2–5 cono), `get_beam_trapezoid_vertices()`, `width_at_height_t(t)` y `beam_volume_distance_sq()` (X+Z y rechazo por encima de la compuerta).
 - [x] T086 [P] [FIX3] Extender `tests/unit/services/test_game_session_contract.gd` cubriendo `set_tractor_beam_params(effective_width, vertical_reach, top_width)` (el 3er parámetro sanitiza `NaN`/`INF`/`<= 0` y persiste `top_width`).
 
 ### Implementation for Fix #3 (TDD — Green & Refactor)
 
-- [x] T087 [FIX3] Actualizar `src/core/simulation/tractor_beam_state.gd`: añadir `DEFAULT_TOP_WIDTH = 44.0`, campo `top_width` y el método puro `get_beam_trapezoid_vertices()` (depende de T085)
+- [x] T087 [FIX3] Actualizar `src/core/simulation/tractor_beam_state.gd`: `DEFAULT_TOP_WIDTH = 88.0`, `DEFAULT_EFFECTIVE_WIDTH = DEFAULT_TOP_WIDTH`, `DEFAULT_TOP_DEPTH = 72.0`, `get_beam_trapezoid_vertices()`, `width_at_height_t()` y `beam_volume_distance_sq()` (depende de T085)
 - [x] T088 [FIX3] Actualizar `src/services/game_session.gd` (`set_tractor_beam_params` con parámetro `top_width`) y `src/ui/incursion/incursion_zone_1.gd` (asignar `%TractorBeam.polygon = beam.get_beam_trapezoid_vertices()`, centrar `%BeamGroundRing` en `beam_axis_ground_intersect`, mantener `%UfoGroundShadow` en `ground_contact_point` y el `z_index` del haz por detrás del casco) (depende de T086, T087)
 - [x] T089 [FIX3] Ejecutar `godot --headless --import --path .`, la suite GUT completa y `verify_core_coverage.gd` (`100%` en `src/core/`), `gdlint`/`gdformat --check` y auditar el emparejado de `.uid`
 
