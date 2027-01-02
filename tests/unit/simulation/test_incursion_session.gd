@@ -143,25 +143,23 @@ func test_incursion_session_pause_antimatter_zero_and_integrity_zero_force_beam_
 	beam.register_detected_entities(pause_detected)
 	assert_true(session.tractor_beam_active)
 
-	# Pausing forces beam OFF and returns released entities
+	# US 5.1.2: Pausing freezes beam and captures without calling force_off()
 	var pause_released: Array[StringName] = session.set_paused(true)
 	assert_true(session.is_paused)
-	assert_false(session.tractor_beam_active)
-	assert_true(pause_released.has(&"cow_pause"))
+	assert_true(session.tractor_beam_active)
+	assert_eq(pause_released.size(), 0)
+	assert_true(beam.captured_entity_ids.has(&"cow_pause"))
 
-	# Stepping while paused keeps beam OFF even with beam_held == true
-	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
-	assert_false(session.tractor_beam_active)
+	# Stepping while paused keeps beam frozen in its active state
+	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, false)
+	assert_true(session.tractor_beam_active)
 
-	# Unpausing still requires fresh press
+	# Unpausing resumes without cancelling the active beam
 	session.call("set_paused", false)
 	session.call("step_frame", 0.05, mouse_pos, Vector2.ZERO, true)
-	assert_false(session.tractor_beam_active)
-
-	# Fresh press re-activates; antimatter == 0 forces beam OFF
-	session.call("step_frame", 0.016, mouse_pos, Vector2.ZERO, false)
-	session.call("step_frame", 0.1, mouse_pos, Vector2.ZERO, true)
 	assert_true(session.tractor_beam_active)
+
+	# Antimatter == 0 forces beam OFF immediately
 	session.apply_antimatter_tick(25.0)
 	assert_true(_remaining_seconds(session).is_zero())
 	assert_false(session.tractor_beam_active)
@@ -1171,13 +1169,16 @@ func test_scale_altitude_keeps_shadow_anchored_at_ground_z_and_extends_beam() ->
 	session.flight_state.position = Vector2(960.0, base_y)
 	var expected_ground_z: float = base_y + 220.0
 
+	@warning_ignore("return_value_discarded")
 	session.step_frame(0.05, session.flight_state.position, Vector2.ZERO, true)
 	var scale1_ground_y: float = session.beam_state.ground_contact_point.y
 	var scale1_beam_len: float = session.beam_state.beam_length
 	assert_almost_eq(scale1_ground_y, expected_ground_z, 1e-3)
 
+	@warning_ignore("return_value_discarded")
 	session.on_scale_level_changed(2)
 	for _i: int in range(60):
+		@warning_ignore("return_value_discarded")
 		session.step_frame(
 			0.05, Vector2(960.0, session.flight_state.position.y), Vector2.ZERO, true
 		)
@@ -1213,6 +1214,7 @@ func test_on_scale_level_changed_preserves_existing_entities_and_beam_refs() -> 
 	session.abduction_controller.register_entity(ent_s2)
 
 	session.beam_state.captured_entity_ids = [&"ant_s1", &"cow_s2"]
+	@warning_ignore("return_value_discarded")
 	session.on_scale_level_changed(2)
 
 	assert_eq(
@@ -1222,3 +1224,22 @@ func test_on_scale_level_changed_preserves_existing_entities_and_beam_refs() -> 
 	)
 	assert_true(session.beam_state.captured_entity_ids.has(&"ant_s1"))
 	assert_true(session.beam_state.captured_entity_ids.has(&"cow_s2"))
+
+
+func test_set_beam_width_level_applies_factor_and_screen_cap() -> void:
+	var session: IncursionSession = IncursionSession.create_zone_1()
+	session.set_beam_width_level(0)
+	assert_almost_eq(session.beam_state.effective_width, TractorBeamState.DEFAULT_TOP_WIDTH, 1e-4)
+
+	session.set_beam_width_level(4)
+	assert_almost_eq(
+		session.beam_state.effective_width, TractorBeamState.DEFAULT_TOP_WIDTH * 5.0625, 1e-3
+	)
+
+	session.set_beam_width_level(4, 400.0)
+	assert_almost_eq(
+		session.beam_state.effective_width,
+		180.0,
+		1e-4,
+		"set_beam_width_level must clamp effective_width to 45% of visible world width"
+	)

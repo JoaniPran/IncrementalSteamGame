@@ -535,11 +535,11 @@ func test_us1_tractor_beam_facade_commands_signals_and_pause_contract() -> void:
 		var detected: Array[StringName] = [&"cow_facade_01"]
 		beam.register_detected_entities(detected)
 
-	# Pause emits incursion_pause_changed and releases entities
+	# US 5.1.2: Pause freezes beam and active captures without releasing entities
 	session.set_incursion_paused(true)
 	assert_signal_emitted_with_parameters(session, "incursion_pause_changed", [true])
-	assert_signal_emitted(session, "tractor_beam_entities_released")
-	assert_false(incursion.tractor_beam_active)
+	assert_signal_not_emitted(session, "tractor_beam_entities_released")
+	assert_true(incursion.tractor_beam_active)
 
 	# Unpause and test auto_fire
 	session.set_incursion_paused(false)
@@ -1016,42 +1016,39 @@ func test_us4_read_only_scale_and_multiplicative_contract_getters() -> void:
 
 	assert_true(_variant_is_true(session.call("start_new_game", false)))
 	var config: ScaleProgressionConfig = ScaleProgressionConfig.new()
-	var scale_1_level: int = int(session.call("get_current_scale_level"))
+	var scale_1_level: int = session.get_current_scale_level()
 	assert_eq(scale_1_level, 1)
 
-	var factors_1: Variant = session.call("get_active_scale_factors")
-	assert_true(factors_1 is ScaleEvolutionTransition.ScaleFactors)
-	if factors_1 is ScaleEvolutionTransition.ScaleFactors:
-		var sf1: ScaleEvolutionTransition.ScaleFactors = factors_1
-		assert_almost_eq(sf1.framing_scale, config.get_framing_scale(1), 1e-4)
-		assert_almost_eq(sf1.ufo_visual_scale, config.get_ufo_visual_scale(1), 1e-4)
+	var factors_1: ScaleEvolutionTransition.ScaleFactors = session.get_active_scale_factors()
+	assert_not_null(factors_1)
+	if factors_1 != null:
+		assert_almost_eq(factors_1.framing_scale, config.get_framing_scale(1), 1e-4)
+		assert_almost_eq(factors_1.ufo_visual_scale, config.get_ufo_visual_scale(1), 1e-4)
 
-	var drone_1: float = float(session.call("get_active_drone_scale_mult"))
+	var drone_1: float = session.get_active_drone_scale_mult()
 	assert_almost_eq(drone_1, config.get_drone_scale_mult(1), 1e-4)
-	var width_1: float = float(session.call("get_effective_beam_width"))
+	var width_1: float = session.get_effective_beam_width()
 	assert_almost_eq(width_1, TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, 1e-4)
-	var suction_1: float = float(session.call("get_effective_suction_capacity_mult"))
+	var suction_1: float = session.get_effective_suction_capacity_mult()
 	assert_almost_eq(suction_1, config.get_suction_capacity_mult(1), 1e-4)
 
 	# Evolve to Scale 2 and complete the 1.0s transition
-	var incursion: IncursionSession = session.call("get_active_incursion")
+	var incursion: IncursionSession = session.get_active_incursion()
 	assert_not_null(incursion)
 	if incursion != null:
 		incursion.pending_scrap = BigNumber.try_parse(4.0, 2)
 		for _i: int in range(8):
-			session.call("step_incursion_controls", 0.2, Vector2.ZERO, Vector2.ZERO, false)
+			session.step_incursion_controls(0.2, Vector2.ZERO, Vector2.ZERO, false)
 
-		assert_eq(int(session.call("get_current_scale_level")), 2)
+		assert_eq(session.get_current_scale_level(), 2)
 		assert_almost_eq(
-			float(session.call("get_active_drone_scale_mult")), config.get_drone_scale_mult(2), 1e-4
+			session.get_active_drone_scale_mult(), config.get_drone_scale_mult(2), 1e-4
 		)
 		assert_almost_eq(
-			float(session.call("get_effective_suction_capacity_mult")),
-			config.get_suction_capacity_mult(2),
-			1e-4
+			session.get_effective_suction_capacity_mult(), config.get_suction_capacity_mult(2), 1e-4
 		)
 		assert_gt(
-			float(session.call("get_effective_beam_width")),
+			session.get_effective_beam_width(),
 			width_1,
 			"Effective beam width must grow after Scale 2 evolution"
 		)

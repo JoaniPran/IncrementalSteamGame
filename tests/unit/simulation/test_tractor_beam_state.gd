@@ -11,7 +11,7 @@ func test_initial_state_is_off_with_fresh_press_required() -> void:
 	assert_false(beam.auto_fire_enabled)
 	assert_true(beam.require_fresh_press)
 	assert_eq(beam.hatch_local_offset, Vector2(0.0, 24.0))
-	assert_almost_eq(beam.effective_width, 180.0, 1e-6)
+	assert_almost_eq(beam.effective_width, TractorBeamState.DEFAULT_TOP_WIDTH, 1e-6)
 	assert_almost_eq(beam.effective_vertical_reach, 720.0, 1e-6)
 	assert_almost_eq(beam.beam_tilt_angle_rad, 0.0, 1e-6)
 	assert_eq(beam.captured_entity_ids.size(), 0)
@@ -273,6 +273,7 @@ func test_beam_color_state_defaults() -> void:
 
 func test_body_radius_expands_capture_beyond_center_point() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 180.0
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	@warning_ignore("return_value_discarded")
@@ -290,6 +291,7 @@ func test_body_radius_expands_capture_beyond_center_point() -> void:
 
 func test_get_radial_effort_and_effectiveness_at_edge_vs_center() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 180.0
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	@warning_ignore("return_value_discarded")
@@ -309,6 +311,7 @@ func test_get_radial_effort_and_effectiveness_at_edge_vs_center() -> void:
 
 func test_suction_effectiveness_multiplies_vertical_by_radial() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 180.0
 	beam.effective_vertical_reach = 400.0
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
@@ -328,14 +331,17 @@ func test_suction_effectiveness_multiplies_vertical_by_radial() -> void:
 	assert_gt(mid, edge)
 
 
-func test_top_width_default_and_less_than_bottom_width() -> void:
+func test_top_width_default_is_vertical_tube_and_widens_with_upgrade() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
-	assert_almost_eq(beam.top_width, 44.0, 1e-6)
+	assert_almost_eq(beam.top_width, 88.0, 1e-6)
+	assert_almost_eq(beam.effective_width, beam.top_width, 1e-6)
+	beam.apply_scale_factors(1.0, 1.0, 1.0, MothershipUpgradeEffects.beam_width_factor(1))
 	assert_lt(beam.top_width, beam.effective_width)
 
 
 func test_trapezoid_vertices_align_to_hatch_and_ring_at_zero_tilt() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 180.0
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	@warning_ignore("return_value_discarded")
@@ -417,6 +423,7 @@ func test_trapezoid_vertices_follow_tilted_axis_with_horizontal_bottom() -> void
 
 func test_trapezoid_deploy_interpolates_bottom_base_with_progress() -> void:
 	var beam: TractorBeamState = TractorBeamState.new()
+	beam.effective_width = 180.0
 	var ufo_pos: Vector2 = Vector2(960.0, 140.0)
 	var ground_y: float = 820.0
 	@warning_ignore("return_value_discarded")
@@ -654,13 +661,16 @@ func test_us4_multiplicative_effective_width_combines_base_scale_and_upgrade() -
 		beam.apply_scale_factors(
 			ufo_scale, beam_mult, framing, upgrade_width_mult, base_width, 80.0, 820.0
 		)
-		var expected_width: float = base_width * beam_mult * upgrade_width_mult
+		var expected_width: float = minf(
+			base_width * ufo_scale * upgrade_width_mult,
+			TractorBeamState.BASE_VIEWPORT_WIDTH_PX * framing * 0.45
+		)
 		assert_almost_eq(
 			beam.effective_width,
 			expected_width,
 			1e-4,
 			(
-				"Scale %d effective_width must equal base * beam_width_mult * upgrade_width_mult"
+				"Scale %d effective_width must equal top_width * upgrade_width_mult capped at 45%%"
 				% scale_level
 			)
 		)

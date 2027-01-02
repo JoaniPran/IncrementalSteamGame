@@ -25,6 +25,8 @@ var lateral_speed_cap_factor: float = 1.25
 var hit_loot_discount_fraction: float = 0.25
 var cat_leap_damage_percent: float = 25.0
 var farmer_pellet_damage_percent: float = 15.0
+var beam_width_level: int = 0
+var beam_width_factor: float = 1.0
 
 
 func sanitize() -> void:
@@ -47,6 +49,16 @@ func sanitize() -> void:
 	)
 	cat_leap_damage_percent = _sanitize_non_negative(cat_leap_damage_percent)
 	farmer_pellet_damage_percent = _sanitize_non_negative(farmer_pellet_damage_percent)
+	beam_width_level = maxi(beam_width_level, 0)
+	beam_width_factor = (
+		beam_width_factor
+		if (
+			not is_nan(beam_width_factor)
+			and not is_inf(beam_width_factor)
+			and beam_width_factor >= 1.0
+		)
+		else 1.0
+	)
 
 
 static func _sanitize_non_negative(value: float) -> float:

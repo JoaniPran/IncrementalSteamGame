@@ -16,8 +16,11 @@ Reserva de Antimateria (temporizador de ronda), única fuente de verdad del tiem
 | `is_depleted()` | `bool` | — | `remaining_seconds <= BigNumber.zero()` (suelo exacto `0`). |
 | `percent()` | `float` | `0.0..1.0` | Ratio `remaining / max` convertido a `float` (`mantissa() * 10^exponent()`); 0 si `max <= 0`. |
 | `percent_100()` | `float` | `0.0..100.0` | Para la barra del HUD. |
-| `FUEL_CRITICAL_THRESHOLD_PERCENT` | `float` | `25.0` | Umbral de combustible crítico (alarma). |
-| `is_critical()` | `bool` | — | `percent_100() <= FUEL_CRITICAL_THRESHOLD_PERCENT` y no agotado. |
+| `FUEL_CRITICAL_THRESHOLD_PERCENT` | `float` | `25.0` | Umbral estricto de combustible crítico (`< 25.0%` y `> 0.0%`). |
+| `CRITICAL_ALARM_MAX_INTERVAL_SEC` | `float` | `0.90` | Intervalo máximo entre pitidos al cruzar por debajo de `25.0%`. |
+| `CRITICAL_ALARM_MIN_INTERVAL_SEC` | `float` | `0.20` | Intervalo mínimo entre pitidos al acercarse a `0.0%`. |
+| `is_critical()` | `bool` | — | `percent_100() > 0.0 and percent_100() < FUEL_CRITICAL_THRESHOLD_PERCENT` y no agotado (`25.0%` → `false`, `0.0%` → `false`). |
+| `critical_alarm_interval_sec(percent)` | `float` | `0.20..0.90` | Interpola linealmente el intervalo entre pitidos desde `0.90 s` (en `25%`) hasta `0.20 s` (en `0%`), acotado fuera de rango. |
 
 **Invariantes** (verificables en GUT):
 - `remaining_seconds` jamás negativa: `apply_drain` resta con `BigNumber.sub_clamped(BigNumber.from_non_negative(delta))` y clampa con `BigNumber.min_val(remaining, max_seconds)`.
@@ -50,7 +53,9 @@ Mapeo puro nivel→efecto para las mejoras de la Nave Nodriza.
 | `suction_velocity_factor(level)` | `(int) -> float` | `1.0 + 0.25 × maxi(level, 0)` |
 | `weight_capacity_factor(level)` | `(int) -> float` | `1.0 + 0.25 × maxi(level, 0)` (mismo factor) |
 | `metabolism_factor(level)` | `(int) -> int` | `maxi(level, 0) + 1` (display Nivel 1 → factor 1) |
-| `resolve_params(base, suction_level, metabolism_level, scale_capacity_mult, scale_framing_mult, streak_multiplier, chromosome_multiplier)` | `(IncursionAbductionParams, int, int, float, float, float, float) -> IncursionAbductionParams` | Devuelve **nueva** instancia con `suction_power`, `max_weight_capacity`, `metabolism_multiplier = float(metabolism_factor)`, `streak_multiplier` (default `1.0`) y `chromosome_multiplier` (default `1.0`); sana niveles negativos a `0` y multiplicadores inválidos a `0.0`. |
+| `beam_width_factor(level)` | `(int) -> float` | `pow(1.50, clampi(level, 0, 4))` (`1.00×`, `1.50×`, `2.25×`, `3.38×`, `5.06×`) |
+| `compute_effective_beam_bottom_width(top_width, level, visible_world_width, max_screen_ratio = 0.45)` | `(float, int, float, float) -> float` | `minf(top_width * beam_width_factor(level), visible_world_width * max_screen_ratio)` (`DEFAULT_TOP_WIDTH = 88.0` px; Nivel 1 tubo vertical `88 px`, Niveles 2–5: `132`, `198`, `297`, `445.5 px` en Escala 1; acotado al `45%` del ancho visible) |
+| `resolve_params(base, suction_level, metabolism_level, scale_capacity_mult, scale_framing_mult, streak_multiplier, chromosome_multiplier, beam_width_level)` | `(IncursionAbductionParams, int, int, float, float, float, float, int) -> IncursionAbductionParams` | Devuelve **nueva** instancia con `suction_power`, `max_weight_capacity`, `metabolism_multiplier = float(metabolism_factor)`, `beam_width_level`/`beam_width_factor`, `streak_multiplier` (default `1.0`) y `chromosome_multiplier` (default `1.0`); sana niveles negativos a `0` y multiplicadores inválidos a `0.0`. |
 
 **Niveles**: `level` es el nivel interno 0-based de `GameState.upgrade_levels`. Display = `level + 1`. En particular, `metabolism_factor(level)` recibe el nivel **interno** y devuelve el nivel **display** (`interno + 1`), por lo que `factor = nivel` en `FR-013` se refiere al nivel de display (Nivel 1 → ×1.0, Nivel 2 → ×2.0); `suction_velocity_factor`/`weight_capacity_factor` operan sobre el interno (`1 + 0.25 × interno`).
 
@@ -71,6 +76,7 @@ Los campos `suction_power`, `max_weight_capacity` y `metabolism_multiplier` sigu
 |---|---|---|---|---|---|
 | `src/data/upgrades/suction_force.tres` | `&"suction_force"` | `BIOLOGICAL` (Biomasa) | `10` (mantissa `1.0`, exp `1`) | `1.5` | `10` |
 | `src/data/upgrades/metabolism.tres` | `&"metabolism"` | `BIOLOGICAL` (Biomasa) | `10` (mantissa `1.0`, exp `1`) | `1.5` | `10` |
+| `src/data/upgrades/beam_width.tres` | `&"beam_width"` | `ENGINEERING` (Chatarra / M.I.) | `50` (mantissa `5.0`, exp `1`) | `3.0` | `4` (Nivel 1..5, 4 compras: `50`, `150`, `450`, `1.35K` → `MAX`) |
 
 Ambas se pagan en **Biomasa** (rama `BIOLOGICAL`), se resetean a Nivel 1 en Prestigio y son visibles automáticamente en la Nave Nodriza vía `GameSession.get_upgrade_definitions()`.
 

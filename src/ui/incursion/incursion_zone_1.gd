@@ -847,14 +847,24 @@ func _sync_from_session(delta: float = 0.0) -> void:
 		var min_sky_y: float = (
 			incursion.airspace_bounds.min_y if incursion.airspace_bounds != null else 80.0
 		)
+		var upgrade_width_mult: float = MothershipUpgradeEffects.beam_width_factor(
+			incursion.beam_width_level
+		)
+		var vp_width: float = get_viewport_rect().size.x
+		var visible_width: float = (
+			vp_width / maxf(_zone_camera.zoom.x, 0.1)
+			if (_zone_camera != null and vp_width > 0.0)
+			else TractorBeamState.BASE_VIEWPORT_WIDTH_PX * _active_framing_scale
+		)
 		incursion.beam_state.apply_scale_factors(
 			_active_ufo_visual_scale,
 			_active_beam_width_mult,
 			_active_framing_scale,
-			1.0,
-			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			upgrade_width_mult,
+			TractorBeamState.DEFAULT_TOP_WIDTH,
 			min_sky_y,
-			GROUND_Z_MAX
+			GROUND_Z_MAX,
+			visible_width
 		)
 	if incursion.flight_state != null:
 		var flight_position: Vector2 = incursion.flight_state.position
@@ -1105,7 +1115,7 @@ func _beam_surface_color(
 		return overload_col
 	if beam.has_active_prey:
 		var efficiency: float = (
-			beam.active_radial_efficiency if beam.heaviest_abducting_weight_ratio > 0.0 else 1.0
+			beam.heaviest_weight_efficiency if beam.heaviest_abducting_weight_ratio > 0.0 else 1.0
 		)
 		var gradient: Color = TractorBeamState.suction_color(efficiency)
 		return Color(gradient.r, gradient.g, gradient.b, rest_col.a)

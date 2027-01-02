@@ -10,7 +10,7 @@ enum BranchFilter {
 const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
 const UiButtonFx = preload("res://src/ui/shared/ui_button_fx.gd")
 
-const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force", &"metabolism"]
+const ACTIVE_UPGRADE_IDS: Array[StringName] = [&"suction_force", &"metabolism", &"beam_width"]
 
 var _current_filter: int = BranchFilter.ALL
 var _button_fx: UiButtonFx = null
@@ -333,18 +333,19 @@ func _rebuild_upgrade_cards(state: GameState) -> void:
 		margin.add_child(row)
 
 		var level: int = state.get_upgrade_level(def.id) if state != null else 0
+		var is_max: bool = state != null and UpgradeCalculator.is_max_level(def, level)
 		var next_cost: BigNumber = UpgradeCalculator.calculate_cost(def, level)
-		var cost_text: String = next_cost.format_display()
+		var cost_text: String = "MAX" if is_max else next_cost.format_display()
+		var max_display_level: int = def.max_level + 1 if def.max_level > 0 else level + 1
 		var info_label: Label = Label.new()
 		info_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		BioUiPalette.apply_comic_label_style(info_label, BioUiPalette.TEXT_PRIMARY, 17, 4)
 		info_label.text = (
 			"%s (Nivel %d/%d) — Coste: %s — %s"
-			% [def.display_name, level + 1, def.max_level, cost_text, def.description]
+			% [def.display_name, level + 1, max_display_level, cost_text, def.description]
 		)
 		row.add_child(info_label)
 
-		var is_max: bool = state != null and UpgradeCalculator.is_max_level(def, level)
 		var buy_button: Button = Button.new()
 		buy_button.custom_minimum_size = Vector2(140, 42)
 		buy_button.text = "MAX" if is_max else "Comprar"

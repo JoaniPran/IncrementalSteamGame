@@ -142,7 +142,7 @@ unique_name_in_owner = true
 visible = false
 position = Vector2(960, 820)
 color = Color(0.22, 1, 0.48, 0.72)
-polygon = PackedVector2Array(-0.55, 0, -0.39, -12, 0, -17, 0.39, -12, 0.55, 0, 0.39, 12, 0, 17, -0.39, 12)
+polygon = PackedVector2Array(-0.5, 0, -0.3536, -12, 0, -17, 0.3536, -12, 0.5, 0, 0.3536, 12, 0, 17, -0.3536, 12)
 
 [node name="OverloadSparks" type="CPUParticles2D" parent="ShadowAndRingLayer"]
 unique_name_in_owner = true

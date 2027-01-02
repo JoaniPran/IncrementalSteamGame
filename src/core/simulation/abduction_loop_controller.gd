@@ -373,7 +373,12 @@ func _update_beam_color_state(beam_state: TractorBeamState) -> void:
 			)
 			if w_ratio > heaviest_ratio:
 				heaviest_ratio = w_ratio
-	beam_state.update_beam_color_state(any_abducting, heaviest_ratio, min_efficiency)
+	var weight_eff: float = (
+		SuctionPenalty.lift_speed_multiplier(heaviest_ratio, params.max_weight_capacity)
+		if any_abducting
+		else 1.0
+	)
+	beam_state.update_beam_color_state(any_abducting, heaviest_ratio, min_efficiency, weight_eff)
 
 
 func _release_entity_voice(entity: TerrainEntityState, events: AbductionFrameEvents) -> void:

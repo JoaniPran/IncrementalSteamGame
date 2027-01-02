@@ -209,7 +209,7 @@ func test_resolve_params_applies_scale_capacity_mult_to_weight_and_suction() -> 
 	var resolved_var: Variant = effects_script.call(
 		"resolve_params", base, 1, 0, scale_mult, framing_mult
 	)
-	assert_not_null(resolved_var, "resolve_params must accept scale_capacity_mult and framing")
+	assert_true(resolved_var != null, "resolve_params must accept scale_capacity_mult and framing")
 	if not (resolved_var is IncursionAbductionParams):
 		return
 	var resolved: IncursionAbductionParams = resolved_var
@@ -247,8 +247,9 @@ func test_resolve_params_sanitizes_invalid_scale_capacity_mult() -> void:
 	var invalid_mults: Array[float] = [0.0, -2.5, NAN, INF, -INF]
 	for bad_mult: float in invalid_mults:
 		var resolved_var: Variant = effects_script.call("resolve_params", base, 0, 0, bad_mult)
-		assert_not_null(
-			resolved_var, "resolve_params must accept 4th arg scale_capacity_mult for sanitization"
+		assert_true(
+			resolved_var != null,
+			"resolve_params must accept 4th arg scale_capacity_mult for sanitization"
 		)
 		if not (resolved_var is IncursionAbductionParams):
 			return
@@ -271,7 +272,7 @@ func test_resolve_params_residual_ratio_le_0_10_yields_minimal_penalty_and_high_
 	var base: IncursionAbductionParams = _make_base_params()
 	var effects_script: Script = MothershipUpgradeEffects
 	var resolved_var: Variant = effects_script.call("resolve_params", base, 0, 0, 12.0)
-	assert_not_null(resolved_var, "resolve_params must accept 4th arg scale_capacity_mult")
+	assert_true(resolved_var != null, "resolve_params must accept 4th arg scale_capacity_mult")
 	if not (resolved_var is IncursionAbductionParams):
 		return
 	var resolved: IncursionAbductionParams = resolved_var
@@ -290,3 +291,46 @@ func test_resolve_params_residual_ratio_le_0_10_yields_minimal_penalty_and_high_
 	)
 	assert_lte(penalty, 0.09 + 1e-6, "Penalty must be <= 9% when ratio <= 0.10")
 	assert_gte(lift, 0.91 - 1e-6, "Lift speed multiplier must be >= 91% when ratio <= 0.10")
+
+
+func test_us512_beam_width_factor_and_effective_bottom_width_45pct_cap() -> void:
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(-3), 1.0, 1e-6)
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(0), 1.0, 1e-6)
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(1), 1.5, 1e-6)
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(2), 2.25, 1e-6)
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(3), 3.375, 1e-6)
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(4), 5.0625, 1e-6)
+	assert_almost_eq(MothershipUpgradeEffects.beam_width_factor(99), 5.0625, 1e-6)
+
+	var top: float = 88.0
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_bottom_width(top, 0, 1920.0),
+		top,
+		1e-6,
+		"Level 1 must be a vertical tube where bottom == top"
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_bottom_width(top, 4, 1920.0), 445.5, 1e-4
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_bottom_width(top, 4, 400.0, 0.45),
+		180.0,
+		1e-6,
+		"Bottom width must clamp strictly to 45% of visible world width"
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_bottom_width(-10.0, 2, 1920.0), 0.0, 1e-6
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_bottom_width(NAN, 2, 1920.0), 0.0, 1e-6
+	)
+	assert_almost_eq(
+		MothershipUpgradeEffects.compute_effective_beam_bottom_width(top, 2, 0.0), top * 2.25, 1e-4
+	)
+
+	var base: IncursionAbductionParams = _make_base_params()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		base, 0, 0, 1.0, 1.0, 1.0, 1.0, 3
+	)
+	assert_eq(resolved.beam_width_level, 3)
+	assert_almost_eq(resolved.beam_width_factor, 3.375, 1e-6)

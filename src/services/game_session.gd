@@ -87,6 +87,7 @@ const ZONE_2_DEFINITION_PATH: String = "res://src/data/zones/zone_2_farm.tres"
 const UPGRADE_RESOURCE_PATHS: Array[String] = [
 	"res://src/data/upgrades/suction_force.tres",
 	"res://src/data/upgrades/metabolism.tres",
+	"res://src/data/upgrades/beam_width.tres",
 	"res://src/data/upgrades/bio_seed_01.tres",
 	"res://src/data/upgrades/eng_seed_01.tres",
 	"res://src/data/upgrades/gen_seed_01.tres",
@@ -454,6 +455,7 @@ func _apply_upgrade_snapshot() -> void:
 		return
 	var base: IncursionAbductionParams = IncursionAbductionParams.new()
 	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
+	var beam_level: int = _game_state.get_upgrade_level(&"beam_width")
 	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
 		base,
 		_game_state.get_upgrade_level(&"suction_force"),
@@ -461,9 +463,11 @@ func _apply_upgrade_snapshot() -> void:
 		factors.suction_capacity_mult,
 		factors.framing_scale,
 		1.0,
-		1.0
+		1.0,
+		beam_level
 	)
 	_active_incursion.abduction_controller.set_params(resolved)
+	_active_incursion.set_beam_width_level(beam_level)
 
 
 func _begin_active_antimatter() -> void:
@@ -689,7 +693,9 @@ func set_tractor_beam_auto_fire(enabled: bool) -> void:
 
 
 func set_tractor_beam_params(
-	effective_width: float, vertical_reach: float, top_width: float = 44.0
+	effective_width: float,
+	vertical_reach: float,
+	top_width: float = TractorBeamState.DEFAULT_TOP_WIDTH
 ) -> void:
 	if _active_incursion == null:
 		return
@@ -1011,8 +1017,11 @@ func get_active_drone_scale_mult() -> float:
 
 func get_effective_beam_width() -> float:
 	var factors: ScaleEvolutionTransition.ScaleFactors = get_active_scale_factors()
-	return TractorBeamState.compute_effective_width(
-		TractorBeamState.DEFAULT_EFFECTIVE_WIDTH, factors.beam_width_mult, 1.0
+	var beam_level: int = _game_state.get_upgrade_level(&"beam_width") if _game_state != null else 0
+	var top_width: float = TractorBeamState.DEFAULT_TOP_WIDTH * factors.ufo_visual_scale
+	var visible_width: float = TractorBeamState.BASE_VIEWPORT_WIDTH_PX * factors.framing_scale
+	return MothershipUpgradeEffects.compute_effective_beam_bottom_width(
+		top_width, beam_level, visible_width
 	)
 
 

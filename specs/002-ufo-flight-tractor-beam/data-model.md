@@ -70,7 +70,7 @@ Estado operativo, ciclo de vida temporal y geometría del rayo tractor.
 | `require_fresh_press` | `bool` | `true` | Se activa al iniciar incursión y tras cualquier bloqueo; exige `input_held == false` antes de aceptar un nuevo `input_held == true` |
 | `hatch_local_offset` | `Vector2` | `Vector2(0.0, 24.0)` | Anclaje de la compuerta inferior en coordenadas locales del OVNI |
 | `effective_width` | `float` | `180.0` | Ancho de la columna rectangular de detección (`> 0.0`, parametrizable vía `set_tractor_beam_params`, contrato para US `6.1.1`); también es `bottom_width` (base ancha del trapecio visual) |
-| `top_width` | `float` | `44.0` | Ancho de la base superior (estrecha) del trapecio visual (`0 < top_width < effective_width`, parametrizable vía `set_tractor_beam_params`); no afecta la hitbox física |
+| `top_width` | `float` | `88.0` | Ancho de la base superior (compuerta del OVNI) del trapecio visual (`DEFAULT_EFFECTIVE_WIDTH = DEFAULT_TOP_WIDTH = 88.0` en Nivel 1 tubo vertical; parametrizable vía `set_tractor_beam_params`) |
 | `effective_vertical_reach` | `float` | `720.0` | Alcance efectivo para cálculo de fuerza/efectividad de succión (`> 0.0`, contrato para US `6.1.2`, no recorta el haz visual antes del suelo) |
 | `beam_tilt_angle_rad` | `float` | `0.0` | Ángulo del eje del rayo tras acople `0.5` y suavizado exponencial (`k≈10`), acotado a `±0.18 rad` |
 | `hatch_world_origin` | `Vector2` | `(960.0, 164.0)` | `ufo_pos + hatch_local_offset.rotated(beam_tilt_angle_rad)` |

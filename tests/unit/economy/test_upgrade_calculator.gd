@@ -180,3 +180,66 @@ func test_metabolism_can_afford_exact_balance_and_max_level() -> void:
 	assert_false(
 		UpgradeCalculator.can_afford(state, def), "Balance below cost (9.9) must not be affordable"
 	)
+
+
+func test_us512_beam_width_resource_cost_curve_floor_preservation_and_prestige() -> void:
+	var def: UpgradeDefinition = load("res://src/data/upgrades/beam_width.tres")
+	assert_not_null(def, "beam_width.tres must exist and load as UpgradeDefinition")
+	if def == null:
+		return
+
+	assert_eq(def.id, &"beam_width")
+	assert_eq(def.branch, UpgradeDefinition.Branch.ENGINEERING, "beam_width must use Scrap (M.I.)")
+	assert_almost_eq(def.base_cost_mantissa, 5.0, 1e-6)
+	assert_eq(def.base_cost_exponent, 1)
+	assert_almost_eq(def.cost_growth_factor, 3.0, 1e-6)
+	assert_eq(def.max_level, 4, "Level 1 to 5 requires 4 purchases (0-based max_level = 4)")
+
+	# Direct exponential cost curve: 50, 150, 450, 1.35K -> MAX at internal level 4 (Display Level 5)
+	assert_eq(UpgradeCalculator.calculate_cost(def, 0).format_display(), "50")
+	assert_eq(UpgradeCalculator.calculate_cost(def, 1).format_display(), "150")
+	assert_eq(UpgradeCalculator.calculate_cost(def, 2).format_display(), "450")
+	assert_eq(UpgradeCalculator.calculate_cost(def, 3).format_display(), "1.35K")
+	assert_false(UpgradeCalculator.is_max_level(def, 3))
+	assert_true(UpgradeCalculator.is_max_level(def, 4))
+
+	# Old save without beam_width defaults to internal level 0 (Level 1)
+	var state: GameState = GameState.create_new_game(100)
+	assert_eq(state.get_upgrade_level(&"beam_width"), 0)
+
+	# Spending scrap must NEVER lower irreversible_scrap_floor
+	state.scrap = BigNumber.from_non_negative(2000.0)
+	state.irreversible_scrap_floor = BigNumber.from_non_negative(2000.0)
+	for purchase_idx: int in range(4):
+		var cost: BigNumber = UpgradeCalculator.calculate_cost(def, purchase_idx)
+		assert_true(UpgradeCalculator.can_afford(state, def))
+		var next: GameState = state.apply_upgrade_purchase(def, cost, 100 + purchase_idx)
+		assert_not_null(next)
+		state = next
+		assert_true(
+			state.irreversible_scrap_floor.eq(BigNumber.from_non_negative(2000.0)),
+			"Irreversible scrap floor must never decrease when purchasing beam_width"
+		)
+
+	assert_eq(state.get_upgrade_level(&"beam_width"), 4)
+	assert_false(UpgradeCalculator.can_afford(state, def), "MAX level must block further purchases")
+	assert_null(
+		state.apply_upgrade_purchase(def, UpgradeCalculator.calculate_cost(def, 4), 200),
+		"Purchase at MAX level must be rejected"
+	)
+
+	# Prestige resets beam_width to Level 1 (0) while keeping Chromosomes and GENETIC upgrades
+	var gen_def: UpgradeDefinition = load("res://src/data/upgrades/gen_seed_01.tres")
+	state.upgrade_levels[&"gen_seed_01"] = 2
+	var catalog: Dictionary = {&"beam_width": def, &"gen_seed_01": gen_def}
+	var prestiged: GameState = state.apply_prestige_reset(
+		BigNumber.from_non_negative(5.0), catalog, 300
+	)
+	assert_eq(prestiged.get_upgrade_level(&"beam_width"), 0, "Prestige must reset beam_width")
+	assert_eq(
+		prestiged.get_upgrade_level(&"gen_seed_01"), 2, "Prestige must preserve GENETIC upgrades"
+	)
+	assert_true(
+		prestiged.mutant_chromosomes.eq(BigNumber.from_non_negative(5.0)),
+		"Prestige must preserve awarded Mutant Chromosomes"
+	)

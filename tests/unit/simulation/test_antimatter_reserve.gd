@@ -25,7 +25,8 @@ func _as_float(value: Variant) -> float:
 	if value is float:
 		return value
 	if value is int:
-		return float(value)
+		var int_val: int = value
+		return float(int_val)
 	return 0.0
 
 
@@ -161,24 +162,74 @@ func test_paused_reserve_freezes_exactly_without_pending_delta() -> void:
 	)
 
 
-func test_critical_threshold_is_inclusive_at_twenty_five_percent() -> void:
+func test_critical_threshold_is_strictly_below_twenty_five_percent() -> void:
 	var reserve: Object = _make_reserve()
 	if reserve == null:
 		return
 	var constants: Dictionary = _script.get_script_constant_map()
 	assert_almost_eq(
-		float(constants.get("FUEL_CRITICAL_THRESHOLD_PERCENT", -1.0)),
+		_as_float(constants.get("FUEL_CRITICAL_THRESHOLD_PERCENT", -1.0)),
 		CRITICAL_THRESHOLD_PERCENT,
 		1e-6
 	)
 	assert_false(_as_bool(reserve.call("is_critical")), "100 % must not be critical")
-	reserve.call("apply_drain", 14.99)
-	assert_false(_as_bool(reserve.call("is_critical")), "Just above 25 % must not be critical")
-	reserve.call("apply_drain", 0.01)
+	reserve.call("apply_drain", 15.0)
 	assert_almost_eq(_as_float(reserve.call("percent_100")), CRITICAL_THRESHOLD_PERCENT, 1e-4)
-	assert_true(_as_bool(reserve.call("is_critical")), "Exactly 25 % must be critical")
-	reserve.call("apply_drain", 0.01)
-	assert_true(_as_bool(reserve.call("is_critical")), "Below 25 % must remain critical")
+	assert_false(_as_bool(reserve.call("is_critical")), "Exactly 25.0 % must not be critical")
+	reserve.call("apply_drain", 0.002)
+	assert_almost_eq(_as_float(reserve.call("percent_100")), 24.99, 1e-4)
+	assert_true(_as_bool(reserve.call("is_critical")), "24.99 % must be critical")
+	reserve.call("apply_drain", 4.996)
+	assert_almost_eq(_as_float(reserve.call("percent_100")), 0.01, 1e-4)
+	assert_true(_as_bool(reserve.call("is_critical")), "0.01 % must remain critical")
+	reserve.call("apply_drain", 0.002)
+	assert_almost_eq(_as_float(reserve.call("percent_100")), 0.0, 1e-6)
+	assert_false(_as_bool(reserve.call("is_critical")), "0.0 % depleted must not be critical")
+
+
+func test_critical_alarm_interval_sec_scales_monotonically_and_clamps() -> void:
+	var max_interval: float = AntimatterReserve.CRITICAL_ALARM_MAX_INTERVAL_SEC
+	var min_interval: float = AntimatterReserve.CRITICAL_ALARM_MIN_INTERVAL_SEC
+	assert_almost_eq(max_interval, 0.90, 1e-6)
+	assert_almost_eq(min_interval, 0.20, 1e-6)
+
+	assert_almost_eq(
+		AntimatterReserve.critical_alarm_interval_sec(25.0),
+		max_interval,
+		1e-6,
+		"25.0 % maps to max interval"
+	)
+	assert_almost_eq(
+		AntimatterReserve.critical_alarm_interval_sec(50.0),
+		max_interval,
+		1e-6,
+		"Above 25 % clamps to max interval"
+	)
+	assert_almost_eq(
+		AntimatterReserve.critical_alarm_interval_sec(0.0),
+		min_interval,
+		1e-6,
+		"0.0 % maps to min interval"
+	)
+	assert_almost_eq(
+		AntimatterReserve.critical_alarm_interval_sec(-10.0),
+		min_interval,
+		1e-6,
+		"Negative percent clamps to min interval"
+	)
+	assert_almost_eq(
+		AntimatterReserve.critical_alarm_interval_sec(NAN),
+		max_interval,
+		1e-6,
+		"NaN falls back safely to max interval"
+	)
+
+	var prev: float = AntimatterReserve.critical_alarm_interval_sec(24.9)
+	for pct: float in [20.0, 15.0, 10.0, 5.0, 1.0, 0.1, 0.0]:
+		var current: float = AntimatterReserve.critical_alarm_interval_sec(pct)
+		assert_lt(current, prev, "Interval must decrease monotonically as fuel approaches 0 %")
+		assert_between(current, min_interval, max_interval)
+		prev = current
 
 
 func test_antimatter_reserve_public_api_is_directly_covered() -> void:

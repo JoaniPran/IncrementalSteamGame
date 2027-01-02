@@ -67,9 +67,10 @@ Invariantes del flujo:
 ### 3.1 `IncursionHud.tscn` (`incursion_hud.gd`)
 
 - **`%UniqueName` Nodes nuevos** (`@onready` tipado):
-  - `%AntimatterBar: ProgressBar` — `max_value = 100.0`, `value = antimatter.percent_100()`; arranca al `100%`, desciende lineal, suelo `0`.
-  - `%FuelCriticalLabel: Label` (o indicador de alarma) — visible cuando `is_critical`.
-- **Signal Wiring**: añade `incursion_antimatter_changed`, `incursion_fuel_critical_changed`, `incursion_retreat_started`, `incursion_invulnerability_changed`.
+  - `%AntimatterBar: ProgressBar` — `max_value = 100.0`, `value = antimatter.percent_100()`; arranca al `100%`, desciende lineal, suelo `0`; alterna entre rojo intenso (`DANGER_RED`) y violeta intenso (`CRITICAL_VIOLET`) mientras `is_critical()`, restaurando cian (`CYAN_PRIMARY`) al recuperar `>= 25%` o finalizar.
+  - `%FuelCriticalLabel: Label` — texto `"Antimateria Crítica"`, visible cuando `is_critical()` (`< 25%` y `> 0%`).
+  - `%CriticalAlarmSfx: AudioStreamPlayer` — asignado al bus `&"SFX"`, con `@export var critical_alarm_stream: AudioStream` (o placeholder procedural `AudioStreamWAV` en memoria si es `null`), pitando con cadencia `AntimatterReserve.critical_alarm_interval_sec()`.
+- **Signal Wiring**: añade `incursion_antimatter_changed`, `incursion_fuel_critical_changed`, `incursion_retreat_started`, `incursion_ended`, `incursion_invulnerability_changed`.
 
 ### 3.2 `IncursionZone1.tscn` (`incursion_zone_1.gd`)
 

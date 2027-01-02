@@ -6,6 +6,8 @@ enum DrainState { ACTIVE = 0, PAUSED = 1 }
 const DEFAULT_MAX_SECONDS_MANTISSA: float = 2.0
 const DEFAULT_MAX_SECONDS_EXPONENT: int = 1
 const FUEL_CRITICAL_THRESHOLD_PERCENT: float = 25.0
+const CRITICAL_ALARM_MAX_INTERVAL_SEC: float = 0.90
+const CRITICAL_ALARM_MIN_INTERVAL_SEC: float = 0.20
 
 var max_seconds: BigNumber = null
 var remaining_seconds: BigNumber = null
@@ -64,7 +66,17 @@ func percent_100() -> float:
 
 
 func is_critical() -> bool:
-	return not is_depleted() and percent_100() <= FUEL_CRITICAL_THRESHOLD_PERCENT
+	if is_depleted():
+		return false
+	var pct: float = percent_100()
+	return pct > 0.0 and pct < FUEL_CRITICAL_THRESHOLD_PERCENT
+
+
+static func critical_alarm_interval_sec(percent_value: float) -> float:
+	if is_nan(percent_value):
+		return CRITICAL_ALARM_MAX_INTERVAL_SEC
+	var normalized: float = clampf(percent_value / FUEL_CRITICAL_THRESHOLD_PERCENT, 0.0, 1.0)
+	return lerpf(CRITICAL_ALARM_MIN_INTERVAL_SEC, CRITICAL_ALARM_MAX_INTERVAL_SEC, normalized)
 
 
 static func _sanitize_max_seconds(candidate: BigNumber) -> BigNumber:

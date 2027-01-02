@@ -6,9 +6,11 @@ enum BeamPhase { OFF = 0, DEPLOYING = 1, ACTIVE = 2, RETRACTING = 3 }
 const DEPLOY_DURATION_SEC: float = 0.06
 const RETRACT_DURATION_SEC: float = 0.05
 const DEFAULT_HATCH_LOCAL_OFFSET: Vector2 = Vector2(0.0, 24.0)
-const DEFAULT_EFFECTIVE_WIDTH: float = 180.0
-const DEFAULT_TOP_WIDTH: float = 44.0
+const DEFAULT_TOP_WIDTH: float = 88.0
+const DEFAULT_EFFECTIVE_WIDTH: float = DEFAULT_TOP_WIDTH
 const DEFAULT_EFFECTIVE_VERTICAL_REACH: float = 720.0
+const BASE_VIEWPORT_WIDTH_PX: float = 1920.0
+const DEFAULT_MAX_SCREEN_WIDTH_RATIO: float = 0.45
 
 const BEAM_TILT_COUPLING: float = 0.5
 const MAX_BEAM_TILT_RAD: float = 0.18
@@ -40,6 +42,7 @@ var has_overloaded_inorganic: bool = false
 var has_active_prey: bool = false
 var active_radial_efficiency: float = 1.0
 var heaviest_abducting_weight_ratio: float = 0.0
+var heaviest_weight_efficiency: float = 1.0
 
 
 func _init() -> void:
@@ -54,31 +57,57 @@ func reset_pendulum() -> void:
 ## (TractorBeamState.effective_width, GameState.upgrade_levels) without mutating
 ## Mothership upgrade levels: base_width * beam_width_mult * upgrade_width_mult.
 static func compute_effective_width(
-	base_width: float, beam_width_mult: float, upgrade_width_mult: float = 1.0
+	base_width: float,
+	beam_width_mult: float,
+	upgrade_width_mult: float = 1.0,
+	visible_world_width: float = 0.0,
+	max_screen_ratio: float = DEFAULT_MAX_SCREEN_WIDTH_RATIO
 ) -> float:
 	var safe_base_width: float = _sanitize_positive(base_width, DEFAULT_EFFECTIVE_WIDTH)
 	var safe_beam_mult: float = _sanitize_positive(beam_width_mult, 1.0)
 	var safe_upgrade_mult: float = _sanitize_positive(upgrade_width_mult, 1.0)
-	return safe_base_width * safe_beam_mult * safe_upgrade_mult
+	var raw_width: float = safe_base_width * safe_beam_mult * safe_upgrade_mult
+	var safe_visible: float = _sanitize_positive(visible_world_width, 0.0)
+	var safe_ratio: float = (
+		clampf(max_screen_ratio, 0.0, 1.0)
+		if (not is_nan(max_screen_ratio) and not is_inf(max_screen_ratio))
+		else DEFAULT_MAX_SCREEN_WIDTH_RATIO
+	)
+	if safe_visible > 0.0 and safe_ratio > 0.0:
+		return minf(raw_width, safe_visible * safe_ratio)
+	return raw_width
 
 
 func apply_scale_factors(
 	ufo_visual_scale: float,
-	beam_width_mult: float,
+	_beam_width_mult: float,
 	framing_scale: float,
 	upgrade_width_mult: float = 1.0,
 	base_width: float = DEFAULT_EFFECTIVE_WIDTH,
 	min_sky_y: float = 80.0,
-	ground_y: float = 820.0
+	ground_y: float = 820.0,
+	visible_world_width: float = 0.0
 ) -> void:
 	var safe_ufo_scale: float = _sanitize_positive(ufo_visual_scale, 1.0)
 	var safe_framing: float = _sanitize_positive(framing_scale, 1.0)
 	var safe_min_sky_y: float = 80.0 if (is_nan(min_sky_y) or is_inf(min_sky_y)) else min_sky_y
 	var safe_ground_y: float = 820.0 if (is_nan(ground_y) or is_inf(ground_y)) else ground_y
+	var safe_base_top: float = _sanitize_positive(base_width, DEFAULT_TOP_WIDTH)
+	var resolved_visible: float = (
+		visible_world_width
+		if (
+			not is_nan(visible_world_width)
+			and not is_inf(visible_world_width)
+			and visible_world_width > 0.0
+		)
+		else BASE_VIEWPORT_WIDTH_PX * safe_framing
+	)
 
 	hatch_local_offset = DEFAULT_HATCH_LOCAL_OFFSET * safe_ufo_scale
-	top_width = DEFAULT_TOP_WIDTH * safe_ufo_scale
-	effective_width = compute_effective_width(base_width, beam_width_mult, upgrade_width_mult)
+	top_width = safe_base_top * safe_ufo_scale
+	effective_width = compute_effective_width(
+		top_width, 1.0, upgrade_width_mult, resolved_visible, DEFAULT_MAX_SCREEN_WIDTH_RATIO
+	)
 	var altitude_span: float = maxf(0.0, safe_ground_y - safe_min_sky_y)
 	effective_vertical_reach = maxf(
 		DEFAULT_EFFECTIVE_VERTICAL_REACH * safe_framing, altitude_span * 1.15
@@ -118,16 +147,22 @@ func force_off() -> Array[StringName]:
 	require_fresh_press = true
 	is_overloaded = false
 	heaviest_abducting_weight_ratio = 0.0
+	heaviest_weight_efficiency = 1.0
+	has_active_prey = false
 	return _release_captured_entities()
 
 
 func update_beam_color_state(
-	p_has_active_prey: bool, p_heaviest_weight_ratio: float, p_radial_efficiency: float
+	p_has_active_prey: bool,
+	p_heaviest_weight_ratio: float,
+	p_radial_efficiency: float,
+	p_weight_efficiency: float = -1.0
 ) -> void:
 	has_active_prey = p_has_active_prey
 	if not p_has_active_prey:
 		heaviest_abducting_weight_ratio = 0.0
 		active_radial_efficiency = 1.0
+		heaviest_weight_efficiency = 1.0
 		return
 	heaviest_abducting_weight_ratio = (
 		0.0
@@ -139,6 +174,10 @@ func update_beam_color_state(
 		else p_heaviest_weight_ratio
 	)
 	active_radial_efficiency = clampf(_sanitize_effort(p_radial_efficiency), RADIAL_EDGE_FLOOR, 1.0)
+	if p_weight_efficiency < 0.0 or is_nan(p_weight_efficiency) or is_inf(p_weight_efficiency):
+		heaviest_weight_efficiency = active_radial_efficiency
+	else:
+		heaviest_weight_efficiency = clampf(p_weight_efficiency, RADIAL_EDGE_FLOOR, 1.0)
 
 
 func register_detected_entities(entity_ids: Array[StringName]) -> void:
@@ -155,7 +194,8 @@ func step(
 	blocked: bool,
 	ufo_pos: Vector2,
 	tilt_angle_rad: float,
-	ground_y: float
+	ground_y: float,
+	freeze_only: bool = false
 ) -> Array[StringName]:
 	var safe_dt: float = (
 		0.0
@@ -163,9 +203,12 @@ func step(
 		else minf(dt, SimulationEngine.MAX_FRAME_DELTA)
 	)
 
+	if freeze_only:
+		# Pause freeze path: preserve beam phase, cone geometry, pendulum, and captures.
+		return []
+
 	if blocked:
-		# Freeze path (pause): keep the pendulum and geometry frozen, and force
-		# the beam off without resetting the pendulum.
+		# Non-pause block path (finish/depletion/abort): force beam off without resetting pendulum.
 		return force_off()
 
 	# Normal path: drive the pendulum toward the coupled hull tilt, then mirror

@@ -2,24 +2,31 @@ extends GutTest
 
 const HUD_SCENE: PackedScene = preload("res://src/ui/incursion/IncursionHud.tscn")
 const GameSessionScript = preload("res://src/services/game_session.gd")
+const IncursionHudScript = preload("res://src/ui/incursion/incursion_hud.gd")
+const BioUiPalette = preload("res://src/ui/shared/bio_ui_palette.gd")
 
 var _harness: CycleHarness = null
 var _session: GameSessionScript = null
-var _hud: MarginContainer = null
+var _hud: IncursionHudScript = null
 
 
 func before_each() -> void:
 	_harness = CycleHarness.new()
 	_session = _harness.attach(self)
-	_hud = HUD_SCENE.instantiate()
+	_hud = HUD_SCENE.instantiate() as IncursionHudScript
 	add_child(_hud)
 	_hud.set_process(false)
-	_session.incursion_antimatter_changed.connect(
-		Callable(_hud, "_on_incursion_antimatter_changed")
+	assert_eq(
+		_session.incursion_antimatter_changed.connect(_hud._on_incursion_antimatter_changed), OK
 	)
-	_session.incursion_fuel_critical_changed.connect(
-		Callable(_hud, "_on_incursion_fuel_critical_changed")
+	assert_eq(
+		_session.incursion_fuel_critical_changed.connect(_hud._on_incursion_fuel_critical_changed),
+		OK
 	)
+	assert_eq(_session.incursion_pause_changed.connect(_hud._on_incursion_pause_changed), OK)
+	assert_eq(_session.incursion_retreat_started.connect(_hud._on_incursion_retreat_started), OK)
+	assert_eq(_session.incursion_ended.connect(_hud._on_incursion_ended), OK)
+	assert_eq(_session.incursion_started.connect(_hud._on_incursion_started), OK)
 
 
 func after_each() -> void:
@@ -147,4 +154,105 @@ func test_us1_critical_signal_fires_when_crossing_twenty_five_percent() -> void:
 
 	assert_signal_emitted_with_parameters(_session, "incursion_fuel_critical_changed", [true])
 	assert_true(_critical_label().visible, "Critical label must show after crossing 25%")
+	assert_eq(_critical_label().text, "Antimateria Crítica")
 	assert_between(_bar().value, 0.0, 25.0, "Critical bar must stay under the threshold")
+
+
+func _alarm_sfx() -> AudioStreamPlayer:
+	return _hud.get_node("%CriticalAlarmSfx") as AudioStreamPlayer
+
+
+func _bar_fill_color() -> Color:
+	var fill_box: StyleBox = _bar().get_theme_stylebox(&"fill")
+	if fill_box is StyleBoxFlat:
+		return (fill_box as StyleBoxFlat).bg_color
+	return Color.TRANSPARENT
+
+
+func _drain_to_critical() -> void:
+	var guard: int = 0
+	while _session.get_tracked_antimatter_seconds() > 4.0 and guard < 100:
+		_harness.advance(1, 0.25)
+		guard += 1
+	_hud.sync_from_session(_session.get_active_incursion())
+
+
+func test_us413_hud_critical_blink_red_violet_sfx_bus_and_recovery_to_cyan() -> void:
+	_start_cycle()
+	var sfx: AudioStreamPlayer = _alarm_sfx()
+	assert_not_null(sfx, "HUD must provide %CriticalAlarmSfx AudioStreamPlayer")
+	assert_eq(sfx.bus, &"SFX", "Critical alarm must route to SFX bus")
+	assert_true(
+		sfx.stream is AudioStreamWAV,
+		"Null @export critical_alarm_stream must generate procedural AudioStreamWAV"
+	)
+	assert_eq(_bar_fill_color(), BioUiPalette.CYAN_PRIMARY, "Base bar color must be cyan")
+
+	# Drain to < 25% (e.g. 4.0s / 20.0s = 20%)
+	_drain_to_critical()
+	assert_true(_critical_label().visible)
+	assert_eq(_critical_label().text, "Antimateria Crítica")
+	assert_true(sfx.playing, "Entering critical state must trigger immediate alarm beep")
+	assert_eq(_bar_fill_color(), BioUiPalette.DANGER_RED, "Initial critical color must be red")
+
+	# Advance blink phase into violet half-cycle
+	_hud._update_warning_blink(0.30)
+	assert_eq(
+		_bar_fill_color(),
+		IncursionHudScript.CRITICAL_VIOLET,
+		"Critical blink must alternate between DANGER_RED and CRITICAL_VIOLET"
+	)
+
+	# Recover >= 25% (e.g. refill to 10.0s = 50%)
+	_session.get_active_incursion().antimatter.remaining_seconds = BigNumber.from_non_negative(10.0)
+	_hud.sync_from_session(_session.get_active_incursion())
+	assert_false(_critical_label().visible, "Label must hide on recovery >= 25%")
+	assert_false(sfx.playing, "Audio must stop immediately on recovery >= 25%")
+	assert_eq(_bar_fill_color(), BioUiPalette.CYAN_PRIMARY, "Bar must restore cyan on recovery")
+
+
+func test_us413_hud_stops_on_pause_resumes_if_critical_and_cleans_on_retreat_abort_exit() -> void:
+	_start_cycle()
+	var sfx: AudioStreamPlayer = _alarm_sfx()
+
+	# Enter critical state
+	_drain_to_critical()
+	assert_true(sfx.playing)
+
+	# Pause: must stop audio and freeze blink
+	_session.set_incursion_paused(true)
+	assert_false(sfx.playing, "Pause must stop critical alarm audio immediately")
+	var phase_before_pause: float = _hud._warning_blink_phase
+	_hud._update_warning_blink(0.25)
+	assert_almost_eq(
+		_hud._warning_blink_phase, phase_before_pause, 1e-6, "Blink phase must freeze during pause"
+	)
+
+	# Unpause while still < 25% and > 0%: must resume
+	_session.set_incursion_paused(false)
+	_hud.sync_from_session(_session.get_active_incursion())
+	assert_true(_critical_label().visible)
+	assert_true(sfx.playing, "Unpausing while still critical must resume alarm")
+
+	# Orbital withdrawal (retreat started): must stop and clean up
+	_session.incursion_retreat_started.emit(IncursionSession.FinishReason.AGOTAMIENTO_ANTIMATERIA)
+	assert_false(_critical_label().visible, "Retreat must hide critical label")
+	assert_false(sfx.playing, "Retreat must stop alarm audio")
+	assert_eq(_bar_fill_color(), BioUiPalette.CYAN_PRIMARY)
+
+	# New incursion -> Emergency abort (Integrity 0): must stop and clean up
+	assert_true(_session.start_incursion())
+	_drain_to_critical()
+	assert_true(sfx.playing)
+	_session.abort_incursion_emergency()
+	assert_false(_critical_label().visible, "Emergency abort must hide critical label")
+	assert_false(sfx.playing, "Emergency abort must stop alarm audio")
+	assert_eq(_bar_fill_color(), BioUiPalette.CYAN_PRIMARY)
+
+	# Tree exit: must stop audio cleanly
+	assert_true(_session.start_incursion())
+	_drain_to_critical()
+	assert_true(sfx.playing)
+	remove_child(_hud)
+	assert_false(sfx.playing, "_exit_tree must stop alarm audio")
+	add_child(_hud)

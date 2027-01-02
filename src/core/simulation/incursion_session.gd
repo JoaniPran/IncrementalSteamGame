@@ -41,6 +41,8 @@ var scale_transition: ScaleEvolutionTransition = null
 var scale_progression_config: ScaleProgressionConfig = null
 var current_scale_level: int = GameState.MIN_SCALE_LEVEL
 var base_scrap_floor: BigNumber = null
+var beam_width_level: int = 0
+var visible_world_width: float = 0.0
 
 
 func _init(
@@ -165,11 +167,33 @@ func set_paused(paused: bool) -> Array[StringName]:
 	antimatter.set_paused(paused)
 	var released: Array[StringName] = []
 	if is_paused:
-		# G3: freeze flight exactly — do NOT zero velocity; beam off without resetting pendulum.
-		released = beam_state.force_off()
-		tractor_beam_active = false
+		# US 5.1.2: freeze flight, cone geometry, beam phase, and ABDUCTING entities
+		# without calling force_off() or cancelling captures; stop active vocal/tension audio.
 		last_abduction_events = abduction_controller.stop_all_vocals()
 	return released
+
+
+func set_beam_width_level(level: int, p_visible_world_width: float = 0.0) -> void:
+	beam_width_level = clampi(level, 0, MothershipUpgradeEffects.BEAM_WIDTH_MAX_LEVEL)
+	if (
+		not is_nan(p_visible_world_width)
+		and not is_inf(p_visible_world_width)
+		and p_visible_world_width > 0.0
+	):
+		visible_world_width = p_visible_world_width
+	var factors: ScaleEvolutionTransition.ScaleFactors = (
+		scale_transition.current_factors
+		if (scale_transition != null and scale_transition.current_factors != null)
+		else ScaleEvolutionTransition.ScaleFactors.from_config(
+			(
+				scale_progression_config
+				if scale_progression_config != null
+				else ScaleProgressionConfig.new()
+			),
+			current_scale_level
+		)
+	)
+	_sync_scale_factors_to_domain(factors)
 
 
 func set_ufo_tilt_angle(angle_rad: float) -> void:
@@ -239,7 +263,8 @@ func step_frame(
 		blocked,
 		flight_state.position,
 		flight_state.tilt_angle_rad,
-		effective_ground_y
+		effective_ground_y,
+		is_paused
 	)
 	tractor_beam_active = beam_state.is_suction_enabled()
 	last_abduction_events = abduction_controller.step(
@@ -428,7 +453,7 @@ func configure_scale_progression(
 	if scale_transition != null:
 		scale_transition.snap_to_scale(current_scale_level, scale_progression_config)
 		if scale_transition.current_factors != null:
-			set_framing_scale(scale_transition.current_factors.framing_scale)
+			_sync_scale_factors_to_domain(scale_transition.current_factors)
 	if flight_state != null:
 		flight_state.set_scale_altitude(current_scale_level, true)
 
@@ -459,14 +484,16 @@ func _sync_scale_factors_to_domain(factors: ScaleEvolutionTransition.ScaleFactor
 	if beam_state != null:
 		var min_y: float = airspace_bounds.min_y if airspace_bounds != null else 80.0
 		var ground_y: float = airspace_bounds.ground_y if airspace_bounds != null else 820.0
+		var upgrade_mult: float = MothershipUpgradeEffects.beam_width_factor(beam_width_level)
 		beam_state.apply_scale_factors(
 			factors.ufo_visual_scale,
 			factors.beam_width_mult,
 			factors.framing_scale,
-			1.0,
-			TractorBeamState.DEFAULT_EFFECTIVE_WIDTH,
+			upgrade_mult,
+			TractorBeamState.DEFAULT_TOP_WIDTH,
 			min_y,
-			ground_y
+			ground_y,
+			visible_world_width
 		)
 
 
@@ -545,6 +572,8 @@ func duplicate_state() -> IncursionSession:
 	copy.is_retreating = is_retreating
 	copy.is_invulnerable = is_invulnerable
 	copy.retreat_progress = retreat_progress
+	copy.beam_width_level = beam_width_level
+	copy.visible_world_width = visible_world_width
 	return copy
 
 

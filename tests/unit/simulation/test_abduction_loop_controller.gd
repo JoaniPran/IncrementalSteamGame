@@ -244,6 +244,7 @@ func test_us3_beam_detection_lifting_and_soft_centering() -> void:
 	var controller: AbductionLoopController = _create_controller()
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_width = 180.0
 
 	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_lift", 5.0, 1.0, 0.25)
 	var ent: TerrainEntityState = TerrainEntityState.new()
@@ -748,6 +749,7 @@ func test_us3_radial_force_center_lifts_faster_than_edge() -> void:
 
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_width = 180.0
 	beam.effective_vertical_reach = 1000000.0
 
 	var center_cfg: EntitySpeciesConfig = _make_organic_config(&"ant_center", 5.0, 1.0, 0.25)
@@ -807,6 +809,7 @@ func test_us3_beam_color_reflects_min_radial_efficiency_and_prey_stay_white() ->
 	var controller: AbductionLoopController = _create_controller()
 	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
 	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+	beam.effective_width = 180.0
 	beam.effective_vertical_reach = 1000000.0
 
 	var cfg: EntitySpeciesConfig = _make_organic_config(&"ant_color", 5.0, 1.0, 0.25)

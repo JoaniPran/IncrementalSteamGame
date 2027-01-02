@@ -4,6 +4,9 @@ extends RefCounted
 const SUCTION_VELOCITY_STEP: float = 0.25
 const INORGANIC_SCRAP_STEP: float = 0.25
 const POPULATION_DENSITY_STEP: float = 0.25
+const BEAM_WIDTH_GROWTH_FACTOR: float = 1.50
+const BEAM_WIDTH_MAX_LEVEL: int = 4
+const BEAM_MAX_SCREEN_WIDTH_RATIO: float = 0.45
 const MIN_ENABLED_SCALE_ZONE: int = 1
 const MAX_ENABLED_SCALE_ZONE: int = 4
 
@@ -32,6 +35,48 @@ static func population_density_multiplier(level: int) -> float:
 	return 1.0 + (POPULATION_DENSITY_STEP * float(maxi(level, 0)))
 
 
+static func beam_width_factor(level: int, growth_factor: float = BEAM_WIDTH_GROWTH_FACTOR) -> float:
+	var clamped_level: int = clampi(level, 0, BEAM_WIDTH_MAX_LEVEL)
+	var safe_growth: float = (
+		growth_factor
+		if (not is_nan(growth_factor) and not is_inf(growth_factor) and growth_factor >= 1.0)
+		else BEAM_WIDTH_GROWTH_FACTOR
+	)
+	return pow(safe_growth, float(clamped_level))
+
+
+static func compute_effective_beam_bottom_width(
+	top_width: float,
+	level: int,
+	visible_world_width: float,
+	max_screen_ratio: float = BEAM_MAX_SCREEN_WIDTH_RATIO,
+	growth_factor: float = BEAM_WIDTH_GROWTH_FACTOR
+) -> float:
+	var safe_top: float = (
+		top_width if (not is_nan(top_width) and not is_inf(top_width) and top_width > 0.0) else 0.0
+	)
+	if safe_top <= 0.0:
+		return 0.0
+	var raw_bottom: float = safe_top * beam_width_factor(level, growth_factor)
+	var safe_visible: float = (
+		visible_world_width
+		if (
+			not is_nan(visible_world_width)
+			and not is_inf(visible_world_width)
+			and visible_world_width > 0.0
+		)
+		else 0.0
+	)
+	var safe_ratio: float = (
+		clampf(max_screen_ratio, 0.0, 1.0)
+		if (not is_nan(max_screen_ratio) and not is_inf(max_screen_ratio))
+		else BEAM_MAX_SCREEN_WIDTH_RATIO
+	)
+	if safe_visible > 0.0 and safe_ratio > 0.0:
+		return minf(raw_bottom, safe_visible * safe_ratio)
+	return raw_bottom
+
+
 static func resolve_params(
 	base: IncursionAbductionParams,
 	suction_level: int,
@@ -40,6 +85,7 @@ static func resolve_params(
 	scale_framing_mult: float = 1.0,
 	p_streak_multiplier: float = 1.0,
 	p_chromosome_multiplier: float = 1.0,
+	beam_width_level: int = 0,
 ) -> IncursionAbductionParams:
 	var resolved: IncursionAbductionParams = IncursionAbductionParams.new()
 	if base == null:
@@ -85,5 +131,7 @@ static func resolve_params(
 	resolved.abduction_speed_multiplier = base.abduction_speed_multiplier
 	resolved.drag_response = base.drag_response
 	resolved.lateral_speed_cap_factor = base.lateral_speed_cap_factor
+	resolved.beam_width_level = clampi(beam_width_level, 0, BEAM_WIDTH_MAX_LEVEL)
+	resolved.beam_width_factor = beam_width_factor(beam_width_level)
 	resolved.sanitize()
 	return resolved
