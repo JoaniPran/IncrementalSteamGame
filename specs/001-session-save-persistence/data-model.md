@@ -26,8 +26,9 @@ Objeto de valor **inmutable** (`extends RefCounted`) para todas las magnitudes e
 - **Adición sin truncamiento espurio**: Si `self.is_zero()` retorna `other`; si `other.is_zero()` retorna `self`; si `abs(_exponent - other.exponent()) > 17` retorna el operando con mayor `_exponent`.
 - **Formateo visual (`format_display() -> String`)**:
   - Si `_exponent < 0`: evalúa `value = _mantissa * pow(10.0, _exponent)`; muestra `"0"` si redondea a `0.00`, o hasta 2 decimales sin ceros finales innecesarios (ej. `"0.5"`, `"0.25"`).
-  - Si `0 <= _exponent < 6` (`< 1.000.000`): formato numérico estándar (entero exacto cuando la fracción redondeada a 2 decimales es `0`, ej. `"0"`, `"80"`, `"1500"`, `"999999"`; o hasta 2 decimales si posee fracción significativa).
-  - Si `_exponent >= 6` (`>= 1.000.000`): notación científica compacta con 2 decimales fijos (`"%.2fe%d"`), renormalizando si el redondeo a 2 decimales alcanza `10.00` (ej. `9.999e6` → `"1.00e7"`).
+  - Si `0 <= _exponent < 3` (`< 1.000`): formato numérico estándar (entero exacto cuando la fracción redondeada a 2 decimales es `0`, ej. `"0"`, `"80"`, `"999"`; o hasta 2 decimales si posee fracción significativa).
+  - Si `3 <= _exponent < 15` (`1.000` a `< 1e15`): sufijos legibles `K` (`1e3`), `M` (`1e6`), `B` (`1e9`), `T` (`1e12`) con hasta 2 decimales sin ceros finales innecesarios (ej. `"1.5K"`, `"2.5M"`, `"3.5B"`, `"4.5T"`), promoviendo al sufijo superior o científica si el redondeo a 2 decimales alcanza `1000`.
+  - Si `_exponent >= 15`: notación científica compacta con 2 decimales fijos (`"%.2fe%d"`), renormalizando si el redondeo a 2 decimales alcanza `10.00` (ej. `9.999e15` → `"1.00e16"`).
 
 ---
 

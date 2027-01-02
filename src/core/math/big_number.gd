@@ -2,7 +2,9 @@ class_name BigNumber
 extends RefCounted
 
 const MAX_SIGNIFICANT_EXP_DIFF: int = 17
-const DISPLAY_SCIENTIFIC_EXP_THRESHOLD: int = 6
+const DISPLAY_SUFFIX_EXP_THRESHOLD: int = 3
+const DISPLAY_SCIENTIFIC_EXP_THRESHOLD: int = 15
+const DISPLAY_SUFFIXES: Array[String] = ["K", "M", "B", "T"]
 
 var _mantissa: float = 0.0
 var _exponent: int = 0
@@ -155,13 +157,26 @@ func pow_int(power: int) -> BigNumber:
 	return result
 
 
+func rounded_min_one() -> BigNumber:
+	if is_zero():
+		return zero()
+	if _exponent < 0:
+		return from_non_negative(1.0)
+	if _exponent < 6:
+		var std_val: float = _mantissa * pow(10.0, float(_exponent))
+		return from_non_negative(maxf(roundf(std_val), 1.0))
+	return _clone()
+
+
 func format_display() -> String:
 	if is_zero():
 		return "0"
 	if _exponent < 0:
 		return _format_sub_unit()
-	if _exponent < DISPLAY_SCIENTIFIC_EXP_THRESHOLD:
+	if _exponent < DISPLAY_SUFFIX_EXP_THRESHOLD:
 		return _format_standard()
+	if _exponent < DISPLAY_SCIENTIFIC_EXP_THRESHOLD:
+		return _format_suffix()
 	return _format_scientific()
 
 
@@ -221,11 +236,27 @@ func _format_sub_unit() -> String:
 func _format_standard() -> String:
 	var std_val: float = _mantissa * pow(10.0, float(_exponent))
 	var rounded_std: float = snappedf(std_val, 0.01)
-	if rounded_std >= 1000000.0:
-		return "1.00e6"
+	if rounded_std >= 1000.0:
+		return "1K"
 	if is_equal_approx(rounded_std, roundf(rounded_std)):
 		return "%d" % int(roundf(rounded_std))
 	return _trim_two_decimals(rounded_std)
+
+
+func _format_suffix() -> String:
+	@warning_ignore("integer_division")
+	var tier: int = _exponent / 3
+	var scaled: float = _mantissa * pow(10.0, float(_exponent - (tier * 3)))
+	var rounded_val: float = snappedf(scaled, 0.01)
+	if rounded_val >= 1000.0:
+		tier += 1
+		rounded_val /= 1000.0
+	if tier - 1 >= DISPLAY_SUFFIXES.size():
+		return "%.2fe%d" % [rounded_val, tier * 3]
+	var suffix: String = DISPLAY_SUFFIXES[tier - 1]
+	if is_equal_approx(rounded_val, roundf(rounded_val)):
+		return "%d%s" % [int(roundf(rounded_val)), suffix]
+	return "%s%s" % [_trim_two_decimals(rounded_val), suffix]
 
 
 func _format_scientific() -> String:

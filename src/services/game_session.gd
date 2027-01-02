@@ -459,7 +459,9 @@ func _apply_upgrade_snapshot() -> void:
 		_game_state.get_upgrade_level(&"suction_force"),
 		_game_state.get_upgrade_level(&"metabolism"),
 		factors.suction_capacity_mult,
-		factors.framing_scale
+		factors.framing_scale,
+		1.0,
+		1.0
 	)
 	_active_incursion.abduction_controller.set_params(resolved)
 

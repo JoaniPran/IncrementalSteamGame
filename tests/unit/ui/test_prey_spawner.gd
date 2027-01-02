@@ -167,7 +167,8 @@ func test_hostile_spawns_only_after_first_hostile_delay_and_scale2_ensures_passi
 	spawner.populate_initial(incursion, 960.0, 960.0)
 
 	# Before delay expires, no hostiles spawn.
-	var early_stats: Dictionary = spawner.step(incursion, 960.0, 600.0, 0.0, 10.0)
+	var half_delay: float = zone_1.first_hostile_delay_sec * 0.5
+	var early_stats: Dictionary = spawner.step(incursion, 960.0, 600.0, 0.0, half_delay)
 	@warning_ignore("unsafe_cast")
 	var early_hostiles: int = early_stats.get("hostile_spawned", 0) as int
 	assert_eq(early_hostiles, 0)

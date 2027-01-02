@@ -38,6 +38,8 @@ static func resolve_params(
 	metabolism_level: int,
 	scale_capacity_mult: float = 1.0,
 	scale_framing_mult: float = 1.0,
+	p_streak_multiplier: float = 1.0,
+	p_chromosome_multiplier: float = 1.0,
 ) -> IncursionAbductionParams:
 	var resolved: IncursionAbductionParams = IncursionAbductionParams.new()
 	if base == null:
@@ -69,6 +71,8 @@ static func resolve_params(
 	resolved.max_lift_speed = (IncursionAbductionParams.BASE_MAX_LIFT_SPEED * safe_framing_mult)
 	resolved.min_suction_effectiveness = base.min_suction_effectiveness
 	resolved.metabolism_multiplier = float(metabolism_factor(metabolism_level))
+	resolved.streak_multiplier = p_streak_multiplier
+	resolved.chromosome_multiplier = p_chromosome_multiplier
 	resolved.max_weight_capacity = (
 		IncursionAbductionParams.BASE_MAX_WEIGHT_CAPACITY
 		* weight_capacity_factor(suction_level)

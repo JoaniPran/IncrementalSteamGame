@@ -11,6 +11,8 @@ var suction_power: float = BASE_SUCTION_POWER
 var max_lift_speed: float = BASE_MAX_LIFT_SPEED
 var min_suction_effectiveness: float = 0.20
 var metabolism_multiplier: float = 1.0
+var streak_multiplier: float = 1.0
+var chromosome_multiplier: float = 1.0
 var active_inorganic_bonuses: float = 1.0
 var max_weight_capacity: float = BASE_MAX_WEIGHT_CAPACITY
 var centering_stiffness: float = 8.0
@@ -30,6 +32,8 @@ func sanitize() -> void:
 	max_lift_speed = _sanitize_non_negative(max_lift_speed)
 	min_suction_effectiveness = clampf(_sanitize_non_negative(min_suction_effectiveness), 0.0, 1.0)
 	metabolism_multiplier = _sanitize_non_negative(metabolism_multiplier)
+	streak_multiplier = _sanitize_non_negative(streak_multiplier)
+	chromosome_multiplier = _sanitize_non_negative(chromosome_multiplier)
 	max_weight_capacity = _sanitize_non_negative(max_weight_capacity)
 	centering_stiffness = _sanitize_non_negative(centering_stiffness)
 	gravity_accel = _sanitize_non_negative(gravity_accel)

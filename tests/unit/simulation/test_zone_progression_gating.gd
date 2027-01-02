@@ -200,10 +200,10 @@ func test_zone2_bicycle_overload_bounce_when_weight_ratio_exceeds_one() -> void:
 
 
 func test_bignumber_formatting_supports_k_m_b_t_magnitudes() -> void:
-	assert_eq(BigNumber.from_non_negative(1500.0).format_display(), "1500")
-	assert_eq(BigNumber.from_non_negative(2500000.0).format_display(), "2.50e6")
-	assert_eq(BigNumber.from_non_negative(3500000000.0).format_display(), "3.50e9")
-	assert_eq(BigNumber.from_non_negative(4500000000000.0).format_display(), "4.50e12")
+	assert_eq(BigNumber.from_non_negative(1500.0).format_display(), "1.5K")
+	assert_eq(BigNumber.from_non_negative(2500000.0).format_display(), "2.5M")
+	assert_eq(BigNumber.from_non_negative(3500000000.0).format_display(), "3.5B")
+	assert_eq(BigNumber.from_non_negative(4500000000000.0).format_display(), "4.5T")
 
 
 func test_game_state_zone_unlock_and_selection_helpers() -> void:

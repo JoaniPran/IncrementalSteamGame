@@ -474,15 +474,21 @@ func _compute_scrap_reward(cfg: EntitySpeciesConfig) -> BigNumber:
 
 
 func _compute_biomass_reward(cfg: EntitySpeciesConfig) -> BigNumber:
-	if cfg == null or cfg.base_biomass == null:
+	if cfg == null or cfg.base_biomass == null or cfg.base_biomass.is_zero():
 		return BigNumber.zero()
 	var after_size: BigNumber = cfg.base_biomass.mul_scalar(cfg.size_multiplier)
-	if after_size == null:
+	if after_size == null or after_size.is_zero():
 		return BigNumber.zero()
 	var after_metabolism: BigNumber = after_size.mul_scalar(params.metabolism_multiplier)
-	if after_metabolism == null:
+	if after_metabolism == null or after_metabolism.is_zero():
 		return BigNumber.zero()
-	return after_metabolism
+	var after_streak: BigNumber = after_metabolism.mul_scalar(params.streak_multiplier)
+	if after_streak == null or after_streak.is_zero():
+		return BigNumber.zero()
+	var after_chromosomes: BigNumber = after_streak.mul_scalar(params.chromosome_multiplier)
+	if after_chromosomes == null or after_chromosomes.is_zero():
+		return BigNumber.zero()
+	return after_chromosomes.rounded_min_one()
 
 
 func _next_blender_pitch() -> float:

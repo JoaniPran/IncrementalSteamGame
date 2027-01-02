@@ -344,13 +344,12 @@ func _rebuild_upgrade_cards(state: GameState) -> void:
 		)
 		row.add_child(info_label)
 
+		var is_max: bool = state != null and UpgradeCalculator.is_max_level(def, level)
 		var buy_button: Button = Button.new()
 		buy_button.custom_minimum_size = Vector2(140, 42)
-		buy_button.text = "Comprar"
+		buy_button.text = "MAX" if is_max else "Comprar"
 		buy_button.disabled = (
-			state == null
-			or UpgradeCalculator.is_max_level(def, level)
-			or not UpgradeCalculator.can_afford(state, def)
+			state == null or is_max or not UpgradeCalculator.can_afford(state, def)
 		)
 		BioUiPalette.apply_secondary_button_style(buy_button, accent)
 		if _button_fx != null:

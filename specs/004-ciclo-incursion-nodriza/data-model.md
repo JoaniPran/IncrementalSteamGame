@@ -50,7 +50,7 @@ Mapeo puro nivel→efecto para las mejoras de la Nave Nodriza.
 | `suction_velocity_factor(level)` | `(int) -> float` | `1.0 + 0.25 × maxi(level, 0)` |
 | `weight_capacity_factor(level)` | `(int) -> float` | `1.0 + 0.25 × maxi(level, 0)` (mismo factor) |
 | `metabolism_factor(level)` | `(int) -> int` | `maxi(level, 0) + 1` (display Nivel 1 → factor 1) |
-| `resolve_params(base, suction_level, metabolism_level)` | `(IncursionAbductionParams, int, int) -> IncursionAbductionParams` | Devuelve **nueva** instancia con `suction_power = BASE × suction_velocity_factor`, `max_weight_capacity = BASE × weight_capacity_factor`, `metabolism_multiplier = float(metabolism_factor)`; sana niveles negativos a `0`. |
+| `resolve_params(base, suction_level, metabolism_level, scale_capacity_mult, scale_framing_mult, streak_multiplier, chromosome_multiplier)` | `(IncursionAbductionParams, int, int, float, float, float, float) -> IncursionAbductionParams` | Devuelve **nueva** instancia con `suction_power`, `max_weight_capacity`, `metabolism_multiplier = float(metabolism_factor)`, `streak_multiplier` (default `1.0`) y `chromosome_multiplier` (default `1.0`); sana niveles negativos a `0` y multiplicadores inválidos a `0.0`. |
 
 **Niveles**: `level` es el nivel interno 0-based de `GameState.upgrade_levels`. Display = `level + 1`. En particular, `metabolism_factor(level)` recibe el nivel **interno** y devuelve el nivel **display** (`interno + 1`), por lo que `factor = nivel` en `FR-013` se refiere al nivel de display (Nivel 1 → ×1.0, Nivel 2 → ×2.0); `suction_velocity_factor`/`weight_capacity_factor` operan sobre el interno (`1 + 0.25 × interno`).
 

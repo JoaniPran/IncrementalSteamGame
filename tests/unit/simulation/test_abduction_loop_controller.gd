@@ -143,8 +143,8 @@ func test_abduction_controller_computes_bignumber_formula_and_scientific_format(
 	var cap_mega: Dictionary = events_mega.captured_events[0]
 	var mega_reward: BigNumber = _as_big_number(cap_mega.get("reward", BigNumber.zero()))
 	assert_true(mega_reward.eq(BigNumber.from_non_negative(1250000.0)))
-	assert_eq(str(cap_mega.get("reward_display", "")), "1.25e6")
-	assert_eq("+" + str(cap_mega.get("reward_display", "")), "+1.25e6")
+	assert_eq(str(cap_mega.get("reward_display", "")), "1.25M")
+	assert_eq("+" + str(cap_mega.get("reward_display", "")), "+1.25M")
 	assert_eq(_as_int(controller.get("manual_streak")), 2)
 
 
@@ -391,8 +391,12 @@ func test_capture_emits_world_pos_at_lower_hatch() -> void:
 
 	assert_eq(events.captured_events.size(), 1)
 	var captured: Dictionary = events.captured_events[0]
+	var raw_pos: Variant = captured.get("world_pos", Vector2.ZERO)
+	var world_pos: Vector2 = Vector2.ZERO
+	if raw_pos is Vector2:
+		world_pos = raw_pos
 	assert_eq(
-		captured.get("world_pos", Vector2.ZERO),
+		world_pos,
 		beam.hatch_world_origin,
 		"Capture must anchor blood/popup origin to the UFO lower hatch"
 	)
@@ -667,8 +671,8 @@ func test_us4_metabolism_reward_uses_resolved_params_without_truncating_small_va
 	)
 	assert_false(reward.is_zero(), "Positive metabolism reward must never truncate to 0")
 	assert_true(
-		reward.eq(BigNumber.try_parse(2.0, -9)),
-		"Reward must preserve the exact base_biomass × size × metabolism product"
+		reward.eq(BigNumber.from_non_negative(1.0)),
+		"Sub-unit organic reward must round deterministically to min 1 Biomass"
 	)
 
 
@@ -1364,3 +1368,45 @@ func test_lift_ramp_and_vertical_cap_prevent_instant_abduction_at_scale_2_plus()
 			params.max_lift_speed + 1.0,
 			"vertical lift speed must stay capped at max_lift_speed"
 		)
+
+
+func test_us541_composite_biomass_multipliers_and_min_one_rounding() -> void:
+	var controller: AbductionLoopController = _create_controller()
+	var resolved: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		IncursionAbductionParams.new(), 0, 2, 1.0, 1.0, 1.5, 2.0
+	)
+	controller.set_params(resolved)
+
+	var ufo_pos: Vector2 = Vector2(960.0, 200.0)
+	var beam: TractorBeamState = _make_active_beam(ufo_pos)
+
+	# base_biomass=10, size=1.0, metabolism=3 (lv2+1), streak=1.5, chromo=2.0 -> 10*1*3*1.5*2 = 90
+	var cfg: EntitySpeciesConfig = _make_organic_config(&"comp_prey", 10.0, 1.0, 0.25)
+	var ent: TerrainEntityState = TerrainEntityState.new()
+	ent.reset(&"comp_01", cfg, beam.hatch_world_origin, 820.0, 800.0, 1100.0, 1.0)
+	ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(ent)
+
+	var ev: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(ev.captured_events.size(), 1)
+	var reward: BigNumber = ev.captured_events[0]["reward"]
+	assert_true(reward.eq(BigNumber.from_non_negative(90.0)), "10 * 3 * 1.5 * 2 = 90")
+
+	# Sub-unit reward (0.2 * 0.5 * 1.0 * 1.0 * 1.0 = 0.1) must round deterministically to min 1
+	var min_params: IncursionAbductionParams = MothershipUpgradeEffects.resolve_params(
+		IncursionAbductionParams.new(), 0, 0, 1.0, 1.0, 1.0, 1.0
+	)
+	controller.set_params(min_params)
+	var tiny_cfg: EntitySpeciesConfig = _make_organic_config(&"tiny_prey", 0.2, 0.5, 0.1)
+	var tiny_ent: TerrainEntityState = TerrainEntityState.new()
+	tiny_ent.reset(&"tiny_01", tiny_cfg, beam.hatch_world_origin, 820.0, 800.0, 1100.0, 1.0)
+	tiny_ent.cycle_state = TerrainEntityState.CycleState.ABDUCTING
+	controller.register_entity(tiny_ent)
+
+	var ev_tiny: AbductionFrameEvents = controller.step(0.016, ufo_pos, beam, false)
+	assert_eq(ev_tiny.captured_events.size(), 1)
+	var tiny_reward: BigNumber = ev_tiny.captured_events[0]["reward"]
+	assert_true(
+		tiny_reward.eq(BigNumber.from_non_negative(1.0)),
+		"Valid organic capture must never truncate below 1 Biomass"
+	)

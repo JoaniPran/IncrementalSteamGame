@@ -180,11 +180,11 @@ func test_full_metabolism_liquidation_purchase_cycle() -> void:
 		TerrainEntityState.CycleState.GROUND_PATROL,
 		"Inorganic prey must never be captured"
 	)
-	var expected_reward: BigNumber = BigNumber.try_parse(4.0, -9)
+	var expected_reward: BigNumber = BigNumber.from_non_negative(1.0)
 	assert_false(second.pending_biomass.is_zero(), "Positive metabolism reward must not truncate")
 	assert_true(
 		second.pending_biomass.eq(expected_reward),
-		"Reward must be base × size × metabolism = 1e-9 × 2 × 2"
+		"Reward 1e-9 × 2 × 2 must floor deterministically at 1 via rounded_min_one()"
 	)
 	assert_true(
 		second.pending_scrap.eq(scrap_before), "Inorganic capture must leave scrap untouched"

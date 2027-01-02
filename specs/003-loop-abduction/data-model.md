@@ -60,6 +60,8 @@ Contrato parametrizado para futuras mejoras de Nave Nodriza con valores base fun
 | `suction_power` | `float` | `320.0` | Rapidez base de elevación (px/s). |
 | `min_suction_effectiveness` | `float` | `0.20` | Piso mínimo efectivo de succión (`20%`) dentro del haz. |
 | `metabolism_multiplier` | `float` | `1.0` | Multiplicador de Metabolismo (`>= 0.0`). |
+| `streak_multiplier` | `float` | `1.0` | Multiplicador de Racha Pura orgánica (`>= 0.0`; neutro `1.0` hasta definir fórmula 5.5.1–5.5.3). |
+| `chromosome_multiplier` | `float` | `1.0` | Multiplicador permanente de Cromosomas Mutantes (`>= 0.0`; neutro `1.0` hasta definir fórmula). |
 | `max_weight_capacity` | `float` | `1.0` | Capacidad máxima de `weight_ratio` abducible sin sobrecarga. |
 | `centering_stiffness` | `float` | `8.0` | Rigidez de centrado suave hacia el eje del haz (`1/s`). |
 | `gravity_accel` | `float` | `980.0` | Aceleración gravitacional en caída libre (`px/s²`). |
@@ -90,7 +92,7 @@ Orquestador de la simulación de abducción invocado por `IncursionSession.step_
   - Elevación con retención: `target_vel = (−beam_dir · lift_speed) + (lateral_offset · centering_stiffness)`, luego `velocity = velocity.lerp(target_vel, 1 − exp(−params.drag_response · sub_dt))` y tope de componente lateral a `params.suction_power · params.lateral_speed_cap_factor`.
   - Color del haz (Fix #4): cada frame fija `beam_state.has_active_prey` y `beam_state.active_radial_efficiency = min(radial_efficiency)` entre las entidades en `ABDUCTING`; `beam_state.is_overloaded` se mantiene como antes. Las presas no se tiñen (`Color.WHITE`).
   - Expone `has_active_abduction() -> bool` (`true` si existe al menos una entidad en `ABDUCTING`), usado por `IncursionSession` para fijar el frenado `speed_multiplier`.
-  - Calcula recompensa exacta: `base_biomass.mul_scalar(size_multiplier).mul_scalar(metabolism_multiplier)` con saneamiento a `BigNumber.zero()` si hay entrada inválida.
+  - Calcula recompensa determinista: `(base_biomass * size_multiplier * metabolism_multiplier * streak_multiplier * chromosome_multiplier).rounded_min_one()` con redondeo determinista y mínimo de `1` unidad de Biomasa para toda captura orgánica válida (`base_biomass > 0` y multiplicadores `> 0`), sin truncar jamás a `0`; sanea a `BigNumber.zero()` ante entradas inválidas.
 - **`AbductionFrameEvents`**:
   - `captured_events: Array[Dictionary]` (`entity_id`, `reward: BigNumber`, `reward_display: String`, `world_pos: Vector2`, `size_multiplier: float`, `is_large: bool`)
   - `released_entity_ids: Array[StringName]`
